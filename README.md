@@ -6,20 +6,26 @@
 
 ![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3776ab)
 ![Helm 3 and 4](https://img.shields.io/badge/helm-3%20%7C%204-0f1689)
-![Linux and macOS](https://img.shields.io/badge/os-linux%20%7C%20macos-555)
+![Tested on Linux](https://img.shields.io/badge/tested%20on-linux-555)
 ![Read-only](https://img.shields.io/badge/changes%20your%20files-never-2ea44f)
 ![License MIT](https://img.shields.io/badge/license-MIT-blue)
+![Status: preview](https://img.shields.io/badge/status-preview-orange)
 
 [Install](#install) ·
 [Try it in 60 seconds](#try-it-in-60-seconds) ·
 [Video tour](#video-tour) ·
 [Features](#features) ·
+[Compared with other tools](#compared-with-other-tools) ·
 [Docs](#documentation) ·
 [FAQ](#faq)
 
-![The terminal app: every value on the left; on the right, the file and line that set the selected one, its history and where the chart uses it](docs/images/png/tui-values.png)
+![A 30-second demo: where each value comes from, values the chart never uses, problems with fixes, the terminal app, and comparing two setups](docs/media/demo.gif)
 
 </div>
+
+> **Preview.** Version 0.3.0rc6 (engine) and 0.2.0a3 (terminal app). It is tested on Linux
+> with Helm 3 and 4 and is safe to use (read-only), but options and output may still change
+> before 1.0. Feedback and bug reports are very welcome.
 
 ---
 
@@ -45,7 +51,7 @@ contacts a cluster. Secrets are hidden by default.
 
 ## Install
 
-You need **Python 3.10 or newer** on **Linux or macOS**. **Helm 3 or 4** is needed only for the
+You need **Python 3.10 or newer** on **Linux** (macOS should work but is not tested yet). **Helm 3 or 4** is needed only for the
 unused-values check (it runs `helm template`). Nothing is on PyPI yet; install from GitHub.
 
 **Option 1: clone and install.** Recommended, because it includes the demo chart used below.
@@ -176,6 +182,8 @@ Everything on one screen, driven by the keyboard. Run `valuetrace-tui CHART -f F
 `/` filters, `Enter` opens the file at the line that set the value, `Tab` moves to the details,
 `Esc` goes back, and `q` quits.
 
+![View 1, Values: every value on the left; on the right, the file and line that set the selected one, its history and where the chart uses it](docs/images/png/tui-values.png)
+
 <table>
 <tr>
 <td><img src="docs/images/png/tui-unused.png" alt="View 2, Unused: the values that change nothing in the rendered chart"></td>
@@ -213,6 +221,18 @@ comments from it is switched off in this version.
 
 `render-check`, `impact`, `diagnose`, `whynot` and `autopsy` go deeper into rendered output and
 pull requests. See [docs/advanced.md](docs/advanced.md).
+
+## Compared with other tools
+
+Helm ValueTrace works on the **values**, before anything is deployed. It complements these
+well-known tools rather than replacing them:
+
+| Tool | What it answers | How ValueTrace differs |
+| --- | --- | --- |
+| `helm template` / `helm get values` | The final rendered output or the final values | Shows **how** each value got there (file, line, what it replaced) and which ones change nothing |
+| [helm-diff](https://github.com/databus23/helm-diff) | What an upgrade would change in the rendered objects of a release in the cluster | Needs no cluster; explains the change at the level of values and their sources |
+| [helm-docs](https://github.com/norwoodj/helm-docs) | Documentation of a chart's `values.yaml` | Checks *your* values against the chart: unknown keys, typos, unused values, type changes |
+| [kubeconform](https://github.com/yannh/kubeconform) | Whether rendered manifests match the Kubernetes schemas | Finds mistakes that render into valid YAML anyway, such as `country: NO` becoming `false` |
 
 ## Safety
 
@@ -258,9 +278,12 @@ kube-prometheus-stack.
 **Which Helm rules does it use?** The rules of the `helm` on your `PATH`. Choose another binary with
 `HELM_BIN=/path/to/helm`, or force the rules with `--helm-major-version 3` or `4`.
 
-**Can it read a chart archive (`.tgz`)?** Unpack it first (`tar xzf chart.tgz`) and pass the folder.
+**Can it read a chart archive (`.tgz`)?** `helm-valuetrace` reads it directly
+(`helm-valuetrace chart-1.0.0.tgz -f prod.yaml`). The terminal app (`valuetrace-tui`) needs the
+folder in this preview: unpack it first (`tar xzf chart.tgz`).
 
-**Does it work on Windows?** It is tested on Linux and macOS. On Windows, use WSL.
+**Does it work on macOS or Windows?** It is tested on Linux. macOS should work but is not tested
+yet. On Windows, use WSL.
 
 ## Troubleshooting
 
@@ -270,7 +293,7 @@ kube-prometheus-stack.
 | `valuetrace-tui` says it needs an interactive terminal | Run it in a real terminal, or use `--report`, `--usage` or `--where`. |
 | A chart "cannot be rendered" in `--usage` | Run `helm template CHART -f ...` yourself; if Helm fails, ValueTrace cannot render it either. |
 | The wrong Helm version is used | Set `HELM_BIN=/path/to/helm`, or pass `--helm-major-version 3` or `4`. |
-| `Not a directory ... chart archives are not supported` | Unpack the `.tgz` and pass the folder. |
+| `valuetrace-tui`: `Not a directory ... chart archives are not supported` | Unpack the `.tgz` and pass the folder, or use `helm-valuetrace`, which reads archives. |
 | Python is too old | Python 3.10 or newer is required. |
 
 More: [docs/engine-cli.md](docs/engine-cli.md#troubleshooting).
@@ -287,8 +310,8 @@ cd tui && pytest -q           # terminal app (several minutes)
 ruff check . && ruff format --check .
 ```
 
-The pictures and the video are made from the real programs by `scripts/make_screenshots.py`,
-`scripts/make_media.py` and `scripts/make_tours.py`. Release notes are in
+The pictures and the videos are made from the real programs by `scripts/make_screenshots.py`,
+`scripts/make_media.py`, `scripts/make_tours.py` and `scripts/make_demo_gif.py`. Release notes are in
 [CHANGELOG.md](CHANGELOG.md).
 
 ## License
