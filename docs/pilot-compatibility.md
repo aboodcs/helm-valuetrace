@@ -1,8 +1,9 @@
 # Pilot compatibility
 
-This matrix applies to the unpublished V3 working-tree artifacts, using Python version
-`0.3.0rc1` and Helm plugin version `0.3.0-rc.1`. Artifact hashes identify this build. No published package
-or remote GitHub revision is asserted to contain these changes.
+This matrix records what was tested for the historical rc1 pilot kit (Python version
+`0.3.0rc1`, Helm plugin version `0.3.0-rc.1`); artifact hashes identify that build. For the
+current version, CI runs every test on Python 3.10 to 3.14 with Helm 3.21.4 and 4.3.0; see
+[version identity](versioning.md).
 
 | Profile | Task 06 scope |
 | --- | --- |

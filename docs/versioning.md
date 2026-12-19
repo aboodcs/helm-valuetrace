@@ -1,31 +1,26 @@
-# Pilot version identity
+# Version identity
 
-Task15B's unapproved correctness candidate is `0.3.0rc6.dev15` in Python and
-`0.3.0-rc.6.dev15` in Helm metadata. It advances the rc after the dev14 release
-blocker; older rc3/rc4 and development artifacts remain immutable. This is a
-private release-requalification candidate, not a published release. The pilot
-identities below are historical.
-
-The local history has `v0.1.0` and `v0.2.0` changelog entries; HEAD is the
-`v0.2.0` preparation commit. There are no local tags and no separate versioning
-policy. This inspection did not query or change remote tags.
-
-The additive experimental engines warrant the next minor candidate:
+The current version is a **preview** of V3: `0.3.0rc6.dev15` in Python and
+`0.3.0-rc.6.dev15` in the Helm plugin metadata. The terminal app has its own version,
+`0.2.0a3`. There is no tagged 0.3.0 release yet; keys, output and wording may still change.
 
 | Surface | Identifier |
 | --- | --- |
-| Python metadata, module and console | `0.3.0rc3` (PEP 440) |
-| Helm plugin metadata | `0.3.0-rc.3` (SemVer) |
-| Internal product generation | V3 |
+| Python metadata, module and console | `0.3.0rc6.dev15` (PEP 440) |
+| Helm plugin metadata | `0.3.0-rc.6.dev15` (SemVer) |
+| Terminal app (`valuetrace-tui`) | `0.2.0a3` |
+| Product generation | V3 |
 
-These package/plugin strings describe the same candidate using their respective
-version grammars. V3 does not imply semantic version 3.0.0 or stable APIs. No
-publication, tag, commit or compatibility promise is created by this local bump.
+These package and plugin strings describe the same build in their own version grammars.
+V3 does not mean semantic version 3.0.0 or stable APIs. `helm-valuetrace --version`,
+`helm valuetrace --version` and `valuetrace-tui --version` print the installed versions.
+The previous release is `v0.2.0` (see the [changelog](../CHANGELOG.md)).
 
-The first frozen pilot used rc1; the first remediation candidate used rc2.
-Shared API-header and adapter-state corrections advance the working candidate
-to rc3, pending the final independent release gate. Preserve rc1 and rc2 bundles
-as prior evidence; they are not approved public release artifacts.
+## Historical pilot builds
+
+Earlier pilot kits used `0.3.0rc1` (the first frozen pilot), `0.3.0rc2` and `0.3.0rc3`
+(remediation candidates). They were never released; the [pilot guides](pilot/START-HERE.md)
+still describe the rc1 kit.
 
 Each pilot bundle records the base Git commit **and** a digest of the working-tree
 source inputs, including uncommitted files. Its `BUILD-INFO.json` and `SHA256SUMS`

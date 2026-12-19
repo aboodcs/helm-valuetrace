@@ -28,35 +28,34 @@
 
 ## Unreleased: merged lines
 
-Not released: no version bump and no tag. Branch `merge/engine-lines`. Engine base is Line B
-(0.3.0rc6.dev15); Line A features and the TUI are added on top. Feature
-origins: README, "Where each feature came from". Every merge and fix is its own commit.
+Not released yet: no tag. Two development lines were merged: the V3 engine (0.3.0rc6.dev15,
+the base) and an earlier feature line, with the terminal app added on top. Every merge and fix
+is its own commit.
 
 ### Merge decisions
 
-- Engine base = Line B. B's README moved to `docs/engine-cli.md`.
-- Line A's `--path`, `--helm-major-version` and `diff` (subcommand; a chart folder named
+- Engine base = the V3 engine. Its README moved to `docs/engine-cli.md`.
+- From the feature line: `--path`, `--helm-major-version` and `diff` (subcommand; a chart folder named
   `diff` must be given as `./diff`). `docs/commands.md` and `docs/impact.md` describe it.
-- `models.path_text` stays Line B's (trace, explain, TUI). Line A's escaping renderer is
+- `models.path_text` stays the V3 engine's (trace, explain, TUI). The feature line's escaping renderer is
   `models.canonical_path_text`, used by `diff` only.
-- Line A merged: `template_diagnostics` (`--template-analysis`), grouped unknown-key
+- Also merged from the feature line: `template_diagnostics` (`--template-analysis`), grouped unknown-key
   warnings, causality bookkeeping (`assignment_causality`, superseded links; the
-  "superseded" status text is not shown because it changes a Line B secret-canary test),
+  "superseded" status text is not shown because it changes a V3 engine secret-canary test),
   versionless JSON Schema URI, the compatibility-matrix and static-analysis tests.
-- Line A not merged: normal-mode ignoring of packaged `charts/*.tgz` (they are now read, see
-  below), the global `path_text` escaping and the tests that need it, A's installer and
-  `bin/valuetrace` (they need a package build/index; Line B's installer tests fail).
+- Not merged from the feature line: normal-mode ignoring of packaged `charts/*.tgz` (they are now read, see
+  below), the global `path_text` escaping and the tests that need it, its installer and
+  `bin/valuetrace` (they need a package build/index; the V3 engine's installer tests fail).
 - Safety gates (asserted in `tests/test_safety_gates.py`): no GitHub pull-request
   integration ships (see Unreleased), no network listener is shipped.
 
-### Fixed during the merge (present in a source line; to be ported back)
+### Fixed during the merge
 
-- Helm 3 reads only the first document of a multi-document values file (0.2.0, A, B).
-- A missing `-f` file exits 1 with "Values file not found" (B exited 3).
-- Values-file errors named the private input snapshot instead of the user's file (B).
-- Unknown keys below literal dotted keys were checked against the wrong schema path (B, TUI).
-- Versionless JSON Schema URI was rejected (B).
-- Test race: git deadline test (A).
+- Helm 3 reads only the first document of a multi-document values file (0.2.0, the feature line and the V3 engine).
+- A missing `-f` file exits 1 with "Values file not found" (the V3 engine exited 3).
+- Values-file errors named the private input snapshot instead of the user's file (V3 engine).
+- Unknown keys below literal dotted keys were checked against the wrong schema path (V3 engine, TUI).
+- Versionless JSON Schema URI was rejected (V3 engine).
 
 ### Helm parity and error messages
 
@@ -103,7 +102,7 @@ integration tests were removed afterwards (see Unreleased for the current counts
 - Coverage: engine 94 %, TUI 94 %. The engine modules under 70 % run inside the sandbox or in
   `python -I` child processes, where coverage cannot measure them.
 - `ruff` 0.16.8 (the CI version): clean. mypy: TUI clean; engine 153 errors, all present in
-  Line A or Line B before the merge.
+  the feature line or the V3 engine before the merge.
 
 ## Unreleased (earlier staging step): engine + TUI in one repository
 
@@ -223,7 +222,7 @@ All notable changes to Helm ValueTrace are documented in this file.
 - Reject unsupported dependency metadata and ambiguous/multiple-root archives instead of silently returning partial or incorrect results.
 - Remove implicit working-directory imports from plugin launch and installation; improve archive cleanup, streaming limits, signal rollback and uninstall error propagation.
 - Verify installed wheel/sdist imports outside the checkout, ship the declared typing marker, declare referencing directly, and update vulnerable build-tool baselines.
-- Add reproducible adversarial regressions, bounded deterministic generated cases and local audit evidence. See tt.txt for executed tests and remaining limitations.
+- Add reproducible adversarial regressions, bounded deterministic generated cases and local audit evidence.
 
 ### Release-candidate corrections
 

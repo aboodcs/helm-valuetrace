@@ -10,18 +10,18 @@
 
 Helm ValueTrace is a local, read-only debugging and auditing tool for Helm values. It shows the final value, the winning source, and the assignment history that produced it across chart defaults, `-f` values files, and `--set*` arguments.
 
-The unpublished V3 development series adds repeatable local rendering, impact
+The V3 series, a preview ([version identity](versioning.md)), adds repeatable local rendering, impact
 analysis, offline diagnostics, Boolean experiments and Configuration Autopsy.
 Start with the [command guide](commands.md) and the
 [executed investigation](../examples/investigation/README.md). These observations
 cannot establish live cluster state or production deployment success.
 
-The unapproved development candidate also offers [validated local dependencies](local-dependencies.md)
+V3 also offers [validated local dependencies](local-dependencies.md)
 through `--local-dependencies` for Trace, reference comparison, Impact and Diagnose.
 This covers a bounded one-level unpacked subset, including aliases and flat globals.
 WhyNot and Autopsy keep their root-only mutation boundary.
 
-The unapproved correctness candidate applies Helm directory `.helmignore`
+V3 applies Helm directory `.helmignore`
 selection once at shared capture, so ignored defaults cannot supply provenance
 or conceal effective changes. Explicit values files and raw archive Trace use
 their separate Helm input semantics. See the [input policy](input-security.md).
@@ -38,23 +38,15 @@ Helm values arrive from chart `values.yaml` defaults, multiple environment `-f` 
 
 ## Installation
 
-The corrected working candidate is **0.3.0rc3**, pending the final independent
-release gate. Frozen rc1 and rc2 bundles are prior evidence and must not be used
-for public release. The historical pilot guides describe the older rc1 kit.
+The current version is **0.3.0rc6.dev15**, a preview (Helm plugin `0.3.0-rc.6.dev15`;
+see [version identity](versioning.md)). V3 is the product generation, not a semantic
+version 3.0 release. The everyday installs (pipx, pip, the Helm plugin) are in the
+[README](../README.md#install). This section installs from built artifacts instead, for
+example on a machine without internet access: build them in a clone with
+`python -m build`, which writes the wheel and the source archive to `dist/`.
 
-For the transferable offline pilot, start with the short
-[beginner quick-start](pilot/START-HERE.md). The durable `pilot-dist/` bundle
-contains runtime dependency wheels, instructions, examples and an independent
-verification script. See [version policy](versioning.md).
-
-The pilot artifacts are built from the current working tree, including V3 work
-that is not yet in GitHub HEAD. Install the supplied artifact rather than a remote
-GitHub checkout or a published package. Python metadata is `0.3.0rc3` (Helm plugin `0.3.0-rc.3`). V3 is the
-internal development generation, not a semantic version 3.0 release. Identify the
-exact build using its supplied SHA-256 inventory.
-
-Tested pilot profile: Linux x86_64, Python 3.12.3, Helm 4.3.0. Python 3.10+ is
-declared; other profiles require validation. See the
+CI runs every test on Linux with Python 3.10 to 3.14 and Helm 3.21.4 and 4.3.0. The
+historical rc1 pilot kit has its own [beginner quick-start](pilot/START-HERE.md) and
 [compatibility matrix](pilot-compatibility.md).
 
 ### Python wheel (console CLI)
@@ -65,7 +57,7 @@ runtime dependencies (PyYAML, jsonschema, referencing and their dependencies):
 ```bash
 python3 -m venv /tmp/valuetrace-pilot
 /tmp/valuetrace-pilot/bin/python -m pip install --no-index \
-  --find-links /absolute/path/to/wheelhouse /absolute/path/to/helm_valuetrace-0.3.0rc3-py3-none-any.whl
+  --find-links /absolute/path/to/wheelhouse /absolute/path/to/helm_valuetrace-0.3.0rc6.dev15-py3-none-any.whl
 /tmp/valuetrace-pilot/bin/python -m pip check
 /tmp/valuetrace-pilot/bin/helm-valuetrace --help
 ```
@@ -75,7 +67,7 @@ chosen Python and platform. Installation fails if required dependencies are abse
 
 ### Local Helm plugin (source distribution)
 
-Extract the supplied `.tar.gz` into a new directory. The archive includes the
+Extract the built `.tar.gz` into a new directory. The archive includes the
 source, plugin launcher and installer. Use absolute paths for the offline
 wheelhouse. An isolated plugin directory leaves global plugins alone:
 
@@ -86,7 +78,7 @@ export HELM_CACHE_HOME=/tmp/valuetrace-pilot-helm/cache
 export HELM_PLUGINS="$HELM_DATA_HOME/plugins"
 export PIP_NO_INDEX=1
 export PIP_FIND_LINKS=/absolute/path/to/wheelhouse
-helm plugin install /absolute/path/to/extracted/helm_valuetrace-0.3.0rc3
+helm plugin install /absolute/path/to/extracted/helm_valuetrace-0.3.0rc6.dev15
 helm valuetrace --help
 # After the pilot:
 helm plugin uninstall valuetrace
