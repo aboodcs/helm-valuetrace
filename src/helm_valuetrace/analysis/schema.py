@@ -5,13 +5,16 @@ from __future__ import annotations
 import json
 import math
 import os
+import re
 import subprocess
 import sys
 from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
+from helm_valuetrace._analysis_budget import check_depth
 from helm_valuetrace.exceptions import ValueTraceError
+from helm_valuetrace.fileio import read_local
 from helm_valuetrace.models import SchemaError
 
 MAX_SCHEMA_BYTES = 8 * 1024 * 1024
@@ -20,6 +23,17 @@ MAX_SCHEMA_DEPTH = 64
 MAX_SCHEMA_NODES = 100_000
 MAX_SCHEMA_ERRORS = 1000
 SCHEMA_TIMEOUT = 10
+# Helm 3 and 4 validate charts whose $schema is the versionless
+# "json-schema.org/schema" URI with Draft 7 semantics; jsonschema does not
+# recognise that URI. (Fix ported from Line A.)
+VERSIONLESS_DRAFT7_SCHEMA_URIS = frozenset(
+    {
+        "http://json-schema.org/schema#",
+        "http://json-schema.org/schema",
+        "https://json-schema.org/schema#",
+        "https://json-schema.org/schema",
+    }
+)
 
 
 def _unique_object(pairs):
@@ -45,13 +59,10 @@ def _finite_float(raw):
 def load_schema(chart_dir: Path) -> dict[str, Any] | None:
     """Load an optional UTF-8 JSON object; input diagnostics never echo its contents."""
     path = chart_dir / "values.schema.json"
-    if not path.exists() and not path.is_symlink():
-        return None
     try:
-        if not path.is_file():
-            raise ValueError("Schema must be a regular file")
-        with path.open("rb") as stream:
-            raw = stream.read(MAX_SCHEMA_BYTES + 1)
+        raw = read_local(path, MAX_SCHEMA_BYTES, missing_ok=True)
+        if raw is None:
+            return None
         if len(raw) > MAX_SCHEMA_BYTES:
             raise ValueError("Schema size limit exceeded")
         data = json.loads(
@@ -66,6 +77,7 @@ def load_schema(chart_dir: Path) -> dict[str, Any] | None:
         while pending:
             item, depth = pending.pop()
             count += 1
+            check_depth(depth, count)
             if depth > MAX_SCHEMA_DEPTH or count > MAX_SCHEMA_NODES:
                 raise ValueError("Schema structure limit exceeded")
             if isinstance(item, dict):
@@ -89,11 +101,15 @@ def _validate(values: dict[str, Any], schema: dict[str, Any]) -> list[SchemaErro
     def no_remote(uri):
         raise NoSuchResource(ref=uri)
 
-    validator_class = (
-        jsonschema.validators.validator_for(schema, default=None)
-        if "$schema" in schema
-        else jsonschema.Draft7Validator
-    )
+    schema_uri = schema.get("$schema")
+    if "$schema" not in schema or schema_uri in VERSIONLESS_DRAFT7_SCHEMA_URIS:
+        validator_class = jsonschema.Draft7Validator
+    else:
+        # Helm accepts the official dialect names with either http:// or https://.
+        path = re.sub(r"^https?://json-schema\.org/", "", str(schema_uri))
+        names = [schema_uri, f"http://json-schema.org/{path}", f"https://json-schema.org/{path}"]
+        found = (jsonschema.validators.validator_for({"$schema": n}, default=None) for n in names)
+        validator_class = next(filter(None, found), None)
     if validator_class is None:
         raise ValueTraceError("Unsupported JSON Schema dialect")
     try:
@@ -101,7 +117,7 @@ def _validate(values: dict[str, Any], schema: dict[str, Any]) -> list[SchemaErro
     except jsonschema.SchemaError:
         raise ValueTraceError("Invalid values.schema.json schema definition") from None
     validator = validator_class(schema, registry=Registry(retrieve=no_remote))
-    errors = []
+    errors: list[SchemaError] = []
     try:
         for error in validator.iter_errors(values):
             if len(errors) >= MAX_SCHEMA_ERRORS:

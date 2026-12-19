@@ -1,0 +1,9 @@
+real: visible
+inline: visible
+mixed: visible
+quoted: visible
+block: visible
+folded: visible
+foo: visible
+bar: visible
+commentOnly: visible

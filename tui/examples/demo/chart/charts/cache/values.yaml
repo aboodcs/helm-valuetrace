@@ -1,0 +1,4 @@
+enabled: true
+maxMemory: 128mb
+global:
+  region: unset

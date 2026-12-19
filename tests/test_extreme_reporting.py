@@ -221,7 +221,7 @@ def test_child_schema_is_not_silently_ignored(chart):
     assert json.loads(out)["schema_errors"][0]["key"] == "child.a"
 
 
-def test_packaged_dependency_is_not_silently_ignored(chart):
+def test_packaged_dependency_is_read(chart):
     import tarfile
 
     child = chart / "child"
@@ -231,9 +231,10 @@ def test_packaged_dependency_is_not_silently_ignored(chart):
     (chart / "charts").mkdir()
     with tarfile.open(chart / "charts/child-0.1.0.tgz", "w:gz") as archive:
         archive.add(child, arcname="child")
-    code, _, err = cli(chart)
-    assert code == 3
-    assert "unsupported" in err.lower()
+    code, out, err = cli(chart, "-o", "json")
+    assert code == 0, err
+    row = next(r for r in json.loads(out)["values"] if r["key"] == "child.present")
+    assert row["source"].endswith("charts/child-0.1.0.tgz/child/values.yaml:1")
 
 
 @pytest.mark.parametrize(
@@ -308,3 +309,66 @@ def test_configured_helm_failure_does_not_silently_change_null_semantics(chart, 
     assert code == 1
     assert not out
     assert "Helm version" in err
+
+
+def test_redact_path_uses_canonical_identity_for_literal_dotted_key(chart):
+    (chart / "values.yaml").write_text(
+        "service:\n  annotations: nested-visible\n'service.annotations': literal-hidden\n"
+    )
+
+    code, out, err = cli(chart, "--redact-path", r"service\.annotations", "-o", "json")
+
+    assert code == 0, err
+    rows = {tuple(row["path"]): row for row in json.loads(out)["values"]}
+    assert rows[("service", "annotations")]["value"] == "nested-visible"
+    assert rows[("service.annotations",)]["value"] == "<redacted>"
+
+
+def test_explain_merged_map_keeps_independent_contributor_without_false_override(chart):
+    (chart / "values.yaml").write_text("service:\n  port: 80\n")
+    override = chart / "override.yaml"
+    override.write_text("service:\n  annotations:\n    team: platform\n")
+
+    code, out, err = cli(
+        chart, "-f", str(override), "--explain", "service", "--no-redact", "-o", "json"
+    )
+
+    assert code == 0, err
+    history = json.loads(out)["history"]
+    port = next(item for item in history if item["path"] == ["service", "port"])
+    team = next(item for item in history if item["path"] == ["service", "annotations", "team"])
+    assert port["status"] == "contributing"
+    assert team["status"] == "contributing"
+    assert "superseded_by" not in port
+
+
+def test_experimental_flag_enters_subchart_processing(chart):
+    child = chart / "charts/child"
+    child.mkdir(parents=True)
+    (child / "Chart.yaml").write_text("apiVersion: v2\nname: child\nversion: 0.1.0\n")
+    (child / "values.yaml").write_text("fromChild: 2\n")
+    (chart / "values.yaml").write_text("rootOnly: true\n")
+
+    code, out, err = cli(chart, "--experimental-subcharts", "-o", "json")
+
+    assert code == 0, err
+    assert "experimental" in err.lower()
+    assert "child" in err
+    assert "child.fromChild" in {row["key"] for row in json.loads(out)["values"]}
+
+
+def test_experimental_mode_reads_packaged_dependencies(chart):
+    import tarfile
+
+    child = chart / "child"
+    child.mkdir()
+    (child / "Chart.yaml").write_text("apiVersion: v2\nname: child\nversion: 0.1.0\n")
+    (child / "values.yaml").write_text("present: 1\n")
+    (chart / "charts").mkdir()
+    with tarfile.open(chart / "charts/child-0.1.0.tgz", "w:gz") as archive:
+        archive.add(child, arcname="child")
+
+    code, _, err = cli(chart, "--experimental-subcharts")
+
+    assert code == 0
+    assert "charts/child-0.1.0.tgz/child/values.yaml" in err

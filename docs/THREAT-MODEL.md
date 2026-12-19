@@ -1,0 +1,47 @@
+# Threat model
+
+What could go wrong when you run Helm ValueTrace, and what stops it. Every "checked" line
+was run against version 0.3.0rc6.dev15 / valuetrace-tui 0.2.0a3 with Helm 3.21.4 and 4.3.0.
+
+## What we protect
+
+1. **Secrets in values files** (passwords, tokens): they must not end up in output that you
+   paste into a ticket or a pull request.
+2. **Your machine and files**: analysing a chart must not change files, read files outside
+   the chart, or run commands.
+
+## Inputs we do not trust
+
+Charts (folders and `.tgz`), values files, `--set` options, and the output of
+`helm template`. The `helm` program itself is trusted: `HELM_BIN` or the `helm` on `PATH`
+is run as it is.
+
+## Threats and what stops them
+
+| Threat | What stops it | Checked |
+| --- | --- | --- |
+| Values file with deep nesting or an alias bomb | Limit of 64 levels and 100,000 entries (aliases counted); a clear error | yes: both tools, exit 1, no traceback |
+| Chart that renders very deep YAML (Helm accepts it) | The engine stops with INCONCLUSIVE; the terminal app reads it as text | yes: fixed in this version (f38c63d) |
+| Archive with `../` paths, links, special files, too many or too large entries | Every entry checked before extraction; size and count limits | yes: unit and property tests |
+| Chart folder with a symlink out of the chart, or a link loop | Refused: inputs must be plain files and folders | yes: both tools refuse |
+| Very long lines or many keys | Handled; 200,000 keys and a 5 MB line read fine | yes |
+| Regular expressions with slow cases on hostile text | No nested repeats except the version pattern, which is linear | yes: 100,000 characters in under 10 ms |
+| Secret shown in output | Values under secret-like names show as `<redacted>` in tables, JSON, YAML, `--explain`, `diff`, the report, `--usage`, `--where` and the app's views | yes: 8 kinds of names, nested, in lists, base64, `--set`; errors give line and column only |
+| Escape codes in values changing your terminal | Control characters are shown escaped | yes |
+| Running a program by mistake | Every call is an argument list (never a shell) with a timeout; `yaml.safe_load` only | yes: code review and bandit |
+| Templates doing network lookups | Not stopped: `helm template` may run `getHostByName` (DNS) | **open**: use the render commands only on trusted charts |
+| Posting to GitHub | Publication is switched off (`LIVE_PUBLICATION_DISABLED`); the Action refuses `post-comment` | yes: tests |
+
+## Known gaps
+
+- **Redaction is by name.** A secret under a harmless name (`db.pw`) or a misspelled one
+  (`passwrd`) is shown. Add `--redact-path` or `--redact-pattern` for such names.
+- **Rendering runs chart code** through Helm (see above).
+- A Helm plugin or a modified `helm` binary runs with your rights; the tools do not check it.
+
+## Scans
+
+`pip-audit` 2.10.1: no known vulnerabilities in the installed dependencies.
+`bandit` 1.9.4 on `src`, `tui/src` and `scripts`: no high findings. All 20 medium findings
+were read; none is a real problem (fixed SQL column lists with parameters, the sandbox's own
+`/tmp` mount, and a `SafeLoader` that bandit does not recognise).

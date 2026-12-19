@@ -1,0 +1,6 @@
+kind: Deployment
+replicas: 2
+image: {tag: "1.0"}
+sidecar: {enabled: false, name: helper}
+monitor: {enabled: false, interval: 30s}
+note: unused-here

@@ -1,0 +1,15 @@
+foo: value
+bar: value
+yamlAction: value
+blockAction: value
+service:
+  port: 8080
+items:
+  - name: first
+global:
+  foo: value
+helperFoo: value
+helperBar: value
+helperOther: value
+key: foo
+template: '{{ .Values.foo }}'

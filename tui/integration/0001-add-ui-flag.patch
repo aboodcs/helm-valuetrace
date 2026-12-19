@@ -1,0 +1,76 @@
+diff --git a/src/helm_valuetrace/cli.py b/src/helm_valuetrace/cli.py
+index caab481..0d3819f 100644
+--- a/src/helm_valuetrace/cli.py
++++ b/src/helm_valuetrace/cli.py
+@@ -267,6 +267,11 @@ def build_parser() -> argparse.ArgumentParser:
+     )
+ 
+     general = parser.add_argument_group("General")
++    general.add_argument(
++        "--ui",
++        action="store_true",
++        help="Open the interactive terminal UI (requires the valuetrace-tui package)",
++    )
+     general.add_argument(
+         "-h",
+         "--help",
+@@ -908,7 +913,23 @@ def parse_cli_args(
+     return args
+ 
+ 
++def _launch_ui(argv: list[str]) -> int:
++    """Start the optional terminal UI. All other arguments are passed through to it."""
++    try:
++        from valuetrace_tui.cli import main as ui_main
++    except ImportError:
++        print(
++            "Error: the terminal UI is not installed (install the valuetrace-tui package).",
++            file=sys.stderr,
++        )
++        return 1
++    return ui_main(argv)
++
++
+ def main(argv: list[str] | None = None) -> int:
++    raw = sys.argv[1:] if argv is None else list(argv)
++    if "--ui" in raw:
++        return _launch_ui([arg for arg in raw if arg != "--ui"])
+     parser = build_parser()
+     try:
+         args = parse_cli_args(parser, argv)
+diff --git a/tests/test_ui_flag.py b/tests/test_ui_flag.py
+new file mode 100644
+index 0000000..b6eb31a
+--- /dev/null
++++ b/tests/test_ui_flag.py
+@@ -0,0 +1,30 @@
++"""The optional --ui flag hands over to valuetrace-tui and never alters other behaviour."""
++
++from __future__ import annotations
++
++import sys
++import types
++
++from helm_valuetrace import cli
++
++
++def test_ui_flag_forwards_remaining_arguments(monkeypatch):
++    seen = {}
++    fake = types.ModuleType("valuetrace_tui.cli")
++    fake.main = lambda argv: seen.setdefault("argv", argv) and 0
++    monkeypatch.setitem(sys.modules, "valuetrace_tui", types.ModuleType("valuetrace_tui"))
++    monkeypatch.setitem(sys.modules, "valuetrace_tui.cli", fake)
++    assert cli.main(["--ui", "./chart", "-f", "a.yaml"]) == 0
++    assert seen["argv"] == ["./chart", "-f", "a.yaml"]
++
++
++def test_ui_flag_without_the_package_fails_cleanly(monkeypatch, capsys):
++    monkeypatch.setitem(sys.modules, "valuetrace_tui", None)
++    monkeypatch.setitem(sys.modules, "valuetrace_tui.cli", None)
++    assert cli.main(["--ui"]) == 1
++    assert "not installed" in capsys.readouterr().err
++
++
++def test_without_ui_flag_behaviour_is_unchanged(capsys):
++    assert cli.main(["/no/such/chart"]) == 1
++    assert "Chart directory not found" in capsys.readouterr().err

@@ -11,7 +11,9 @@ Verifies:
 
 from __future__ import annotations
 
+import json
 import os
+import shutil
 import socket
 import subprocess
 import sys
@@ -22,6 +24,8 @@ import zipfile
 from pathlib import Path
 
 import pytest
+
+from helm_valuetrace import __version__
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
@@ -48,6 +52,7 @@ def clean_runtime_env() -> dict[str, str]:
     env = dict(os.environ)
     env.pop("PYTHONPATH", None)
     env.pop("PYTHONHOME", None)
+    env["PYTHONNOUSERSITE"] = "1"
     return env
 
 
@@ -101,6 +106,60 @@ class TestPackagingArtifacts(unittest.TestCase):
         self.assertGreater(self.whl_path.stat().st_size, 1000)
         self.assertGreater(self.sdist_path.stat().st_size, 1000)
 
+    def test_all_current_modules_preserved_in_both_artifacts(self) -> None:
+        """The working tree, including uncommitted engines, is the product input."""
+        source = REPO_ROOT / "src"
+        modules = sorted((source / "helm_valuetrace").rglob("*.py"))
+        modules.append(source / "helm_valuetrace" / "py.typed")
+        with zipfile.ZipFile(self.whl_path) as wheel, tarfile.open(self.sdist_path) as sdist:
+            prefix = sdist.getnames()[0].split("/")[0]
+            for module in modules:
+                relative = module.relative_to(source).as_posix()
+                self.assertEqual(wheel.read(relative), module.read_bytes(), relative)
+                member = sdist.extractfile(f"{prefix}/src/{relative}")
+                self.assertIsNotNone(member, relative)
+                self.assertEqual(member.read(), module.read_bytes(), relative)
+
+    def test_pilot_fixture_and_guides_in_wheel(self) -> None:
+        with zipfile.ZipFile(self.whl_path) as wheel:
+            prefix = f"helm_valuetrace-{__version__}.data/data/share/helm-valuetrace/"
+            for path in sorted((REPO_ROOT / "examples/investigation").rglob("*")):
+                if path.is_file():
+                    relative = path.relative_to(REPO_ROOT).as_posix()
+                    self.assertEqual(wheel.read(prefix + relative), path.read_bytes())
+            for guide in ("commands.md", "pilot-compatibility.md"):
+                self.assertEqual(
+                    wheel.read(prefix + "docs/" + guide),
+                    (REPO_ROOT / "docs" / guide).read_bytes(),
+                )
+
+    def test_sdist_preserves_test_inputs_and_executable_installers(self) -> None:
+        with tarfile.open(self.sdist_path) as sdist:
+            prefix = sdist.getnames()[0].split("/")[0]
+            for path in sorted((REPO_ROOT / "tests").rglob("*")):
+                if path.is_file() and path.suffix in {".py", ".yaml", ".json"}:
+                    relative = path.relative_to(REPO_ROOT).as_posix()
+                    member = sdist.extractfile(f"{prefix}/{relative}")
+                    self.assertIsNotNone(member, relative)
+                    self.assertEqual(member.read(), path.read_bytes(), relative)
+            for relative in (
+                "install-local.sh",
+                "uninstall-local.sh",
+                "scripts/install.sh",
+                "bin/valuetrace",
+            ):
+                self.assertTrue(sdist.getmember(f"{prefix}/{relative}").mode & 0o111, relative)
+
+    def test_no_private_or_generated_artifact_payloads(self) -> None:
+        with zipfile.ZipFile(self.whl_path) as wheel, tarfile.open(self.sdist_path) as sdist:
+            names = wheel.namelist() + sdist.getnames()
+        forbidden = {".git", ".venv", ".devdeps", ".audit-evidence", "__pycache__", ".env"}
+        for name in names:
+            path = Path(name)
+            self.assertFalse(forbidden.intersection(path.parts), name)
+            self.assertNotIn(path.suffix, {".pyc", ".log", ".tmp", ".bak"}, name)
+            self.assertFalse(path.name.startswith("task") and "verification" in path.name, name)
+
     def test_wheel_contains_required_package_modules(self) -> None:
         with zipfile.ZipFile(self.whl_path) as z:
             names = set(z.namelist())
@@ -126,9 +185,9 @@ class TestPackagingArtifacts(unittest.TestCase):
             self.assertIn(mod, names, f"Missing {mod} in wheel")
 
         data_files = [
-            "helm_valuetrace-0.2.0.data/data/plugin.yaml",
-            "helm_valuetrace-0.2.0.data/data/scripts/install.sh",
-            "helm_valuetrace-0.2.0.data/data/bin/valuetrace",
+            f"helm_valuetrace-{__version__}.data/data/plugin.yaml",
+            f"helm_valuetrace-{__version__}.data/data/scripts/install.sh",
+            f"helm_valuetrace-{__version__}.data/data/bin/valuetrace",
         ]
         for df in data_files:
             self.assertIn(df, names, f"Missing {df} in wheel")
@@ -203,7 +262,7 @@ class TestPackagingArtifacts(unittest.TestCase):
             )
             self.assertEqual(import_res.returncode, 0)
             version, installed_path = import_res.stdout.strip().splitlines()
-            self.assertEqual(version, "0.2.0")
+            self.assertEqual(version, __version__)
             self.assertTrue(Path(installed_path).resolve().is_relative_to(venv_dir.resolve()))
 
             cli_bin = venv_dir / "bin" / "helm-valuetrace"
@@ -217,7 +276,40 @@ class TestPackagingArtifacts(unittest.TestCase):
                 cwd=tmpdir,
             )
             self.assertEqual(cli_res.returncode, 0, cli_res.stderr)
-            self.assertIn("0.2.0", cli_res.stdout)
+            self.assertIn(__version__, cli_res.stdout)
+
+            installed_example = venv_dir / "share/helm-valuetrace/examples/investigation"
+            self.assertTrue((installed_example / "chart/Chart.yaml").is_file())
+            trace = subprocess.run(
+                [
+                    str(cli_bin),
+                    "./chart",
+                    "-f",
+                    "before.yaml",
+                    "--output",
+                    "json",
+                ],
+                capture_output=True,
+                text=True,
+                check=False,
+                timeout=30,
+                env=clean_runtime_env(),
+                cwd=installed_example,
+            )
+            self.assertEqual(trace.returncode, 0, trace.stderr)
+            self.assertIn("values", json.loads(trace.stdout))
+            if shutil.which("helm"):
+                render = subprocess.run(
+                    [str(cli_bin), "render-check", "./chart", "-f", "before.yaml", "-o", "json"],
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                    timeout=60,
+                    env=clean_runtime_env(),
+                    cwd=installed_example,
+                )
+                self.assertEqual(render.returncode, 0, render.stderr)
+                self.assertIn("NO_DIFFERENCES_OBSERVED", render.stdout)
 
     @_NEEDS_NETWORK
     def test_clean_sdist_installation(self) -> None:
@@ -262,7 +354,7 @@ class TestPackagingArtifacts(unittest.TestCase):
             )
             self.assertEqual(import_res.returncode, 0)
             version, installed_path = import_res.stdout.strip().splitlines()
-            self.assertEqual(version, "0.2.0")
+            self.assertEqual(version, __version__)
             self.assertTrue(Path(installed_path).resolve().is_relative_to(venv_dir.resolve()))
 
     @_NEEDS_NETWORK
@@ -310,6 +402,18 @@ class TestPackagingArtifacts(unittest.TestCase):
             )
             self.assertEqual(p_inst.returncode, 0, f"helm plugin install failed: {p_inst.stderr}")
 
+            discovery = subprocess.run(
+                ["helm", "plugin", "list"],
+                capture_output=True,
+                text=True,
+                check=False,
+                timeout=30,
+                env=env,
+                cwd=tmpdir,
+            )
+            self.assertEqual(discovery.returncode, 0, discovery.stderr)
+            self.assertIn("valuetrace", discovery.stdout)
+
             p_ver = subprocess.run(
                 ["helm", "valuetrace", "--version"],
                 capture_output=True,
@@ -319,7 +423,7 @@ class TestPackagingArtifacts(unittest.TestCase):
                 env=env,
             )
             self.assertEqual(p_ver.returncode, 0)
-            self.assertIn("0.2.0", p_ver.stdout)
+            self.assertIn(__version__, p_ver.stdout)
 
             basic_chart = REPO_ROOT / "tests" / "fixtures" / "_explain_test_chart"
             p_trace = subprocess.run(
@@ -337,6 +441,67 @@ class TestPackagingArtifacts(unittest.TestCase):
             self.assertIn("values", doc)
             keys = {r["key"] for r in doc["values"]}
             self.assertIn("replicaCount", keys)
+
+            packaged_example = extracted / "examples/investigation"
+            rendered = subprocess.run(
+                [
+                    "helm",
+                    "valuetrace",
+                    "render-check",
+                    "./chart",
+                    "-f",
+                    "before.yaml",
+                    "-o",
+                    "json",
+                ],
+                capture_output=True,
+                text=True,
+                check=False,
+                timeout=60,
+                env=env,
+                cwd=packaged_example,
+            )
+            self.assertEqual(rendered.returncode, 0, rendered.stderr)
+            self.assertIn("NO_DIFFERENCES_OBSERVED", rendered.stdout)
+            uninstall = subprocess.run(
+                ["helm", "plugin", "uninstall", "valuetrace"],
+                capture_output=True,
+                text=True,
+                check=False,
+                timeout=30,
+                env=env,
+                cwd=tmpdir,
+            )
+            self.assertEqual(uninstall.returncode, 0, uninstall.stderr)
+            discovery = subprocess.run(
+                ["helm", "plugin", "list"],
+                capture_output=True,
+                text=True,
+                check=False,
+                timeout=30,
+                env=env,
+                cwd=tmpdir,
+            )
+            self.assertEqual(discovery.returncode, 0, discovery.stderr)
+            self.assertNotIn("valuetrace", discovery.stdout)
+
+    # Ported from Line A.
+    def test_release_excludes_internal_evidence_and_includes_coordination(self) -> None:
+        """Internal audit paths and checkout-only harnesses must not ship to users."""
+        with tarfile.open(self.sdist_path, "r:gz") as tar:
+            source_names = {name.split("/", 1)[1] for name in tar.getnames() if "/" in name}
+        with zipfile.ZipFile(self.whl_path) as wheel:
+            wheel_names = set(wheel.namelist())
+        for names in (source_names, wheel_names):
+            self.assertFalse(any(name.startswith("docs/development/") for name in names))
+            self.assertNotIn("docs/release-v0.2.0.md", names)  # Internal local release audit.
+            self.assertFalse(
+                any(name.startswith(("scripts/benchmark_", "scripts/simulate_")) for name in names)
+            )
+        for module in ("__init__", "models", "service", "sqlite"):
+            path = f"helm_valuetrace/github_pr/coordination/{module}.py"
+            self.assertIn(path, wheel_names)
+            self.assertIn("src/" + path, source_names)
 
 
 if __name__ == "__main__":

@@ -8,6 +8,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from helm_valuetrace import __version__
+
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -91,7 +93,7 @@ class CliTests(unittest.TestCase):
         process = self.run_cli("--version")
 
         self.assertEqual(process.returncode, 0, process.stderr)
-        self.assertEqual(process.stdout.strip(), "Helm ValueTrace 0.2.0")
+        self.assertEqual(process.stdout.strip(), f"Helm ValueTrace {__version__}")
 
     def test_json_output_contains_final_source(self) -> None:
         process = self.run_cli(

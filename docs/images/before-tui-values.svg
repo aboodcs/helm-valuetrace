@@ -1,0 +1,180 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="864" height="464" viewBox="0 0 864 464" role="img" aria-label="$ valuetrace-tui . -f prod.yaml --analyze --no-session">
+<title>$ valuetrace-tui . -f prod.yaml --analyze --no-session</title>
+<rect width="100%" height="100%" rx="8" fill="#16191f"/>
+<rect width="100%" height="36" rx="8" fill="#20242c"/>
+<text x="12" y="16" font-family="sans-serif" font-size="12" fill="#c9ced8">$ valuetrace-tui . -f prod.yaml --analyze --no-session</text>
+<text x="12" y="30" font-family="sans-serif" font-size="10" fill="#858b98">real output of Helm ValueTrace 0.3.0rc6.dev15, valuetrace-tui 0.2.0a3 (commit 14a060e), Helm v4.3.0+gbec5b06</text>
+<g font-family="DejaVu Sans Mono,Menlo,Consolas,monospace" font-size="14" >
+<text x="12.0" y="55" fill="#56b6c2" textLength="336.0" lengthAdjust="spacingAndGlyphs">╭───────────────────────────────────────</text>
+<text x="364.8" y="55" fill="#56b6c2" font-weight="bold" textLength="50.4" lengthAdjust="spacingAndGlyphs">values</text>
+<text x="415.2" y="55" fill="#56b6c2" textLength="8.4" lengthAdjust="spacingAndGlyphs">(</text>
+<text x="423.6" y="55" fill="#56b6c2" font-weight="bold" textLength="33.6" lengthAdjust="spacingAndGlyphs">shop</text>
+<text x="457.2" y="55" fill="#56b6c2" textLength="8.4" lengthAdjust="spacingAndGlyphs">)</text>
+<text x="465.6" y="55" fill="#82c4ff" font-weight="bold" textLength="33.6" lengthAdjust="spacingAndGlyphs">[10]</text>
+<text x="516.0" y="55" fill="#56b6c2" textLength="336.0" lengthAdjust="spacingAndGlyphs">───────────────────────────────────────╮</text>
+<text x="12.0" y="72" fill="#56b6c2" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="28.8" y="72" fill="#d6d9e0" font-weight="bold" textLength="16.8" lengthAdjust="spacingAndGlyphs">10</text>
+<text x="54.0" y="72" fill="#d6d9e0" font-weight="bold" textLength="16.8" lengthAdjust="spacingAndGlyphs">of</text>
+<text x="79.2" y="72" fill="#d6d9e0" font-weight="bold" textLength="16.8" lengthAdjust="spacingAndGlyphs">10</text>
+<text x="104.4" y="72" fill="#d6d9e0" font-weight="bold" textLength="50.4" lengthAdjust="spacingAndGlyphs">values</text>
+<text x="180.0" y="72" fill="#858b98" font-weight="bold" textLength="42.0" lengthAdjust="spacingAndGlyphs">show:</text>
+<text x="230.4" y="72" fill="#858b98" font-weight="bold" textLength="25.2" lengthAdjust="spacingAndGlyphs">all</text>
+<text x="843.6" y="72" fill="#56b6c2" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="12.0" y="89" fill="#56b6c2" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="37.2" y="89" fill="#ffffff" font-weight="bold" textLength="8.4" lengthAdjust="spacingAndGlyphs">!</text>
+<text x="62.4" y="89" fill="#ffffff" font-weight="bold" textLength="33.6" lengthAdjust="spacingAndGlyphs">NAME</text>
+<text x="222.0" y="89" fill="#ffffff" font-weight="bold" textLength="42.0" lengthAdjust="spacingAndGlyphs">VALUE</text>
+<text x="390.0" y="89" fill="#ffffff" font-weight="bold" textLength="33.6" lengthAdjust="spacingAndGlyphs">FROM</text>
+<text x="667.2" y="89" fill="#ffffff" font-weight="bold" textLength="42.0" lengthAdjust="spacingAndGlyphs">STATE</text>
+<text x="843.6" y="89" fill="#56b6c2" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="12.0" y="106" fill="#56b6c2" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="37.2" y="106" fill="#e5c07b" font-weight="bold" textLength="8.4" lengthAdjust="spacingAndGlyphs">!</text>
+<text x="62.4" y="106" fill="#d6d9e0" textLength="58.8" lengthAdjust="spacingAndGlyphs">country</text>
+<text x="222.0" y="106" fill="#d6d9e0" textLength="42.0" lengthAdjust="spacingAndGlyphs">false</text>
+<text x="390.0" y="106" fill="#858b98" textLength="92.4" lengthAdjust="spacingAndGlyphs">prod.yaml:7</text>
+<text x="667.2" y="106" fill="#e5c07b" font-weight="bold" textLength="58.8" lengthAdjust="spacingAndGlyphs">changed</text>
+<text x="843.6" y="106" fill="#56b6c2" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="12.0" y="123" fill="#56b6c2" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="62.4" y="123" fill="#d6d9e0" textLength="142.8" lengthAdjust="spacingAndGlyphs">database.password</text>
+<text x="222.0" y="123" fill="#858b98" textLength="84.0" lengthAdjust="spacingAndGlyphs">&lt;redacted&gt;</text>
+<text x="390.0" y="123" fill="#858b98" textLength="42.0" lengthAdjust="spacingAndGlyphs">chart</text>
+<text x="440.4" y="123" fill="#858b98" textLength="67.2" lengthAdjust="spacingAndGlyphs">defaults</text>
+<text x="516.0" y="123" fill="#858b98" textLength="134.4" lengthAdjust="spacingAndGlyphs">(values.yaml):12</text>
+<text x="667.2" y="123" fill="#c678dd" textLength="50.4" lengthAdjust="spacingAndGlyphs">secret</text>
+<text x="843.6" y="123" fill="#56b6c2" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="12.0" y="140" fill="#56b6c2" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="37.2" y="140" fill="#e5c07b" font-weight="bold" textLength="8.4" lengthAdjust="spacingAndGlyphs">!</text>
+<text x="62.4" y="140" fill="#d6d9e0" textLength="142.8" lengthAdjust="spacingAndGlyphs">imaage.pullPolicy</text>
+<text x="222.0" y="140" fill="#d6d9e0" textLength="67.2" lengthAdjust="spacingAndGlyphs">&quot;Always&quot;</text>
+<text x="390.0" y="140" fill="#858b98" textLength="92.4" lengthAdjust="spacingAndGlyphs">prod.yaml:9</text>
+<text x="667.2" y="140" fill="#56b6c2" font-weight="bold" textLength="42.0" lengthAdjust="spacingAndGlyphs">added</text>
+<text x="843.6" y="140" fill="#56b6c2" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="12.0" y="157" fill="#56b6c2" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="62.4" y="157" fill="#d6d9e0" textLength="134.4" lengthAdjust="spacingAndGlyphs">image.repository</text>
+<text x="222.0" y="157" fill="#d6d9e0" textLength="58.8" lengthAdjust="spacingAndGlyphs">&quot;nginx&quot;</text>
+<text x="390.0" y="157" fill="#858b98" textLength="42.0" lengthAdjust="spacingAndGlyphs">chart</text>
+<text x="440.4" y="157" fill="#858b98" textLength="67.2" lengthAdjust="spacingAndGlyphs">defaults</text>
+<text x="516.0" y="157" fill="#858b98" textLength="126.0" lengthAdjust="spacingAndGlyphs">(values.yaml):4</text>
+<text x="667.2" y="157" fill="#858b98" textLength="58.8" lengthAdjust="spacingAndGlyphs">default</text>
+<text x="843.6" y="157" fill="#56b6c2" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="12.0" y="174" fill="#56b6c2" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<rect x="28.8" y="161" width="806.4" height="17" fill="#56b6c2"/>
+<text x="62.4" y="174" fill="#16191f" font-weight="bold" textLength="75.6" lengthAdjust="spacingAndGlyphs">image.tag</text>
+<text x="222.0" y="174" fill="#16191f" font-weight="bold" textLength="50.4" lengthAdjust="spacingAndGlyphs">&quot;1.26&quot;</text>
+<text x="390.0" y="174" fill="#16191f" font-weight="bold" textLength="92.4" lengthAdjust="spacingAndGlyphs">prod.yaml:4</text>
+<text x="667.2" y="174" fill="#16191f" font-weight="bold" textLength="58.8" lengthAdjust="spacingAndGlyphs">changed</text>
+<text x="843.6" y="174" fill="#56b6c2" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="12.0" y="191" fill="#56b6c2" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="62.4" y="191" fill="#d6d9e0" textLength="126.0" lengthAdjust="spacingAndGlyphs">ingress.enabled</text>
+<text x="222.0" y="191" fill="#d6d9e0" textLength="33.6" lengthAdjust="spacingAndGlyphs">true</text>
+<text x="390.0" y="191" fill="#858b98" textLength="92.4" lengthAdjust="spacingAndGlyphs">prod.yaml:6</text>
+<text x="667.2" y="191" fill="#e5c07b" font-weight="bold" textLength="58.8" lengthAdjust="spacingAndGlyphs">changed</text>
+<text x="843.6" y="191" fill="#56b6c2" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="12.0" y="208" fill="#56b6c2" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="62.4" y="208" fill="#d6d9e0" textLength="100.8" lengthAdjust="spacingAndGlyphs">ingress.host</text>
+<text x="222.0" y="208" fill="#d6d9e0" textLength="151.2" lengthAdjust="spacingAndGlyphs">&quot;shop.example.com&quot;</text>
+<text x="390.0" y="208" fill="#858b98" textLength="42.0" lengthAdjust="spacingAndGlyphs">chart</text>
+<text x="440.4" y="208" fill="#858b98" textLength="67.2" lengthAdjust="spacingAndGlyphs">defaults</text>
+<text x="516.0" y="208" fill="#858b98" textLength="134.4" lengthAdjust="spacingAndGlyphs">(values.yaml):10</text>
+<text x="667.2" y="208" fill="#858b98" textLength="58.8" lengthAdjust="spacingAndGlyphs">default</text>
+<text x="843.6" y="208" fill="#56b6c2" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="12.0" y="225" fill="#56b6c2" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="62.4" y="225" fill="#d6d9e0" textLength="84.0" lengthAdjust="spacingAndGlyphs">legacyFlag</text>
+<text x="222.0" y="225" fill="#d6d9e0" textLength="33.6" lengthAdjust="spacingAndGlyphs">true</text>
+<text x="390.0" y="225" fill="#858b98" textLength="42.0" lengthAdjust="spacingAndGlyphs">chart</text>
+<text x="440.4" y="225" fill="#858b98" textLength="67.2" lengthAdjust="spacingAndGlyphs">defaults</text>
+<text x="516.0" y="225" fill="#858b98" textLength="134.4" lengthAdjust="spacingAndGlyphs">(values.yaml):14</text>
+<text x="667.2" y="225" fill="#858b98" textLength="58.8" lengthAdjust="spacingAndGlyphs">default</text>
+<text x="843.6" y="225" fill="#56b6c2" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="12.0" y="242" fill="#56b6c2" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="62.4" y="242" fill="#d6d9e0" textLength="100.8" lengthAdjust="spacingAndGlyphs">replicaCount</text>
+<text x="222.0" y="242" fill="#d6d9e0" textLength="8.4" lengthAdjust="spacingAndGlyphs">5</text>
+<text x="390.0" y="242" fill="#858b98" textLength="92.4" lengthAdjust="spacingAndGlyphs">prod.yaml:2</text>
+<text x="667.2" y="242" fill="#e5c07b" font-weight="bold" textLength="58.8" lengthAdjust="spacingAndGlyphs">changed</text>
+<text x="843.6" y="242" fill="#56b6c2" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="12.0" y="259" fill="#56b6c2" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="62.4" y="259" fill="#d6d9e0" textLength="100.8" lengthAdjust="spacingAndGlyphs">service.port</text>
+<text x="222.0" y="259" fill="#d6d9e0" textLength="16.8" lengthAdjust="spacingAndGlyphs">80</text>
+<text x="390.0" y="259" fill="#858b98" textLength="42.0" lengthAdjust="spacingAndGlyphs">chart</text>
+<text x="440.4" y="259" fill="#858b98" textLength="67.2" lengthAdjust="spacingAndGlyphs">defaults</text>
+<text x="516.0" y="259" fill="#858b98" textLength="126.0" lengthAdjust="spacingAndGlyphs">(values.yaml):7</text>
+<text x="667.2" y="259" fill="#858b98" textLength="58.8" lengthAdjust="spacingAndGlyphs">default</text>
+<text x="843.6" y="259" fill="#56b6c2" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="12.0" y="276" fill="#56b6c2" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="843.6" y="276" fill="#56b6c2" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="12.0" y="293" fill="#56b6c2" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="843.6" y="293" fill="#56b6c2" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="12.0" y="310" fill="#56b6c2" textLength="840.0" lengthAdjust="spacingAndGlyphs">│──────────────────────────────────────────────────────────────────────────────────────────────────│</text>
+<text x="12.0" y="327" fill="#56b6c2" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="28.8" y="327" fill="#d6d9e0" font-weight="bold" textLength="75.6" lengthAdjust="spacingAndGlyphs">image.tag</text>
+<text x="112.8" y="327" fill="#d6d9e0" font-weight="bold" textLength="8.4" lengthAdjust="spacingAndGlyphs">=</text>
+<text x="129.6" y="327" fill="#d6d9e0" font-weight="bold" textLength="50.4" lengthAdjust="spacingAndGlyphs">&quot;1.26&quot;</text>
+<text x="843.6" y="327" fill="#56b6c2" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="12.0" y="344" fill="#56b6c2" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="45.6" y="344" fill="#858b98" textLength="42.0" lengthAdjust="spacingAndGlyphs">chart</text>
+<text x="96.0" y="344" fill="#858b98" textLength="67.2" lengthAdjust="spacingAndGlyphs">defaults</text>
+<text x="171.6" y="344" fill="#858b98" textLength="126.0" lengthAdjust="spacingAndGlyphs">(values.yaml):5</text>
+<text x="356.4" y="344" fill="#858b98" textLength="50.4" lengthAdjust="spacingAndGlyphs">&quot;1.25&quot;</text>
+<text x="566.4" y="344" fill="#858b98" textLength="67.2" lengthAdjust="spacingAndGlyphs">replaced</text>
+<text x="843.6" y="344" fill="#56b6c2" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="12.0" y="361" fill="#56b6c2" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="45.6" y="361" fill="#98c379" font-weight="bold" textLength="92.4" lengthAdjust="spacingAndGlyphs">prod.yaml:4</text>
+<text x="356.4" y="361" fill="#98c379" font-weight="bold" textLength="50.4" lengthAdjust="spacingAndGlyphs">&quot;1.26&quot;</text>
+<text x="566.4" y="361" fill="#98c379" font-weight="bold" textLength="42.0" lengthAdjust="spacingAndGlyphs">FINAL</text>
+<text x="843.6" y="361" fill="#56b6c2" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="12.0" y="378" fill="#56b6c2" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="28.8" y="378" fill="#56b6c2" textLength="33.6" lengthAdjust="spacingAndGlyphs">Used</text>
+<text x="70.8" y="378" fill="#56b6c2" textLength="25.2" lengthAdjust="spacingAndGlyphs">in:</text>
+<text x="104.4" y="378" fill="#56b6c2" textLength="126.0" lengthAdjust="spacingAndGlyphs">Deployment/shop</text>
+<text x="247.2" y="378" fill="#56b6c2" textLength="319.2" lengthAdjust="spacingAndGlyphs">spec.template.spec.containers[0].image</text>
+<text x="583.2" y="378" fill="#56b6c2" textLength="42.0" lengthAdjust="spacingAndGlyphs">(part</text>
+<text x="633.6" y="378" fill="#56b6c2" textLength="16.8" lengthAdjust="spacingAndGlyphs">of</text>
+<text x="658.8" y="378" fill="#56b6c2" textLength="8.4" lengthAdjust="spacingAndGlyphs">a</text>
+<text x="675.6" y="378" fill="#56b6c2" textLength="50.4" lengthAdjust="spacingAndGlyphs">longer</text>
+<text x="734.4" y="378" fill="#56b6c2" textLength="42.0" lengthAdjust="spacingAndGlyphs">text)</text>
+<text x="843.6" y="378" fill="#56b6c2" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="12.0" y="395" fill="#56b6c2" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="28.8" y="395" fill="#d6d9e0" textLength="75.6" lengthAdjust="spacingAndGlyphs">prod.yaml</text>
+<text x="112.8" y="395" fill="#d6d9e0" textLength="42.0" lengthAdjust="spacingAndGlyphs">wins:</text>
+<text x="163.2" y="395" fill="#d6d9e0" textLength="42.0" lengthAdjust="spacingAndGlyphs">files</text>
+<text x="213.6" y="395" fill="#d6d9e0" textLength="50.4" lengthAdjust="spacingAndGlyphs">listed</text>
+<text x="272.4" y="395" fill="#d6d9e0" textLength="42.0" lengthAdjust="spacingAndGlyphs">later</text>
+<text x="322.8" y="395" fill="#d6d9e0" textLength="33.6" lengthAdjust="spacingAndGlyphs">beat</text>
+<text x="364.8" y="395" fill="#d6d9e0" textLength="58.8" lengthAdjust="spacingAndGlyphs">earlier</text>
+<text x="432.0" y="395" fill="#d6d9e0" textLength="42.0" lengthAdjust="spacingAndGlyphs">ones,</text>
+<text x="482.4" y="395" fill="#d6d9e0" textLength="25.2" lengthAdjust="spacingAndGlyphs">and</text>
+<text x="516.0" y="395" fill="#d6d9e0" textLength="42.0" lengthAdjust="spacingAndGlyphs">--set</text>
+<text x="566.4" y="395" fill="#d6d9e0" textLength="42.0" lengthAdjust="spacingAndGlyphs">beats</text>
+<text x="616.8" y="395" fill="#d6d9e0" textLength="42.0" lengthAdjust="spacingAndGlyphs">every</text>
+<text x="667.2" y="395" fill="#d6d9e0" textLength="42.0" lengthAdjust="spacingAndGlyphs">file.</text>
+<text x="843.6" y="395" fill="#56b6c2" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="12.0" y="412" fill="#56b6c2" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="28.8" y="412" fill="#858b98" textLength="50.4" lengthAdjust="spacingAndGlyphs">Enter:</text>
+<text x="87.6" y="412" fill="#858b98" textLength="58.8" lengthAdjust="spacingAndGlyphs">history</text>
+<text x="171.6" y="412" fill="#858b98" textLength="16.8" lengthAdjust="spacingAndGlyphs">s:</text>
+<text x="196.8" y="412" fill="#858b98" textLength="33.6" lengthAdjust="spacingAndGlyphs">file</text>
+<text x="255.6" y="412" fill="#858b98" textLength="16.8" lengthAdjust="spacingAndGlyphs">/:</text>
+<text x="280.8" y="412" fill="#858b98" textLength="50.4" lengthAdjust="spacingAndGlyphs">search</text>
+<text x="356.4" y="412" fill="#858b98" textLength="16.8" lengthAdjust="spacingAndGlyphs">f:</text>
+<text x="381.6" y="412" fill="#858b98" textLength="50.4" lengthAdjust="spacingAndGlyphs">filter</text>
+<text x="457.2" y="412" fill="#858b98" textLength="16.8" lengthAdjust="spacingAndGlyphs">u:</text>
+<text x="482.4" y="412" fill="#858b98" textLength="50.4" lengthAdjust="spacingAndGlyphs">unused</text>
+<text x="843.6" y="412" fill="#56b6c2" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="12.0" y="429" fill="#56b6c2" textLength="840.0" lengthAdjust="spacingAndGlyphs">╰──────────────────────────────────────────────────────────────────────────────────────────────────╯</text>
+<rect x="12.0" y="433" width="84.0" height="17" fill="#e5c07b"/>
+<text x="20.4" y="446" fill="#16191f" font-weight="bold" textLength="67.2" lengthAdjust="spacingAndGlyphs">&lt;values&gt;</text>
+<text x="230.4" y="446" fill="#82c4ff" font-weight="bold" textLength="8.4" lengthAdjust="spacingAndGlyphs">/</text>
+<text x="247.2" y="446" fill="#d6d9e0" textLength="50.4" lengthAdjust="spacingAndGlyphs">search</text>
+<text x="314.4" y="446" fill="#82c4ff" font-weight="bold" textLength="8.4" lengthAdjust="spacingAndGlyphs">f</text>
+<text x="331.2" y="446" fill="#d6d9e0" textLength="50.4" lengthAdjust="spacingAndGlyphs">filter</text>
+<text x="398.4" y="446" fill="#82c4ff" font-weight="bold" textLength="8.4" lengthAdjust="spacingAndGlyphs">u</text>
+<text x="415.2" y="446" fill="#d6d9e0" textLength="50.4" lengthAdjust="spacingAndGlyphs">unused</text>
+<text x="482.4" y="446" fill="#82c4ff" font-weight="bold" textLength="42.0" lengthAdjust="spacingAndGlyphs">enter</text>
+<text x="532.8" y="446" fill="#d6d9e0" textLength="58.8" lengthAdjust="spacingAndGlyphs">history</text>
+<text x="608.4" y="446" fill="#82c4ff" font-weight="bold" textLength="8.4" lengthAdjust="spacingAndGlyphs">s</text>
+<text x="625.2" y="446" fill="#d6d9e0" textLength="33.6" lengthAdjust="spacingAndGlyphs">file</text>
+<text x="675.6" y="446" fill="#82c4ff" font-weight="bold" textLength="8.4" lengthAdjust="spacingAndGlyphs">:</text>
+<text x="692.4" y="446" fill="#d6d9e0" textLength="67.2" lengthAdjust="spacingAndGlyphs">commands</text>
+<text x="776.4" y="446" fill="#82c4ff" font-weight="bold" textLength="8.4" lengthAdjust="spacingAndGlyphs">?</text>
+<text x="793.2" y="446" fill="#d6d9e0" textLength="33.6" lengthAdjust="spacingAndGlyphs">help</text>
+</g></svg>

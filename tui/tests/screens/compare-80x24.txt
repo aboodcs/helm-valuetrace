@@ -1,0 +1,24 @@
+ demo-app 1.4.0   4 sources   2 errors  2 warnings   Helm v4.test
+  1 Values   2 Unused   3 Problems   4 Sources   5 Help   Compare
+╭─ Compare 7 with: Chart defaults only ────────╮╭─ Details ────────────────────╮
+│    NAME                NOW        OTHER      ││ credentials.password         │
+│ ~  credentials.passw…  <redacte…  <redacte…  ││ modified                     │
+│ ~  featureFlags.beta   true       false      ││ The value is different; both │
+│ -  imaage.pullPolicy   "Always"   -          ││ are hidden.                  │
+│ ~  image.tag           "debug"    "2.1.0"    ││                              │
+│ ~  ingress.enabled     true       false      ││ Now     <redacted>           │
+│ ~  ingress.host        "staging…  "demo.lo…  ││ Set by  staging.yaml:10      │
+│ ~  replicaCount        "3"        1          ││                              │
+│                                              ││ Other   <redacted>           │
+│                                              ││ Set by  chart values:26      │
+│                                              ││                              │
+│                                              ││ +0 added  -1 removed  ~6     │
+│                                              ││ modified  =20 unchanged      │
+│                                              ││ (hidden)                     │
+│                                              ││                              │
+│                                              ││                              │
+│                                              ││                              │
+│                                              ││                              │
+│                                              ││                              │
+╰──────────────────────────────────────────────╯╰──────────────────────────────╯
+ / filter enter open file tab details b choose u all ? help esc back q quit

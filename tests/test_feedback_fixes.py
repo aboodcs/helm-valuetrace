@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 import yaml
 
+from helm_valuetrace import __version__
 from tests.integration.test_subcharts import (
     _helm_template_values,
     _make_base_chart,
@@ -100,29 +101,18 @@ def test_multiple_conditions_and_file_override_match_helm(tmp_path, monkeypatch)
         ("child[0].enabled", "true"),
     ],
 )
-def test_unsupported_conditions_fail_clearly(tmp_path, monkeypatch, condition, value):
-    from helm_valuetrace.cli import _detect_helm_major_version
-
+def test_unusual_conditions_match_helm(tmp_path, monkeypatch, condition, value):
+    """These were refused before; Helm ignores a condition that is not a boolean."""
+    monkeypatch.setenv("HELM_BIN", "helm")
     chart, _ = _make_base_chart(tmp_path, parent_values=f"child: {{enabled: {value}}}")
     (chart / "Chart.yaml").write_text(
         "apiVersion: v2\nname: parent\nversion: 0.1.0\n"
-        f"dependencies:\n- name: child\n  condition: {condition}\n"
+        f"dependencies:\n- name: child\n  version: 0.1.0\n  condition: {condition}\n"
     )
-    is_helm4 = _detect_helm_major_version() == 4
-    if is_helm4 and value == "null" and condition == "child.enabled":
-        code, out, err = _vt_run([str(chart)])
-        assert code == 0, err
-        assert not err
-        monkeypatch.delenv("HELM_BIN", raising=False)
-        code_h3, out_h3, err_h3 = _vt_run([str(chart)])
-        assert code_h3 == 3, err_h3
-        assert "unsupported" in err_h3.lower()
-        assert not out_h3
-    else:
-        code, out, err = _vt_run([str(chart)])
-        assert code == 3, err
-        assert "unsupported" in err.lower()
-        assert not out
+    expected = _helm_template_values(chart, [])
+    code, out, err = _vt_run([str(chart), "-o", "json", "--no-redact"])
+    assert code == 0, err
+    assert _vt_values_dict(json.loads(out)) == expected
 
 
 @pytest.mark.parametrize(
@@ -199,7 +189,7 @@ def test_primary_and_legacy_explain(tmp_path, fmt):
 def test_version_without_chart(flag):
     proc = subprocess.run([str(ROOT / "bin/valuetrace"), flag], text=True, capture_output=True)
     assert proc.returncode == 0
-    assert proc.stdout.strip() == "Helm ValueTrace 0.2.0"
+    assert proc.stdout.strip() == f"Helm ValueTrace {__version__}"
     assert not proc.stderr
 
 
@@ -275,20 +265,22 @@ def test_empty_wheelhouse_failure_preserves_incomplete_install(tmp_path):
 
 
 @pytest.mark.parametrize("version", ["", "^0.1.0", "9.0.0"])
-def test_ambiguous_alias_condition_version_is_rejected(tmp_path, version):
+def test_alias_follows_helms_version_rule(tmp_path, monkeypatch, version):
+    """Helm applies an alias only when the version range accepts the vendored chart."""
+    monkeypatch.setenv("HELM_BIN", "helm")
     chart, _ = _make_base_chart(tmp_path)
     (chart / "Chart.yaml").write_text(
         "apiVersion: v2\nname: parent\nversion: 0.1.0\ndependencies:\n"
         f'- name: child\n  alias: backend\n  version: "{version}"\n'
         "  condition: backend.enabled\n"
     )
-    code, out, err = _vt_run([str(chart)])
-    assert code == 3
-    assert "exact matching version" in err
-    assert not out
+    expected = _helm_template_values(chart, [])
+    code, out, err = _vt_run([str(chart), "-o", "json", "--no-redact"])
+    assert code == 0, err
+    assert _vt_values_dict(json.loads(out)) == expected
 
 
-def test_nested_dependency_conditions_rejected(tmp_path):
+def test_nested_dependency_conditions_need_the_nested_chart(tmp_path):
     chart, child = _make_base_chart(tmp_path)
     (child / "Chart.yaml").write_text(
         "apiVersion: v2\nname: child\nversion: 0.1.0\n"
@@ -296,7 +288,8 @@ def test_nested_dependency_conditions_rejected(tmp_path):
     )
     code, out, err = _vt_run([str(chart)])
     assert code == 3
-    assert "Conditions on nested dependencies are unsupported" in err
+    assert "missing in charts/ directory: grandchild" in err
+    assert "helm dependency update" in err
     assert not out
 
 

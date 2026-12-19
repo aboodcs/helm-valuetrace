@@ -1,0 +1,12 @@
+{{- $root := . -}}
+{{- $config := .Values.config -}}
+apiVersion: v1
+kind: ConfigMap
+data:
+  tag: {{ $root.Values.image.tag }}
+  port: {{ $root.Values.service.port | quote }}
+  enabled: {{ $config.enabled | quote }}
+{{- range .Values.items }}
+  item-{{ . }}: {{ . | quote }}
+{{- end }}
+  dynamic: {{ index .Values "config" | toJson }}

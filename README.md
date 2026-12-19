@@ -1,318 +1,297 @@
+<div align="center">
+
 # Helm ValueTrace
 
-> Trace exactly where every Helm value came from.
+**Know where every Helm value comes from, which ones your chart never uses, and what is wrong with them, before you deploy.**
 
-[![Version](https://img.shields.io/badge/version-v0.2.0-2563eb.svg)](https://github.com/aboodcs/helm-valuetrace/releases)
-[![Helm](https://img.shields.io/badge/Helm-3%20%7C%204-0f1689.svg?logo=helm)](https://helm.sh/)
-[![Python](https://img.shields.io/badge/Python-3.10%2B-3776ab.svg?logo=python&logoColor=white)](https://www.python.org/)
-[![License](https://img.shields.io/badge/license-MIT-16a34a.svg)](LICENSE)
-[![CI](https://github.com/aboodcs/helm-valuetrace/actions/workflows/test.yaml/badge.svg)](https://github.com/aboodcs/helm-valuetrace/actions/workflows/test.yaml)
+![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3776ab)
+![Helm 3 and 4](https://img.shields.io/badge/helm-3%20%7C%204-0f1689)
+![Linux and macOS](https://img.shields.io/badge/os-linux%20%7C%20macos-555)
+![Read-only](https://img.shields.io/badge/changes%20your%20files-never-2ea44f)
+![License MIT](https://img.shields.io/badge/license-MIT-blue)
 
-Helm ValueTrace is a local, read-only debugging and auditing tool for Helm values. It shows the final value, the winning source, and the assignment history that produced it across chart defaults, `-f` values files, and `--set*` arguments.
+[Install](#install) ·
+[Try it in 60 seconds](#try-it-in-60-seconds) ·
+[Video tour](#video-tour) ·
+[Features](#features) ·
+[Docs](#documentation) ·
+[FAQ](#faq)
 
-![Helm ValueTrace overview](screenshots/v0.2.0-overview.png)
+![The terminal app: every value on the left; on the right, the file and line that set the selected one, its history and where the chart uses it](docs/images/png/tui-values.png)
+
+</div>
 
 ---
 
-## Why ValueTrace?
+## Why
 
-Helm values arrive from chart `values.yaml` defaults, multiple environment `-f` files, and CI `--set*` arguments. Later sources silently overwrite earlier settings. Native `helm template` outputs only final Kubernetes manifests, while `helm get values` displays only raw user inputs. Neither command identifies which file or argument set `replicaCount` or toggled an ingress setting. ValueTrace makes resolution transparent and auditable before deployment.
+A real chart is deployed with a stack of values: the chart's `values.yaml`, then
+`-f common.yaml -f prod.yaml`, then a few `--set` flags from CI. When something is wrong in
+production, Helm shows you the final result and nothing else. You are left asking:
 
----
+- **Where did this value come from?** Which file, which line, and what did it replace?
+- **Is this value even used?** Or did a typo like `imaage:` make Helm ignore it, without a word?
+- **What is wrong?** `country: NO` is the boolean `false` in YAML. A port is a string in one file
+  and a number in another. A key the chart does not know.
 
-## Installation
+Helm ValueTrace answers these three questions with one command. It merges the values **exactly
+like the Helm you have installed** (Helm 3 or Helm 4 rules), keeps the file and line of every
+assignment, and explains each problem in plain words.
 
-Requirements: Helm 3 or 4, Python 3.10+, Git.
+![How it works: your values files and flags go in; ValueTrace merges them like Helm, traces each assignment, checks for problems, tests what the chart uses, and hides secrets; out come the answers](docs/images/png/overview.png)
 
-```bash
-# Helm 4
-helm plugin install https://github.com/aboodcs/helm-valuetrace --verify=false
+It is **local and read-only**: it never changes your files, never reads your kubeconfig, and never
+contacts a cluster. Secrets are hidden by default.
 
-# Helm 3
-helm plugin install https://github.com/aboodcs/helm-valuetrace
+## Install
 
-# Verify installation
-helm valuetrace --version
-# Output: Helm ValueTrace 0.2.0
-```
+You need **Python 3.10 or newer** on **Linux or macOS**. **Helm 3 or 4** is needed only for the
+unused-values check (it runs `helm template`). Nothing is on PyPI yet; install from GitHub.
 
-> Helm 4 enables plugin source verification by default. When installing directly from the Git repository, use `--verify=false`.
-
-### From Local Checkout
+**Option 1: clone and install.** Recommended, because it includes the demo chart used below.
 
 ```bash
 git clone https://github.com/aboodcs/helm-valuetrace.git
 cd helm-valuetrace
-./install-local.sh
+python3 -m venv .venv && . .venv/bin/activate
+pip install . ./tui
 ```
 
-For air-gapped environments: download wheels with `pip download -r requirements.txt -d wheelhouse`, transfer them, and run `PIP_NO_INDEX=1 PIP_FIND_LINKS=wheelhouse ./install-local.sh`.
-
-To uninstall: `helm plugin uninstall valuetrace` (or `./uninstall-local.sh`).
-
----
-
-## Quick Start
-
-These examples use the sample chart in this repository. Clone the repo to follow along.
-
-Trace a chart's default values:
+**Option 2: install the commands for your user with [pipx](https://pipx.pypa.io).** No clone needed.
 
 ```bash
-helm valuetrace ./examples/layered/chart
+pipx install "helm-valuetrace @ git+https://github.com/aboodcs/helm-valuetrace.git"
+pipx inject --include-apps helm-valuetrace \
+  "valuetrace-tui @ git+https://github.com/aboodcs/helm-valuetrace.git#subdirectory=tui"
 ```
 
-Trace layered values files and command-line overrides:
+**Option 3: as a Helm plugin** (`helm valuetrace ...`), from a clone:
 
 ```bash
-helm valuetrace ./examples/layered/chart \
-  -f ./examples/layered/development.yaml \
-  -f ./examples/layered/production.yaml \
-  --set image.tag=v2.0.0
+./install-local.sh            # remove it again with ./uninstall-local.sh
 ```
 
-```text
-HELM VALUETRACE
-KEY                   FINAL VALUE                           SOURCE                                 ASSIGNMENTS
---------------------  ------------------------------------  -------------------------------------  -----------
-credentials.password  <redacted>                            examples/layered/production.yaml:5     3
-image.repository      nginx                                 examples/layered/chart/values.yaml:3   1
-image.tag             v2.0.0                                --set[1]                               4
-replicaCount          4                                     examples/layered/production.yaml:1     3
-service.port          80                                    examples/layered/chart/values.yaml:6   1
-service.type          LoadBalancer                          examples/layered/development.yaml:5    2
-users                 [{"name":"demo","token":"<redacted>…  examples/layered/chart/values.yaml:11  1
-```
+Check the install with `helm-valuetrace --version` and `valuetrace-tui --check`.
+You can also download the code as a ZIP from the green **Code** button on GitHub, unpack it, and
+follow option 1 from the unpacked folder.
 
----
+## Try it in 60 seconds
 
-## Core Features
+The repository has a small demo chart, `shop`, with mistakes that Helm accepts in silence.
+From the cloned folder:
 
-- **Exact value provenance:** Trace every key back to its source file and YAML line number or CLI argument.
-- **Override history:** Filter to overridden keys with `--only-overridden`, then inspect history with `--explain`.
-- **Helm-compatible `--set*` support:** Accurately parses `--set`, `--set-string`, `--set-json`, `--set-file`, and `--set-literal`.
-- **Unknown-key detection:** Catch misspelled keys with similarity-based hints before deploying.
-- **Schema validation:** Validate against `values.schema.json` with strict failure modes (`--strict-schema`).
-- **Automatic secret redaction:** Passwords, tokens, and credentials are automatically masked in all outputs by default.
-- **Structured output:** Export results to human-readable `table`, automation-ready `json`, or structured `yaml`.
-- **Policy enforcement:** Block unauthorized debug files (`--deny-source`) or CLI overrides (`--deny-cli-overrides`) in CI.
-
----
-
-## Value Precedence
-
-ValueTrace uses Helm's value precedence order (lowest to highest):
-
-```text
-Chart defaults (values.yaml)
-      ↓
--f values files (left to right)
-      ↓
---set-json
-      ↓
---set
-      ↓
---set-string
-      ↓
---set-file
-      ↓
---set-literal
-```
-
-User layers are evaluated first, after which chart defaults coalesce into any unassigned paths.
-
-![Helm ValueTrace value precedence](screenshots/v0.2.0-precedence.png)
-
----
-
-## Explain Mode
-
-Use `--explain KEY` to inspect a key's winning source and complete assignment history:
-
+<!-- quickstart: tui/tests/test_readme.py runs every command of this block -->
 ```bash
-helm valuetrace ./examples/layered/chart \
-  -f ./examples/layered/development.yaml \
-  -f ./examples/layered/production.yaml \
-  --set image.tag=v2.0.0 \
-  --explain image.tag
+cd tui/src/valuetrace_tui/demo/shop
+helm-valuetrace . -f prod.yaml                  # where each value comes from
+valuetrace-tui . -f prod.yaml --usage           # which values the chart never uses
+valuetrace-tui . -f prod.yaml --report          # what is wrong
+valuetrace-tui . -f prod.yaml                   # the same in the terminal app (q quits)
 ```
+<!-- /quickstart -->
 
-```text
-image.tag
+`prod.yaml` has two classic mistakes: a typo (`imaage`) that Helm accepts without a word, and
+`country: NO`, which YAML reads as `false`. Every view finds both.
 
-Final value:
-  v2.0.0
+## Video tour
 
-Source history:
-  examples/layered/chart/values.yaml:4: stable (default, overridden; image.tag)
-  examples/layered/development.yaml:3: development (values-file, overridden; image.tag)
-  examples/layered/production.yaml:3: production (values-file, overridden; image.tag)
-  --set[1]: v2.0.0 (set, contributing; image.tag)
+Two narrated tours with captions (9 and 7 minutes), recorded from the real programs on the
+demo chart, the examples and a real public chart. Every command and key press really runs.
 
-Final winner:
-  --set[1]
-```
-
-![Helm ValueTrace precedence trace](screenshots/v0.2.0-terminal-precedence.png)
-
----
-
-## CLI Overrides
-
-ValueTrace models Helm's command-line override options:
-
-| Flag | Purpose |
+| Tour | What it shows |
 | --- | --- |
-| `--set KEY=VALUE` | Standard typed override with scalar coercion (`true`, `123`, `null`) |
-| `--set-string KEY=VALUE` | Force value to be treated strictly as a string |
-| `--set-json KEY=JSON` | Parse value as JSON (objects, arrays, numbers, booleans) |
-| `--set-file KEY=PATH` | Set key to the contents of a local file as a string |
-| `--set-literal KEY=VALUE` | Preserve literal string value without comma or escape splitting |
+| **[The command line](docs/media/helm-valuetrace-cli-tour.mp4)** | Install, where values come from, layered files, every `--set` flag, Helm 3 vs Helm 4, CI policies, secrets, JSON, unused values, the report, `diff`, a real chart, the Helm plugin, and the advanced investigations |
+| **[The terminal app](docs/media/helm-valuetrace-tui-tour.mp4)** | Choosing a chart and files, the five views, filters, the tree, opening files, commands, comparing two setups, tricky merges, a real chart, and safety |
 
----
+![The terminal app in action: the five views and the filter](docs/media/tui-preview.gif)
 
-## Validation & Policy Enforcement
+## Features
 
-Enforce configuration correctness and block dangerous patterns in CI:
+### 1. Where does each value come from?
 
-- **`--strict-unknown`**: Exits with code `2` if values files declare keys absent from defaults or schema. Suggests corrections for typos (e.g. `image.repostory` &rarr; `image.repository`).
-- **`--strict-schema`**: Exits with code `2` if values fail `values.schema.json` validation (default: warn only).
-- **`--reference-values FILE`**: Compare against a canonical key structure without merging its values (use `--strict-reference` to exit `2` on discrepancies).
-- **`--deny-source PATTERN`**: Exits with code `2` if a `-f` file matches a name or glob pattern (e.g. `'*local-debug*'`).
-- **`--deny-cli-overrides`**: Exits with code `2` if any `--set*` flag is supplied, enforcing pure file-driven GitOps.
-
-![Helm ValueTrace policy validation](screenshots/v0.2.0-terminal-policy.png)
-
----
-
-## Secret Redaction
-
-**Secret redaction is enabled by default.**
-
-Keys matching sensitive names (`password`, `token`, `secret`, `api_key`, `credentials`) are masked as `<redacted>` in table, JSON, YAML, and explain modes:
-
-```text
-KEY                   FINAL VALUE
-credentials.password  <redacted>
-users[0].token        <redacted>
-```
-
-- `--redact-path PATH`: Redact specific exact paths and their children.
-- `--redact-pattern PATTERN`: Add custom glob patterns for sensitive key names.
-- `--no-redact`: Disable redaction to reveal plaintext values.
-
-> Automatic redaction is heuristic and should not be treated as a guarantee that every possible secret will be detected. Always review reports before sharing.
-
----
-
-## Output Formats
-
-ValueTrace supports three output formats (default: `table`):
+Every final value, with the file and line that set it. Give the files in the same order as to
+`helm -f`: a later file beats an earlier one, and `--set` beats every file.
 
 ```bash
-helm valuetrace ./examples/layered/chart -o json > report.json
-helm valuetrace ./examples/layered/chart -o yaml > report.yaml
+helm-valuetrace CHART -f values-prod.yaml
+helm-valuetrace CHART -f values-prod.yaml --explain image.tag
+helm-valuetrace CHART -f values-prod.yaml --set replicaCount=7 --explain replicaCount
 ```
 
-JSON and YAML outputs include final values, typed paths, contributing sources, and ordered assignment histories for automated CI/CD tooling.
+![helm-valuetrace: every final value with the file and line that set it](docs/images/png/cli-trace.png)
 
----
+`--explain KEY` tells the full story of one value: every assignment in order, which ones were
+replaced, and the winner.
 
-## Common Examples
+![--explain: the chart default 1.25 is replaced by prod.yaml line 4](docs/images/png/cli-explain.png)
+
+All of Helm's value flags work (`--set`, `--set-string`, `--set-json`, `--set-file`,
+`--set-literal`), including list indexes such as `list[1]=x` and escaped dots such as `a\.b=1`.
+
+### 2. Which values does the chart never use?
+
+ValueTrace renders the chart with your own `helm template` and follows every value into the
+rendered Kubernetes objects. A value marked **NOT SEEN** changes no rendered field: it is a typo,
+a leftover, or it is used only under a condition that is off. Check before you delete it.
 
 ```bash
-# 1. Trace chart defaults
-helm valuetrace ./examples/layered/chart
-
-# 2. Trace multiple values files and filter to overridden keys
-helm valuetrace ./examples/layered/chart -f ./examples/layered/development.yaml -f ./examples/layered/production.yaml --only-overridden
-
-# 3. Deep-dive into a single key's assignment history
-helm valuetrace ./examples/layered/chart -f ./examples/layered/production.yaml --explain image.tag
-
-# 4. Fail CI on unexpected keys or schema violations
-helm valuetrace ./examples/layered/chart -f ./examples/layered/production.yaml --strict-schema --strict-unknown
-
-# 5. Block debug values files from production deployments
-helm valuetrace ./examples/layered/chart \
-  -f ./examples/layered/development.yaml \
-  -f ./examples/layered/production.yaml \
-  --deny-source '*development*'
+valuetrace-tui CHART -f values-prod.yaml --usage
+valuetrace-tui CHART -f values-prod.yaml --where image.tag
 ```
 
-See [examples/layered](examples/layered/README.md) for a cluster-free, multi-environment walkthrough.
+![--usage: where each value ends up in the rendered objects, and the ones that are NOT SEEN](docs/images/png/usage.png)
 
----
+`--where KEY` answers both questions for one value: who sets it, and which Kubernetes field it
+ends up in.
 
-## Exit Codes
+### 3. What is wrong?
 
-ValueTrace returns deterministic exit codes for CI/CD automation:
+A report of every value, who set it, and each problem with a plain explanation and a fix:
+YAML booleans (`NO`, `yes`, `on`), unknown keys and typos, types that change between files,
+JSON-schema errors, and more.
 
-| Code | Meaning |
-| ---: | --- |
-| `0` | Success: analysis completed; all enabled validations passed |
-| `1` | Usage / input error: invalid arguments, missing file, syntax error |
-| `2` | Validation / policy violation: unknown keys, schema failure, denied source |
-| `3` | Chart / dependency error: missing `Chart.yaml`, corrupt archive |
-| `4` | Internal error: unexpected runtime exception |
+```bash
+valuetrace-tui CHART -f values-prod.yaml --report
+valuetrace-tui CHART -f values-prod.yaml --report --fail-on warning
+```
 
----
+![--report: every value, who set it, and the problems with a plain explanation](docs/images/png/report.png)
 
-## Scope & Limitations
+**In CI**, `--fail-on warning` (or `error`) exits with status **2** when a problem is found, so the
+pipeline stops before a broken value reaches production.
 
-- **Local charts only:** Analyzes local chart directories and `.tgz` archives; does not fetch from remote HTTP or OCI registries.
-- **Client-side only:** Runs entirely locally without connecting to a Kubernetes cluster or reading a `kubeconfig`.
-- **Static template analysis:** `--template-analysis` statically scans `.Values.*` references; it does not evaluate dynamic template logic (`tpl`, `range`, `include`).
-- **Experimental subcharts:** `--experimental-subcharts` discovers local subcharts in `charts/`; dynamic repository downloads and complex coalescing permutations are outside the verified boundary.
+### 4. The terminal app
 
-![Helm ValueTrace subchart provenance](screenshots/v0.2.0-subcharts-architecture.png)
+Everything on one screen, driven by the keyboard. Run `valuetrace-tui CHART -f FILE`, or just
+`valuetrace-tui` to pick a chart and its files.
 
-![Helm ValueTrace template analysis](screenshots/v0.2.0-terminal-template-analysis.png)
+| Key | View | What you see |
+| --- | --- | --- |
+| `1` | **Values** | Every value; the details show its type, source, history and where it is used |
+| `2` | **Unused** | Only the values that change nothing in the rendered chart |
+| `3` | **Problems** | Each problem, why it matters, and where it is |
+| `4` | **Sources** | The files in the order Helm reads them |
+| `5` | **Help** | Every key on one page |
 
----
+`/` filters, `Enter` opens the file at the line that set the value, `Tab` moves to the details,
+`Esc` goes back, and `q` quits.
+
+<table>
+<tr>
+<td><img src="docs/images/png/tui-unused.png" alt="View 2, Unused: the values that change nothing in the rendered chart"></td>
+<td><img src="docs/images/png/tui-problems.png" alt="View 3, Problems: each problem with why it matters and where it is"></td>
+</tr>
+<tr>
+<td align="center"><b>2 Unused</b></td>
+<td align="center"><b>3 Problems</b></td>
+</tr>
+</table>
+
+### 5. Compare two setups
+
+`diff` shows what changes between two sets of values (staging and production, or a branch
+before and after a pull request), with the winning source on each side.
+
+```bash
+helm-valuetrace diff --before-chart CHART --after-chart CHART --after-values values-prod.yaml
+```
+
+![diff: each changed key with its value and source before and after](docs/images/png/cli-diff.png)
+
+### 6. For scripts and other tools
+
+```bash
+helm-valuetrace CHART -f values-prod.yaml -o json
+helm-valuetrace CHART -f values-prod.yaml --path image -o yaml
+```
+
+`-o json` and `-o yaml` give the same answers in a stable format; `--path` limits the output to
+one part of the values. A GitHub Action (`action.yml`) builds a report for pull requests; posting
+comments from it is switched off in this version.
+
+### Advanced
+
+`render-check`, `impact`, `diagnose`, `whynot` and `autopsy` go deeper into rendered output and
+pull requests. See [docs/advanced.md](docs/advanced.md).
+
+## Safety
+
+- **Read-only.** It never edits your charts or values files. Besides temporary files for
+  rendering, the only write is the terminal app's optional session memory
+  (`~/.config/valuetrace-tui/session.json`: chart paths and file order, never values). Turn it off
+  with `--no-session`; delete it with `--clear-session`.
+- **Secrets are hidden by default** (`<redacted>`) everywhere, based on the key name. Add your
+  own with `--redact-path` and `--redact-pattern`. `--no-redact` turns this off (the terminal app
+  then shows a `REDACTION OFF` warning); do not use it when sharing output.
+- **No cluster contact.** No kubeconfig is read and nothing talks to Kubernetes.
+- **Only run it on charts you trust.** `--usage`, `--where` and the Unused view run
+  `helm template`, which executes the chart's templates (functions such as `getHostByName` can
+  make DNS lookups).
+
+Details: [SECURITY.md](SECURITY.md) and [docs/THREAT-MODEL.md](docs/THREAT-MODEL.md).
+
+## Documentation
+
+| Topic | Page |
+| --- | --- |
+| Where a value comes from | [docs/guide/where-values-come-from.md](docs/guide/where-values-come-from.md) |
+| Unused values | [docs/guide/unused-values.md](docs/guide/unused-values.md) |
+| Problems and CI | [docs/guide/problems.md](docs/guide/problems.md) |
+| The terminal app | [docs/guide/terminal-app.md](docs/guide/terminal-app.md) |
+| Comparing two setups | [docs/guide/compare.md](docs/guide/compare.md) |
+| Every command, option and key | [docs/FEATURES.md](docs/FEATURES.md) |
+| Helm plugin and engine reference | [docs/engine-cli.md](docs/engine-cli.md) |
+| Advanced commands | [docs/advanced.md](docs/advanced.md) |
+| Quick start in Arabic | [tui/docs/QUICKSTART-AR.md](tui/docs/QUICKSTART-AR.md) |
+| Where everything is in this repository | [docs/LAYOUT.md](docs/LAYOUT.md) |
+
+## FAQ
+
+**Does it change my files or my cluster?** No. It only reads your chart and values files, and it
+never contacts a cluster.
+
+**Is it the same as `helm template`?** No. `helm template` shows the result; ValueTrace shows how
+each value got there and which ones have no effect. Its merged values were compared with real
+Helm 3 and Helm 4 on public charts such as argo-cd, cert-manager, traefik and
+kube-prometheus-stack.
+
+**Which Helm rules does it use?** The rules of the `helm` on your `PATH`. Choose another binary with
+`HELM_BIN=/path/to/helm`, or force the rules with `--helm-major-version 3` or `4`.
+
+**Can it read a chart archive (`.tgz`)?** Unpack it first (`tar xzf chart.tgz`) and pass the folder.
+
+**Does it work on Windows?** It is tested on Linux and macOS. On Windows, use WSL.
 
 ## Troubleshooting
 
-### Python version is too old
+| Symptom | Fix |
+| --- | --- |
+| `valuetrace-tui` says the engine is missing or incompatible | Install the engine first (`pip install .` in the repository root), then run `valuetrace-tui --check`. |
+| `valuetrace-tui` says it needs an interactive terminal | Run it in a real terminal, or use `--report`, `--usage` or `--where`. |
+| A chart "cannot be rendered" in `--usage` | Run `helm template CHART -f ...` yourself; if Helm fails, ValueTrace cannot render it either. |
+| The wrong Helm version is used | Set `HELM_BIN=/path/to/helm`, or pass `--helm-major-version 3` or `4`. |
+| `Not a directory ... chart archives are not supported` | Unpack the `.tgz` and pass the folder. |
+| Python is too old | Python 3.10 or newer is required. |
 
-ValueTrace requires Python 3.10+. If `python3 --version` is 3.9 or older, install Python 3.10+ or run ValueTrace in a supported virtual environment.
-
-### Plugin installed but command is unavailable
-
-Ensure the plugin directory is detected by Helm:
-
-```bash
-helm plugin list
-helm valuetrace --version
-```
-
-If missing, reinstall using `./install-local.sh`.
-
-### Chart directory error
-
-ValueTrace requires a local chart directory or packaged archive containing `Chart.yaml`. Verify that the specified path points directly to the chart root.
-
----
-
-## Development
-
-```bash
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -e '.[dev]'
-pytest
-ruff check .
-ruff format --check .
-```
-
----
+More: [docs/engine-cli.md](docs/engine-cli.md#troubleshooting).
 
 ## Contributing
 
-Issues and pull requests are welcome on [GitHub](https://github.com/aboodcs/helm-valuetrace). Please ensure changes include tests and pass `ruff check .`.
+Bug reports and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for the
+development setup. In short:
 
----
+```bash
+pip install -e ".[dev]" -e "./tui[dev]"
+pytest -q                     # engine, from the repository root
+cd tui && pytest -q           # terminal app (several minutes)
+ruff check . && ruff format --check .
+```
+
+The pictures and the video are made from the real programs by `scripts/make_screenshots.py`,
+`scripts/make_media.py` and `scripts/make_tours.py`. Release notes are in
+[CHANGELOG.md](CHANGELOG.md).
 
 ## License
 
-Distributed under the [MIT License](LICENSE).
+[MIT](LICENSE). Made by Abdulrehman Abulaban. If Helm ValueTrace saved you an hour of
+debugging, a star on GitHub helps other people find it.

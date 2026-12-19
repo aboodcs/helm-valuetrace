@@ -19,12 +19,15 @@ Usage::
 from __future__ import annotations
 
 import gzip
+import os
 import tarfile
 import tempfile
 from pathlib import Path
 from typing import BinaryIO
 
+from helm_valuetrace._analysis_budget import archive_entry
 from helm_valuetrace.exceptions import ChartError, ValueTraceError
+from helm_valuetrace.fileio import open_local
 
 MAX_EXTRACT_SIZE: int = 50 * 1024 * 1024
 MAX_ARCHIVE_STREAM_SIZE: int = 64 * 1024 * 1024
@@ -75,6 +78,78 @@ def _validate_entry(member: tarfile.TarInfo, extract_dir: Path) -> None:
         raise ChartError("Unsafe archive entry (special file)")
 
 
+def unpack_chart_archive(tgz_path: Path, extract_dir: Path) -> Path:
+    """Extract one chart archive into an existing empty folder; return the chart root.
+
+    Every limit and every entry check of this module applies. The caller owns the
+    folder and must delete it, also after an error.
+    """
+    try:
+        with (
+            open_local(tgz_path.resolve()) as fd,
+            os.fdopen(os.dup(fd), "rb") as raw,
+            gzip.GzipFile(
+                fileobj=_BoundedStream(
+                    raw, limit=MAX_ARCHIVE_INPUT_SIZE, description="compressed input"
+                )
+            ) as compressed,
+        ):
+            stream = _BoundedStream(
+                compressed, limit=MAX_ARCHIVE_STREAM_SIZE, description="decompressed stream"
+            )
+            with tarfile.open(fileobj=stream, mode="r|") as tar:
+                total_size = 0
+                roots: set[str] = set()
+                for count, member in enumerate(tar, 1):
+                    if count > MAX_ARCHIVE_MEMBERS:
+                        raise ChartError("Chart archive contains too many entries")
+                    _validate_entry(member, extract_dir)
+                    archive_entry(member.size, member.isfile(), member.name)
+                    relative = (extract_dir / member.name).resolve().relative_to(extract_dir)
+                    if relative.parts:
+                        roots.add(relative.parts[0])
+                    if len(roots) > 1:
+                        raise ChartError("Unsupported archive layout: multiple chart roots")
+                    total_size += member.size
+                    if total_size > MAX_EXTRACT_SIZE:
+                        raise ChartError("Chart archive too large (payload safety limit)")
+                    if hasattr(tarfile, "data_filter"):
+                        tar.extract(member, extract_dir, filter="data")
+                    else:
+                        tar.extract(member, extract_dir)
+
+        chart_dir = _find_chart_dir(extract_dir)
+        if chart_dir is None:
+            raise ChartError(f"No Chart.yaml found inside archive: {tgz_path}")
+
+        from helm_valuetrace.parsers.yaml_loader import load_values_file
+
+        try:
+            metadata, _, _ = load_values_file(chart_dir / "Chart.yaml")
+        except ValueTraceError:
+            raise ChartError("Malformed Chart.yaml inside archive") from None
+        if not all(
+            isinstance(metadata.get(key), str) and metadata[key] for key in ("name", "apiVersion")
+        ):
+            raise ChartError(
+                "Malformed Chart.yaml inside archive: "
+                "required 'name' and 'apiVersion' must be nonempty strings"
+            )
+        return chart_dir
+    except ChartError:
+        raise
+    except (tarfile.TarError, OSError, EOFError, UnicodeError, ValueTraceError):
+        raise ChartError(f"Cannot open chart archive: {tgz_path}") from None
+
+
+def _find_chart_dir(extract_dir: Path) -> Path | None:
+    """Require Helm's single top-level chart directory; never select a child chart."""
+    for child in extract_dir.iterdir():
+        if child.is_dir() and (child / "Chart.yaml").is_file():
+            return child
+    return None
+
+
 def is_tgz_archive(path: Path) -> bool:
     """Return True if path appears to be a tar.gz / tgz archive file."""
     name = path.name.lower()
@@ -102,85 +177,18 @@ class TgzChartLoader:
     def __init__(self, tgz_path: Path) -> None:
         self._tgz_path = tgz_path
         self._tmpdir: tempfile.TemporaryDirectory | None = None  # type: ignore[type-arg]
-        self._chart_dir: Path | None = None
 
     def __enter__(self) -> Path:
         if not self._tgz_path.is_file():
             raise ValueTraceError(f"Chart archive not found: {self._tgz_path}")
-
         self._tmpdir = tempfile.TemporaryDirectory(prefix="helm-valuetrace-")
-        extract_dir = Path(self._tmpdir.name)
         try:
-            with (
-                self._tgz_path.open("rb") as raw,
-                gzip.GzipFile(
-                    fileobj=_BoundedStream(
-                        raw, limit=MAX_ARCHIVE_INPUT_SIZE, description="compressed input"
-                    )
-                ) as compressed,
-            ):
-                stream = _BoundedStream(
-                    compressed, limit=MAX_ARCHIVE_STREAM_SIZE, description="decompressed stream"
-                )
-                with tarfile.open(fileobj=stream, mode="r|") as tar:
-                    total_size = 0
-                    roots: set[str] = set()
-                    for count, member in enumerate(tar, 1):
-                        if count > MAX_ARCHIVE_MEMBERS:
-                            raise ChartError("Chart archive contains too many entries")
-                        _validate_entry(member, extract_dir)
-                        relative = (extract_dir / member.name).resolve().relative_to(extract_dir)
-                        if relative.parts:
-                            roots.add(relative.parts[0])
-                        if len(roots) > 1:
-                            raise ChartError("Unsupported archive layout: multiple chart roots")
-                        total_size += member.size
-                        if total_size > MAX_EXTRACT_SIZE:
-                            raise ChartError("Chart archive too large (payload safety limit)")
-                        if hasattr(tarfile, "data_filter"):
-                            tar.extract(member, extract_dir, filter="data")
-                        else:
-                            tar.extract(member, extract_dir)
-
-            chart_dir = self._find_chart_dir(extract_dir)
-            if chart_dir is None:
-                raise ChartError(f"No Chart.yaml found inside archive: {self._tgz_path}")
-
-            from helm_valuetrace.parsers.yaml_loader import load_values_file
-
-            try:
-                metadata, _, _ = load_values_file(chart_dir / "Chart.yaml")
-            except ValueTraceError:
-                raise ChartError("Malformed Chart.yaml inside archive") from None
-            if not all(
-                isinstance(metadata.get(key), str) and metadata[key]
-                for key in ("name", "apiVersion")
-            ):
-                raise ChartError(
-                    "Malformed Chart.yaml inside archive: "
-                    "required 'name' and 'apiVersion' must be nonempty strings"
-                )
-            self._chart_dir = chart_dir
-            return chart_dir
-        except BaseException as exc:
+            return unpack_chart_archive(self._tgz_path, Path(self._tmpdir.name))
+        except BaseException:
             self.__exit__()
-            if isinstance(exc, ChartError):
-                raise
-            if isinstance(
-                exc, (tarfile.TarError, OSError, EOFError, UnicodeError, ValueTraceError)
-            ):
-                raise ChartError(f"Cannot open chart archive: {self._tgz_path}") from None
             raise
 
     def __exit__(self, *args: object) -> None:
         if self._tmpdir is not None:
             self._tmpdir.cleanup()
             self._tmpdir = None
-
-    @staticmethod
-    def _find_chart_dir(extract_dir: Path) -> Path | None:
-        """Require Helm's single top-level chart directory; never select a child chart."""
-        for child in extract_dir.iterdir():
-            if child.is_dir() and (child / "Chart.yaml").is_file():
-                return child
-        return None

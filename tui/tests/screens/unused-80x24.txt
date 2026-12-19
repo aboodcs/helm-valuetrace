@@ -1,0 +1,24 @@
+ demo-app 1.4.0   4 sources   2 errors  2 warnings   Helm v4.test
+  1 Values   2 Unused   3 Problems   4 Sources   5 Help
+╭─ Unused 3 of 23 ─────────────────────────────╮╭─ Details ────────────────────╮
+│ NAME               VALUE           STATE     ││ imaage.pullPolicy            │
+│ imaage.pullPolicy  "Always"        unused    ││                              │
+│ legacyMode         true            unused    ││ warning: Unknown key:        │
+│ service.port       80              not sure  ││ imaage.pullPolicy            │
+│                                              ││ Supplied by                  │
+│                                              ││ local-debug.yaml but not     │
+│                                              ││ defined in chart defaults    │
+│                                              ││ or schema. Did you mean      │
+│                                              ││ 'image.pullPolicy'?          │
+│                                              ││                              │
+│                                              ││ Value   "Always"  (string)   │
+│                                              ││ Set by  local-debug.yaml:6   │
+│                                              ││                              │
+│                                              ││ History, last one wins       │
+│                                              ││ > …cal-debug.yaml:6  "Alwa…  │
+│                                              ││                              │
+│                                              ││ Not in the chart's own       │
+│                                              ││ defaults. Check the          │
+│                                              ││ spelling.                    │
+╰──────────────────────────────────────────────╯╰──────────────────────────────╯
+ / filter   enter open file   tab details   ? help   esc back   q quit

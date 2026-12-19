@@ -57,13 +57,35 @@ temp/
 
 tt.txt
 feedback.txt
-gemini-megalab-feedback.txt
 cleanup-audit.txt
 
-helm-megalab-1gb/
 valuetrace-extreme/
 
 .devdeps/
 .audit-evidence/
 .devtools.sh
 lab-chart/
+
+# Local pilot distributions and private release evidence
+pilot-dist/
+.pilot-work/
+
+# Pre-push hygiene (merge): local databases, archives and evidence/audit folders
+*.sqlite3
+*.zip
+evidence/
+audits/
+integration-preparation/
+
+# Private material never belongs in a repository: keep it in ~/.valuetrace-private (mode 700).
+.valuetrace-private/
+secrets/
+*.db
+*.kdbx
+*.gpg
+*.age
+id_rsa*
+id_ed25519*
+id_ecdsa*
+
+.hypothesis/

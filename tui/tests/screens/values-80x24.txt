@@ -1,0 +1,24 @@
+ demo-app 1.4.0   4 sources   2 errors  2 warnings   Helm v4.test
+  1 Values   2 Unused   3 Problems   4 Sources   5 Help
+╭─ Values 23 ──────────────────────────────────╮╭─ Details ────────────────────╮
+│ NAME                  VALUE        STATE     ││ image.tag                    │
+│ annotations           {}           default   ││                              │
+│ auth.token            <redacted>   secret    ││ Value   "debug"  (string)    │
+│ cache.enabled         true         changed   ││ Set by  local-debug.yaml:4   │
+│ cache.global.region   "unset"      default   ││                              │
+│ cache.maxMemory       "128mb"      default   ││ History, last one wins       │
+│ credentials.password  <redacted>   secret    ││   chart values:4      "2.1.… │
+│ credentials.username  <redacted>   secret    ││   staging.yaml:3      "2.3.… │
+│ env                   [2 items]    default   ││ > local-debug.yaml:4  "debu… │
+│ featureFlags.beta     true         changed   ││                              │
+│ featur…imeoutSeconds  30           default   ││ Later files beat earlier     │
+│ imaage.pullPolicy     "Always"     warning   ││ ones, and --set beats every  │
+│ image.pullPolicy      "IfNotPres…  default   ││ file.                        │
+│ image.repository      "registry.…  default   ││                              │
+│ image.tag             "debug"      changed   ││ Used in: not tested (empty,  │
+│ ingress.enabled       true         changed ▇ ││ null or decimal value).      │
+│ ingress.host          "staging.d…  changed   ││                              │
+│ legacyMode            true         default   ││                              │
+│ ports                 [1 item]     default   ││                              │
+╰──────────────────────────────────────────────╯╰──────────────────────────────╯
+ / filter  enter open file  tab details  f by state  ? help  esc back  q quit

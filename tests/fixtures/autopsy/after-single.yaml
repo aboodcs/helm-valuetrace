@@ -1,0 +1,4 @@
+serviceTarget: missing
+configText: updated
+replicas: 3
+image: nginx:1.28

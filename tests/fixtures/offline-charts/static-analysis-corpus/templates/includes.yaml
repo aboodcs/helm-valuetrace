@@ -1,0 +1,4 @@
+first: {{ include "corpus.first" . }}
+second: {{ include "corpus.second" $ }}
+other: {{ include "corpus.other" . }}
+subtree: {{ include "corpus.first" .Values.service }}

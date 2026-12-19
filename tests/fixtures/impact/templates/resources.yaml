@@ -1,0 +1,37 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Values.resourceName | quote }}
+  {{- if .Values.mirror }}
+  annotations:
+    example.test/replicas: {{ .Values.replicaCount | quote }}
+  {{- end }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  selector:
+    matchLabels: {app: impact-example}
+  template:
+    metadata:
+      labels: {app: impact-example}
+    spec:
+      containers:
+        - name: application
+          image: {{ .Values.image | quote }}
+{{- if .Values.extra }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: optional-resource
+data:
+  status: enabled
+{{- end }}
+{{- if .Values.randomize }}
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: private-random-resource
+stringData:
+  nonce: {{ randAlphaNum 32 | quote }}
+{{- end }}

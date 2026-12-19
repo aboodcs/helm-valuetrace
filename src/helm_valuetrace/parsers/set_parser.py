@@ -31,7 +31,9 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
+from helm_valuetrace._analysis_budget import check_depth
 from helm_valuetrace.exceptions import ValueTraceError
+from helm_valuetrace.fileio import InputLimitError, read_local
 from helm_valuetrace.models import PathKey, SourceType
 
 MAX_INPUT_BYTES = 8 * 1024 * 1024
@@ -97,8 +99,10 @@ def parse_helm_scalar(raw_value: str) -> Any:
     return raw_value
 
 
-def _parse_key_path(raw_key: str, *, literal: bool = False) -> PathKey:
-    """Parse a Helm --set key into a typed path tuple.
+def _parse_key_path(
+    raw_key: str, *, literal: bool = False, argument_name: str = "--set key"
+) -> PathKey:
+    """Parse a Helm-style path into a typed path tuple.
 
     Handles:
       image.repository   → ("image", "repository")
@@ -114,7 +118,7 @@ def _parse_key_path(raw_key: str, *, literal: bool = False) -> PathKey:
     4. On '.' start a new segment
     """
     if not raw_key:
-        raise ValueTraceError("Empty --set key")
+        raise ValueTraceError(f"Empty {argument_name}")
 
     segments: list[str | int] = []
     buffer: list[str] = []
@@ -142,11 +146,11 @@ def _parse_key_path(raw_key: str, *, literal: bool = False) -> PathKey:
             i += 1
             closing = raw_key.find("]", i)
             if closing == -1:
-                raise ValueTraceError("Unclosed array index in --set key")
+                raise ValueTraceError(f"Unclosed array index in {argument_name}")
             digits = raw_key[i:closing]
             unsigned = digits[1:] if digits.startswith(("+", "-")) else digits
             if not unsigned or not all("0" <= ch <= "9" for ch in unsigned):
-                raise ValueTraceError("Invalid array index in --set key")
+                raise ValueTraceError(f"Invalid array index in {argument_name}")
             significant = unsigned.lstrip("0") or "0"
             if len(significant) > 5:
                 raise ValueTraceError("Array index exceeds Helm limit 65536")
@@ -371,13 +375,12 @@ def parse_set_file(raw_arguments: list[str]) -> list[SetParseResult]:
             file_path = Path(_unescape_value(file_path_str))
 
             try:
-                if not file_path.is_file():
-                    raise FileNotFoundError
-                with file_path.open("rb") as stream:
-                    raw_contents = stream.read(MAX_INPUT_BYTES + 1)
+                raw_contents = read_local(file_path.resolve(), MAX_INPUT_BYTES)
                 if len(raw_contents) > MAX_INPUT_BYTES:
                     raise ValueTraceError("--set-file input exceeds 8 MiB size limit")
                 file_contents = raw_contents.decode("utf-8", errors="replace")
+            except InputLimitError:
+                raise ValueTraceError("--set-file input exceeds 8 MiB size limit") from None
             except FileNotFoundError:
                 raise ValueTraceError(
                     f"--set-file: file not found for key '{raw_key}': {file_path_str}"
@@ -419,6 +422,7 @@ def _normalize_json(value: Any) -> Any:
     def normalize(item, depth):
         nonlocal count
         count += 1
+        check_depth(depth, count)
         if depth > 64 or count > 100_000:
             raise ValueTraceError("JSON exceeds depth or node limit")
         if isinstance(item, str):

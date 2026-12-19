@@ -13,6 +13,7 @@ from pathlib import Path
 
 import pytest
 
+from helm_valuetrace import __version__
 from helm_valuetrace.exceptions import ChartError
 from helm_valuetrace.parsers import chart_loader
 
@@ -225,7 +226,7 @@ def test_plugin_launcher_cannot_import_package_from_chart_cwd(tmp_path):
     )
     assert proc.returncode == 0, proc.stderr
     assert "LOCAL_CWD_CODE_EXECUTED" not in proc.stdout
-    assert "0.2.0" in proc.stdout
+    assert __version__ in proc.stdout
 
 
 def executable(path, content):

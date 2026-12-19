@@ -9,3 +9,17 @@ recursive-include src/helm_valuetrace *.py
 include install-local.sh uninstall-local.sh CHANGELOG.md
 recursive-include examples *.md *.yaml *.json
 recursive-include docs *.md
+recursive-include tests *.py *.yaml *.json
+global-exclude __pycache__ *.py[cod] *.log *.tmp *.bak
+exclude docs/task*-verification.md
+
+prune pilot-dist
+prune .pilot-work
+recursive-include tools *.py
+
+# Merged from Line A: GitHub Action entry files; checkout-only simulators
+# and benchmarks stay out of releases.
+include action.yml
+recursive-include github_action *.py
+prune docs/development
+exclude scripts/benchmark_*.py scripts/simulate_*.py

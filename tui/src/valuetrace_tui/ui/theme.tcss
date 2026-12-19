@@ -1,0 +1,117 @@
+/* Terminal palette only (ANSI colours), so it follows the user's terminal theme.
+   Cyan marks what is selected; red, yellow and green mean error, warning and ok. */
+Screen { background: ansi_default; color: ansi_default; layout: vertical; }
+
+#header, #tabs, #bar { height: 1; background: ansi_default; color: ansi_default; }
+#bar, #p-footer, #c-footer { dock: bottom; height: 1; background: ansi_default; color: ansi_default; }
+
+ContentSwitcher { height: 1fr; background: ansi_default; }
+View { height: 1fr; background: ansi_default; }
+View .list { width: 3fr; }
+View .details { width: 2fr; }
+View .list, View .details {
+    height: 1fr; border: round ansi_bright_black; border-title-color: ansi_default;
+    background: ansi_default; padding: 0;
+}
+View .list:focus-within, View .details:focus, View .details:focus-within { border: round ansi_cyan; }
+View .details { padding: 0 1; }
+/* the file is the detail here, so it gets the larger half */
+SourcesView .list { width: 2fr; }
+SourcesView .details { width: 3fr; }
+Screen.narrow View { layout: vertical; }
+Screen.narrow View .list, Screen.narrow View .details { width: 1fr; }
+
+ItemList { height: 1fr; padding: 0 0 0 1; scrollbar-size-vertical: 1; overflow-x: hidden; }
+Details { scrollbar-size-vertical: 1; }
+Details ItemList { height: auto; margin: 0 0 1 0; padding: 0; scrollbar-size-vertical: 0; }
+Details Static { height: auto; }
+SourceLines { scrollbar-size: 0 1; }
+#src-info { height: auto; max-height: 6; border-top: solid ansi_bright_black; }
+
+Static { background: ansi_default; color: ansi_default; }
+
+Tree, DataTable, OptionList, TextArea, Input, VerticalScroll {
+    background: ansi_default; color: ansi_default; border: none; padding: 0 1;
+}
+Tree > .tree--cursor { background: ansi_bright_black; color: ansi_bright_white; text-style: bold; }
+Tree:focus > .tree--cursor { background: ansi_cyan; color: ansi_black; text-style: bold; }
+Tree > .tree--highlight-line { background: ansi_default; }
+Tree > .tree--guides, Tree > .tree--guides-hover, Tree > .tree--guides-selected { color: ansi_default; text-style: dim; }
+DataTable > .datatable--header { background: ansi_default; color: ansi_bright_white; text-style: bold; }
+DataTable > .datatable--cursor { background: ansi_bright_black; color: ansi_bright_white; text-style: bold; }
+DataTable:focus > .datatable--cursor { background: ansi_cyan; color: ansi_black; text-style: bold; }
+DataTable > .datatable--hover, DataTable > .datatable--even-row, DataTable > .datatable--odd-row { background: ansi_default; }
+OptionList > .option-list--option-highlighted { background: ansi_bright_black; color: ansi_bright_white; text-style: bold; }
+OptionList:focus > .option-list--option-highlighted { background: ansi_cyan; color: ansi_black; text-style: bold; }
+OptionList > .option-list--option-hover { background: ansi_default; }
+Input { height: 1; border: none; padding: 0 1; }
+Input:focus { border: none; text-style: bold; }
+Input > .input--placeholder { text-style: dim; color: ansi_default; }
+Input > .input--cursor { text-style: reverse; background: ansi_default; color: ansi_default; }
+Button { height: 1; min-width: 20; border: none; background: ansi_default; color: ansi_default; text-style: bold; }
+Button:focus { text-style: reverse bold; }
+Tree:focus, DataTable:focus, OptionList:focus, TextArea:focus, VerticalScroll:focus { border: none; background-tint: transparent; }
+
+/* project and configuration */
+#p-title { height: 2; padding: 0 1; }
+#c-title { height: 1; padding: 0 1; text-style: bold; }
+#p-path, #c-add { height: 3; border: round ansi_cyan; border-title-align: center; padding: 0 1; }
+#p-path:focus, #c-add:focus { border: round ansi_cyan; text-style: bold; }
+#p-found, #p-recent, #p-tree, #c-left, #c-right { border: round ansi_cyan; border-title-align: center; }
+#p-recent-title, #p-browse-title { display: none; }
+#p-status { height: 1; padding: 0 1; }
+#p-recent { height: auto; max-height: 8; }
+#p-found { height: auto; max-height: 9; }
+#p-tree { height: 1fr; }
+#c-body { height: 1fr; }
+#c-left { width: 2fr; }
+#c-right { width: 3fr; }
+#c-sel { height: 1fr; }
+#c-tree { height: 1fr; }
+#c-msg { height: auto; min-height: 1; padding: 0 1; }
+
+/* dialogs */
+PathPicker, MenuScreen, HelpScreen { align: center middle; background: transparent; }
+PromptScreen, CommandBar { align: center top; background: transparent; }
+#picker, #menu, #help-box {
+    width: 90%; max-width: 110; height: auto; max-height: 85%;
+    border: round ansi_cyan; border-title-align: center; background: ansi_default; padding: 0 1;
+}
+#prompt, #cmdbar {
+    width: 100%; height: auto; margin: 0 0; padding: 0 1;
+    border: round ansi_cyan; border-title-align: left; background: ansi_default;
+}
+#cmd-list { height: auto; max-height: 14; border: none; padding: 0; }
+#cmd-input { height: 1; }
+#picker-results { height: 14; }
+#menu-list { height: auto; max-height: 12; }
+#help-body { height: auto; max-height: 30; }
+
+/* minimum size guard */
+#toosmall { display: none; layer: overlay; width: 100%; height: 100%; content-align: center middle; text-style: bold reverse; }
+Screen.too-small #toosmall { display: block; }
+Screen { layers: base overlay; }
+
+/* scrollbars follow the terminal palette */
+* {
+    scrollbar-background: ansi_default; scrollbar-background-hover: ansi_default;
+    scrollbar-background-active: ansi_default; scrollbar-color: ansi_default;
+    scrollbar-color-hover: ansi_default; scrollbar-color-active: ansi_default;
+    scrollbar-corner-color: ansi_default;
+}
+SourceLines { background: ansi_default; color: ansi_default; height: 1fr; }
+
+TourScreen { align: center middle; background: transparent; }
+#tour {
+    width: 82; max-width: 95%; height: auto; padding: 1 2;
+    border: round ansi_cyan; border-title-align: center; background: ansi_default;
+}
+
+Toast, Toast.-information, Toast.-warning, Toast.-error {
+    width: 60; max-width: 90%; padding: 0 1; background: ansi_default; color: ansi_default;
+    border: round ansi_cyan;
+}
+
+/* NO_COLOR: the selected row must still be visible */
+App:nocolor DataTable > .datatable--cursor, App:nocolor Tree > .tree--cursor,
+App:nocolor OptionList > .option-list--option-highlighted { text-style: bold reverse; }

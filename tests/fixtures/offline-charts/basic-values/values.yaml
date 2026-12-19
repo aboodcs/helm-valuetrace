@@ -1,0 +1,6 @@
+image:
+  repository: example/app
+  tag: stable
+service:
+  port: 8080
+unused: retained-for-diagnostics

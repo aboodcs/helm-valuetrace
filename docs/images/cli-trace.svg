@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="796" height="362" viewBox="0 0 796 362" role="img" aria-label="$ helm-valuetrace . -f prod.yaml">
+<title>$ helm-valuetrace . -f prod.yaml</title>
+<rect width="100%" height="100%" rx="8" fill="#16191f"/>
+<rect width="100%" height="36" rx="8" fill="#20242c"/>
+<text x="12" y="16" font-family="sans-serif" font-size="12" fill="#c9ced8">$ helm-valuetrace . -f prod.yaml</text>
+<text x="12" y="30" font-family="sans-serif" font-size="10" fill="#858b98">real output of Helm ValueTrace 0.3.0rc6.dev15, valuetrace-tui 0.2.0a3 (commit fe09453), Helm v4.3.0+gbec5b06</text>
+<g font-family="DejaVu Sans Mono,Menlo,Consolas,monospace" font-size="14" >
+<text x="12.0" y="55" fill="#d6d9e0" textLength="33.6" lengthAdjust="spacingAndGlyphs">HELM</text>
+<text x="54.0" y="55" fill="#d6d9e0" textLength="84.0" lengthAdjust="spacingAndGlyphs">VALUETRACE</text>
+<text x="12.0" y="72" fill="#d6d9e0" textLength="25.2" lengthAdjust="spacingAndGlyphs">KEY</text>
+<text x="171.6" y="72" fill="#d6d9e0" textLength="42.0" lengthAdjust="spacingAndGlyphs">FINAL</text>
+<text x="222.0" y="72" fill="#d6d9e0" textLength="42.0" lengthAdjust="spacingAndGlyphs">VALUE</text>
+<text x="322.8" y="72" fill="#d6d9e0" textLength="50.4" lengthAdjust="spacingAndGlyphs">SOURCE</text>
+<text x="457.2" y="72" fill="#d6d9e0" textLength="92.4" lengthAdjust="spacingAndGlyphs">ASSIGNMENTS</text>
+<text x="12.0" y="89" fill="#d6d9e0" textLength="142.8" lengthAdjust="spacingAndGlyphs">-----------------</text>
+<text x="171.6" y="89" fill="#d6d9e0" textLength="134.4" lengthAdjust="spacingAndGlyphs">----------------</text>
+<text x="322.8" y="89" fill="#d6d9e0" textLength="117.6" lengthAdjust="spacingAndGlyphs">--------------</text>
+<text x="457.2" y="89" fill="#d6d9e0" textLength="92.4" lengthAdjust="spacingAndGlyphs">-----------</text>
+<text x="12.0" y="106" fill="#d6d9e0" textLength="58.8" lengthAdjust="spacingAndGlyphs">country</text>
+<text x="171.6" y="106" fill="#d6d9e0" textLength="42.0" lengthAdjust="spacingAndGlyphs">false</text>
+<text x="322.8" y="106" fill="#d6d9e0" textLength="92.4" lengthAdjust="spacingAndGlyphs">prod.yaml:7</text>
+<text x="457.2" y="106" fill="#d6d9e0" textLength="8.4" lengthAdjust="spacingAndGlyphs">2</text>
+<text x="12.0" y="123" fill="#d6d9e0" textLength="142.8" lengthAdjust="spacingAndGlyphs">database.password</text>
+<text x="171.6" y="123" fill="#d6d9e0" textLength="84.0" lengthAdjust="spacingAndGlyphs">&lt;redacted&gt;</text>
+<text x="322.8" y="123" fill="#d6d9e0" textLength="117.6" lengthAdjust="spacingAndGlyphs">values.yaml:12</text>
+<text x="457.2" y="123" fill="#d6d9e0" textLength="8.4" lengthAdjust="spacingAndGlyphs">1</text>
+<text x="12.0" y="140" fill="#d6d9e0" textLength="142.8" lengthAdjust="spacingAndGlyphs">imaage.pullPolicy</text>
+<text x="171.6" y="140" fill="#d6d9e0" textLength="50.4" lengthAdjust="spacingAndGlyphs">Always</text>
+<text x="322.8" y="140" fill="#d6d9e0" textLength="92.4" lengthAdjust="spacingAndGlyphs">prod.yaml:9</text>
+<text x="457.2" y="140" fill="#d6d9e0" textLength="8.4" lengthAdjust="spacingAndGlyphs">1</text>
+<text x="12.0" y="157" fill="#d6d9e0" textLength="134.4" lengthAdjust="spacingAndGlyphs">image.repository</text>
+<text x="171.6" y="157" fill="#d6d9e0" textLength="42.0" lengthAdjust="spacingAndGlyphs">nginx</text>
+<text x="322.8" y="157" fill="#d6d9e0" textLength="109.2" lengthAdjust="spacingAndGlyphs">values.yaml:4</text>
+<text x="457.2" y="157" fill="#d6d9e0" textLength="8.4" lengthAdjust="spacingAndGlyphs">1</text>
+<text x="12.0" y="174" fill="#d6d9e0" textLength="75.6" lengthAdjust="spacingAndGlyphs">image.tag</text>
+<text x="171.6" y="174" fill="#d6d9e0" textLength="33.6" lengthAdjust="spacingAndGlyphs">1.26</text>
+<text x="322.8" y="174" fill="#d6d9e0" textLength="92.4" lengthAdjust="spacingAndGlyphs">prod.yaml:4</text>
+<text x="457.2" y="174" fill="#d6d9e0" textLength="8.4" lengthAdjust="spacingAndGlyphs">2</text>
+<text x="12.0" y="191" fill="#d6d9e0" textLength="126.0" lengthAdjust="spacingAndGlyphs">ingress.enabled</text>
+<text x="171.6" y="191" fill="#d6d9e0" textLength="33.6" lengthAdjust="spacingAndGlyphs">true</text>
+<text x="322.8" y="191" fill="#d6d9e0" textLength="92.4" lengthAdjust="spacingAndGlyphs">prod.yaml:6</text>
+<text x="457.2" y="191" fill="#d6d9e0" textLength="8.4" lengthAdjust="spacingAndGlyphs">2</text>
+<text x="12.0" y="208" fill="#d6d9e0" textLength="100.8" lengthAdjust="spacingAndGlyphs">ingress.host</text>
+<text x="171.6" y="208" fill="#d6d9e0" textLength="134.4" lengthAdjust="spacingAndGlyphs">shop.example.com</text>
+<text x="322.8" y="208" fill="#d6d9e0" textLength="117.6" lengthAdjust="spacingAndGlyphs">values.yaml:10</text>
+<text x="457.2" y="208" fill="#d6d9e0" textLength="8.4" lengthAdjust="spacingAndGlyphs">1</text>
+<text x="12.0" y="225" fill="#d6d9e0" textLength="84.0" lengthAdjust="spacingAndGlyphs">legacyFlag</text>
+<text x="171.6" y="225" fill="#d6d9e0" textLength="33.6" lengthAdjust="spacingAndGlyphs">true</text>
+<text x="322.8" y="225" fill="#d6d9e0" textLength="117.6" lengthAdjust="spacingAndGlyphs">values.yaml:14</text>
+<text x="457.2" y="225" fill="#d6d9e0" textLength="8.4" lengthAdjust="spacingAndGlyphs">1</text>
+<text x="12.0" y="242" fill="#d6d9e0" textLength="100.8" lengthAdjust="spacingAndGlyphs">replicaCount</text>
+<text x="171.6" y="242" fill="#d6d9e0" textLength="8.4" lengthAdjust="spacingAndGlyphs">5</text>
+<text x="322.8" y="242" fill="#d6d9e0" textLength="92.4" lengthAdjust="spacingAndGlyphs">prod.yaml:2</text>
+<text x="457.2" y="242" fill="#d6d9e0" textLength="8.4" lengthAdjust="spacingAndGlyphs">2</text>
+<text x="12.0" y="259" fill="#d6d9e0" textLength="100.8" lengthAdjust="spacingAndGlyphs">service.port</text>
+<text x="171.6" y="259" fill="#d6d9e0" textLength="16.8" lengthAdjust="spacingAndGlyphs">80</text>
+<text x="322.8" y="259" fill="#d6d9e0" textLength="109.2" lengthAdjust="spacingAndGlyphs">values.yaml:7</text>
+<text x="457.2" y="259" fill="#d6d9e0" textLength="8.4" lengthAdjust="spacingAndGlyphs">1</text>
+<text x="12.0" y="293" fill="#d6d9e0" textLength="16.8" lengthAdjust="spacingAndGlyphs">10</text>
+<text x="37.2" y="293" fill="#d6d9e0" textLength="42.0" lengthAdjust="spacingAndGlyphs">final</text>
+<text x="87.6" y="293" fill="#d6d9e0" textLength="58.8" lengthAdjust="spacingAndGlyphs">values,</text>
+<text x="154.8" y="293" fill="#d6d9e0" textLength="8.4" lengthAdjust="spacingAndGlyphs">4</text>
+<text x="171.6" y="293" fill="#d6d9e0" textLength="84.0" lengthAdjust="spacingAndGlyphs">overridden</text>
+<text x="264.0" y="293" fill="#d6d9e0" textLength="58.8" lengthAdjust="spacingAndGlyphs">values,</text>
+<text x="331.2" y="293" fill="#d6d9e0" textLength="8.4" lengthAdjust="spacingAndGlyphs">1</text>
+<text x="348.0" y="293" fill="#d6d9e0" textLength="58.8" lengthAdjust="spacingAndGlyphs">unknown</text>
+<text x="415.2" y="293" fill="#d6d9e0" textLength="42.0" lengthAdjust="spacingAndGlyphs">keys,</text>
+<text x="465.6" y="293" fill="#d6d9e0" textLength="8.4" lengthAdjust="spacingAndGlyphs">0</text>
+<text x="482.4" y="293" fill="#d6d9e0" textLength="58.8" lengthAdjust="spacingAndGlyphs">missing</text>
+<text x="549.6" y="293" fill="#d6d9e0" textLength="75.6" lengthAdjust="spacingAndGlyphs">reference</text>
+<text x="633.6" y="293" fill="#d6d9e0" textLength="33.6" lengthAdjust="spacingAndGlyphs">keys</text>
+<text x="12.0" y="327" fill="#d6d9e0" textLength="67.2" lengthAdjust="spacingAndGlyphs">WARNINGS</text>
+<text x="12.0" y="344" fill="#d6d9e0" textLength="8.4" lengthAdjust="spacingAndGlyphs">-</text>
+<text x="28.8" y="344" fill="#d6d9e0" textLength="58.8" lengthAdjust="spacingAndGlyphs">Unknown</text>
+<text x="96.0" y="344" fill="#d6d9e0" textLength="25.2" lengthAdjust="spacingAndGlyphs">key</text>
+<text x="129.6" y="344" fill="#d6d9e0" textLength="159.6" lengthAdjust="spacingAndGlyphs">&#x27;imaage.pullPolicy&#x27;</text>
+<text x="297.6" y="344" fill="#d6d9e0" textLength="33.6" lengthAdjust="spacingAndGlyphs">from</text>
+<text x="339.6" y="344" fill="#d6d9e0" textLength="75.6" lengthAdjust="spacingAndGlyphs">prod.yaml</text>
+</g></svg>

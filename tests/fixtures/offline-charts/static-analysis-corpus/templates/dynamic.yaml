@@ -1,0 +1,4 @@
+one: {{ index .Values "foo" }}
+two: {{ index .Values .Values.key }}
+three: {{ .Values (printf "foo") }}
+four: {{ index .Values "service" "port" }}

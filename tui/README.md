@@ -1,0 +1,180 @@
+# ValueTrace TUI (preview)
+
+A terminal app for [Helm ValueTrace](../README.md). It answers three questions about a Helm
+setup: **which file and line set this value, what is unused, and what is wrong.** It only
+reads: it never changes your files and never contacts a cluster.
+
+## Start
+
+From the root of this repository:
+
+```bash
+python3 -m venv .venv && . .venv/bin/activate
+pip install . ./tui
+valuetrace-tui
+```
+
+The first screen lists the charts near you and a **built-in demo**. Press Enter on one of them,
+add your values files in the order you give them to `helm -f`, and press `Ctrl+R`.
+
+If you know the files, skip these screens:
+
+```bash
+valuetrace-tui CHART -f values.yaml -f values-prod.yaml --analyze
+```
+
+You need macOS or Linux and Python 3.10 or newer. Helm 3 or 4 is optional: without it the app
+uses the rules of Helm 3, says so, and cannot tell what is unused. `valuetrace-tui --check` shows what was found.
+
+## The screen
+
+Every view has the same parts: the chart and its problems on top, the list on the left, the
+details of the selected row on the right, and the keys at the bottom.
+
+| Key | View | What it shows |
+| --- | --- | --- |
+| `1` | Values | every final value; the details show each file and line that set it, and the winner |
+| `2` | Unused | values that change nothing in the rendered chart |
+| `3` | Problems | schema errors, unknown keys, type changes, YAML traps |
+| `4` | Sources | every file and option in order, with secrets hidden; subcharts and whether they are on |
+| `5` | Help | all keys and words |
+
+A key does the same everywhere:
+
+| Key | What it does |
+| --- | --- |
+| `Up` `Down` | move |
+| `Tab` | go between the list and the details |
+| `Enter` | open the file at the line that set the value |
+| `/` | filter the list; in a file, find text |
+| `:` | type a command or part of any value name |
+| `Esc` | go back, or clear the filter |
+| `?` | help |
+| `q` | quit |
+
+Some views have one or two keys more, shown in the bottom bar. All of them are in
+[docs/FEATURES.md](../docs/FEATURES.md). `:compare` puts your setup next to another one, for
+example the chart's defaults.
+
+### The word in the STATE column
+
+| Word | Meaning |
+| --- | --- |
+| `default` | nobody changed the chart's own value |
+| `changed` | a later file or `--set` replaced it |
+| `added` | it is not in the chart's defaults; check the spelling |
+| `secret` | hidden, because the name looks sensitive |
+| `warning`, `error` | there is a problem with it; the details say which |
+
+## Without the app: scripts and CI
+
+```bash
+valuetrace-tui CHART -f values-prod.yaml --report                    # a table as plain text
+valuetrace-tui CHART -f values-prod.yaml --report --fail-on warning  # exit status 2 on a problem
+```
+
+## Where each value ends up (view 2, `--usage`, `--where`)
+
+`helm template` shows the manifests and `helm get values` shows the inputs, but neither says
+which manifest field a given value reaches. ValueTrace answers that **by observation**: it
+renders the chart with unique marker values and looks for the markers in the output, so it
+works through `range`, `include`, `quote` and `b64enc` without parsing templates.
+
+    valuetrace-tui . --where image.tag     # who set it AND where it ends up
+    valuetrace-tui . --usage               # every value, plus the ones nothing reacts to
+    valuetrace-tui . --usage --fail-on-unused    # exit status 2 in CI if a value is unused
+
+In the app, view 2 lists the values without effect, the ones you set yourself first, and the
+details of every value have a `Used in:` line.
+
+What it proves: a value that is found really reaches that field. What it does not prove:
+**not seen** only means the marker never reached the output; the chart may hide the value
+(for example in a hash) or use it only under a condition. Switches (`enabled: true/false`) are
+flipped one at a time (first 60), so values that appear only when a switch is on are reported
+as `conditional`. Empty, null and decimal values are not tested. Values are never printed by
+this feature, secrets included, and nothing contacts a cluster.
+
+Good to know:
+
+- **Not sure** means a probe failed (the chart refused a test value or a switch), so the tool
+  does not claim the value is unused. Look at the note printed under the result.
+- Values that the chart compares with a word (for example `kind: Deployment`) are kept real,
+  otherwise the whole resource would vanish from the test render.
+- Resources that need a cluster API (`.Capabilities.APIVersions.Has`) are rendered as if the
+  API exists.
+- **Only run this on charts you trust.** To find the markers, Helm renders the chart, and a
+  chart can call template functions such as `getHostByName` (a DNS lookup) while rendering.
+  ValueTrace itself never contacts a cluster (no kubeconfig, empty HOME) and never writes to
+  your files.
+
+## Problems it finds (view 3)
+
+| Problem | Example | Why it matters (verified against Helm 3 and 4) |
+| --- | --- | --- |
+| Typo / unknown key | `imaage.pullPolicy` | Helm accepts it silently and nothing uses it. Suggests the near match. |
+| YAML trap: yes/no/on/off | `country: NO` | Helm reads it as `false`. |
+| YAML trap: leading zero | `mode: 0755` | Helm reads it as `493`. |
+| YAML trap: version-like number | `version: 1.10` | Helm reads it as `1.1`. |
+| Type changed between sources | `replicaCount: "3"` over `3` | Often breaks the schema or the template. |
+| Schema errors, explicit nulls, denied sources | | Shown with plain-language reasons. |
+
+Notes (for example "this file replaced that value") are hidden until you press `i`.
+
+## Options
+
+    valuetrace-tui [CHART] [-f FILE]... [--set|--set-string|--set-file|--set-json|--set-literal K=V]...
+        [--reference-values FILE] [--deny-source PATTERN] [--deny-cli-overrides]
+        [--redact-pattern GLOB] [--redact-path PATH] [--no-redact] [--helm-major 3|4]
+        [--analyze] [--no-session] [--clear-session] [--check] [--version]
+
+`--set*` semantics, application order and null handling are the engine's own, not
+re-implemented here. The engine applies flag groups in Helm's fixed order
+(`--set-json`, `--set`, `--set-string`, `--set-file`, `--set-literal`); the files screen
+shows them in that order.
+
+## Security
+
+* Redaction is on by default and uses the engine's `redact_value` on **every** screen: the list,
+  the tree, the whole history of a secret, Compare, Problems, search, and the files in
+  Sources (sensitive values are masked inside the file text, including block scalars, aliases
+  and flow maps; line numbers are preserved). A file that cannot be parsed is not displayed
+  while redaction is on.
+* A changed secret is reported as "changed, both values masked" without being shown. Value
+  search matches only the displayed (masked) text, so it cannot be used to probe a secret.
+* Detection is name-based and heuristic, as in the engine. Review before sharing screenshots.
+* `--no-redact` disables masking and keeps a `REDACTION OFF` warning in the header; `--report`, `--usage` and `--where` print the warning on stderr.
+* All displayed text is escaped for terminal control characters and is never interpreted as markup.
+* The app opens no network connection. It starts three programs: `helm version`, `helm template`
+  (to find out what is unused; a chart's templates run in it, see above) and the engine's own
+  isolated schema validator.
+* Session memory (`~/.config/valuetrace-tui/session.json`, mode 0600) stores chart paths and
+  values-file order only. It never stores `--set` options or any value. Use `--no-session` to
+  disable it and `--clear-session` to delete it.
+
+## Tests
+
+    tui/scripts/run-tests.sh                  # whole suite, uses the repository's .venv
+    HELM_BIN=/path/to/helm tui/scripts/run-tests.sh   # force a specific Helm
+
+The suite uses the real engine (no mocks for engine results): provenance and resolved values
+are compared with the engine CLI's JSON output and, when Helm is available, with
+`helm template` for Helm 3 and 4; the UI is driven headlessly with Textual's pilot and also
+launched in a real pseudo-terminal. Helm-dependent tests are skipped when no `helm` is found.
+
+## Known limits
+
+* Chart directories only. The engine also reads packaged `.tgz` charts; this app does not.
+* Subcharts must already be in `charts/`. Nothing is downloaded.
+* It does not edit values, read remote or OCI charts, or run on Windows.
+* An analysis cannot be stopped halfway.
+* Names are sorted alphabetically, not in file order.
+* If the chart's JSON schema allows extra keys, an unknown key gives no warning. The engine
+  behaves the same.
+* This is a preview: keys and wording may still change.
+
+## Integration and removal
+
+`integration/` contains an optional, unapplied patch that adds `helm valuetrace --ui` to the
+engine. See `integration/README.md`. To remove the TUI: `pip uninstall valuetrace-tui`, delete
+`tui/` (and `~/.config/valuetrace-tui/` if you used session memory). The engine does not
+depend on the TUI.

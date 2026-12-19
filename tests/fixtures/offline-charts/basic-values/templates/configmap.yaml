@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Values.image.repository }}
+data:
+  tag: {{ .Values.image.tag }}
+  port: {{ .Values.service.port | quote }}

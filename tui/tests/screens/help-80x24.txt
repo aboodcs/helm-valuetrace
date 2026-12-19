@@ -1,0 +1,24 @@
+ demo-app 1.4.0   4 sources   2 errors  2 warnings   Helm v4.test
+  1 Values   2 Unused   3 Problems   4 Sources   5 Help
+╭─ Help ───────────────────────────────────────╮╭─ Details ────────────────────╮
+│ TOPIC                                        ││ 1 - 5  Switch view           │
+│ Keys                                         ││ Tab    Move between the list │
+│ Values                                       ││        and the details       │
+│ Unused                                       ││ /      Filter the list (in a │
+│ Problems                                     ││        file: find text)      │
+│ Sources                                      ││ Enter  Open the file at the  │
+│ Compare                                      ││        line that set the     │
+│ Commands                                     ││        value                 │
+│ Words and colors                             ││ Esc    Go back or clear the  │
+│ Which value wins                             ││        filter; twice at the  │
+│                                              ││        start: choose other   │
+│                                              ││        files                 │
+│                                              ││ :      Type a command or any │
+│                                              ││        value name            │
+│                                              ││ ?      Help                  │
+│                                              ││ q      Quit                  │
+│                                              ││                              │
+│                                              ││                              │
+│                                              ││                              │
+╰──────────────────────────────────────────────╯╰──────────────────────────────╯
+ tab details   esc back   q quit

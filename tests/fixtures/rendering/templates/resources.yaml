@@ -1,0 +1,14 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: rendering-example
+data:
+  message: {{ .Values.message | quote }}
+  nonce: {{ if .Values.randomize }}{{ randAlphaNum 32 | quote }}{{ else }}"stable"{{ end }}
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: rendering-private-example
+data:
+  payload: {{ if .Values.randomize }}{{ randAlphaNum 32 | b64enc | quote }}{{ else }}"c3RhYmxl"{{ end }}

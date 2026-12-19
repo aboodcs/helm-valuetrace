@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: ConfigMap
+data:
+  map: {{ .Values.map.nested | quote }}
+  list: {{ .Values.list | toJson | quote }}
+  flag: {{ .Values.falseValue | quote }}
+  zero: {{ .Values.zeroValue | quote }}

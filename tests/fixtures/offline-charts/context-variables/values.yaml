@@ -1,0 +1,9 @@
+items:
+  - one
+  - two
+image:
+  tag: stable
+service:
+  port: 8080
+config:
+  enabled: true

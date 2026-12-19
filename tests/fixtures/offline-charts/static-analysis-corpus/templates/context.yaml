@@ -1,0 +1,11 @@
+{{- $root := . -}}
+{{- $value := .Values.foo -}}
+from-root: {{ $root.Values.foo }}
+from-value: {{ $value }}
+{{- with .Values.service -}}
+port: {{ .port }}
+global: {{ $.Values.global.foo }}
+{{- end -}}
+{{- range .Values.items -}}
+name: {{ .name }}
+{{- end -}}

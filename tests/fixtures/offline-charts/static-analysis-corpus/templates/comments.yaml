@@ -1,0 +1,5 @@
+{{/* .Values.foo and .Values.bar */}}
+{{- /* .Values.foo and .Values.bar */ -}}
+# .Values.foo
+key: value # .Values.foo
+# {{ .Values.yamlAction }}

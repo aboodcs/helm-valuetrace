@@ -1,0 +1,18 @@
+# .Values.commentOnly and .Values.foo
+apiVersion: v1 # .Values.inline
+kind: ConfigMap
+metadata:
+  name: {{ .Values.real }} # .Values.commentOnly
+data:
+  inline: {{ .Values.inline }} # .Values.foo and .Values.bar
+  quoted: "# .Values.quoted"
+  literal: |
+    # .Values.block
+    echo hello
+  folded: >
+    # .Values.folded
+    hello
+  mixed: # {{ .Values.mixed }}
+  actual: {{ .Values.real }} # .Values.commentOnly
+{{/* .Values.commentOnly */}}
+{{- /* .Values.commentOnly */ -}}

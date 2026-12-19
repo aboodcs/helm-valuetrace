@@ -18,7 +18,10 @@ LIMITATIONS:
 from __future__ import annotations
 
 import re
+from contextlib import closing
 from pathlib import Path
+
+from helm_valuetrace.fileio import InputLimitError, iter_text_files
 
 ROOT_VALUES_PATTERN = re.compile(r"\.Values(?![\w.])")
 VALUES_REF_PATTERN = re.compile(r"\.Values\.([a-zA-Z0-9_.[\]]+)")
@@ -32,34 +35,64 @@ LIMITATIONS: list[str] = [
 ]
 
 
-def find_value_references(chart_dir: Path) -> dict[str, list[str]]:
-    """Return ``{key: [template_file, ...]}`` for each ``.Values.key`` reference found.
+# Merged from Line A: location-aware scan used only by --template-analysis's
+# structured "template_diagnostics" output. find_value_references below is
+# Line B's scanner, unchanged, and still drives the human report.
+TEMPLATE_COMMENT_PATTERN = re.compile(r"{{-?\s*/\*.*?\*/\s*-?}}", re.DOTALL)
+TEMPLATE_ACTION_PATTERN = re.compile(r"{{-?(?P<body>.*?)-?}}", re.DOTALL)
+TEMPLATE_STRING_PATTERN = re.compile(r'"(?:\\.|[^"\\])*"|`[^`]*`|\'(?:\\.|[^\'\\])*\'', re.DOTALL)
 
-    Scans all ``*.yaml`` files inside ``chart_dir/templates/``.
-    Returns an empty dict if the templates directory does not exist.
+
+def _without_template_comments(text: str) -> str:
+    """Mask Go-template comments without moving match offsets or line numbers."""
+
+    def mask(match: re.Match[str]) -> str:
+        return "".join("\n" if char == "\n" else " " for char in match.group())
+
+    return TEMPLATE_COMMENT_PATTERN.sub(mask, text)
+
+
+def _without_template_strings(text: str) -> str:
+    """Mask quoted Go-template string literals without moving source offsets."""
+
+    def mask(match: re.Match[str]) -> str:
+        return "".join("\n" if char == "\n" else " " for char in match.group())
+
+    return TEMPLATE_STRING_PATTERN.sub(mask, text)
+
+
+def find_value_reference_locations(chart_dir: Path) -> dict[str, list[tuple[str, int]]]:
+    """Return static reference locations as ``{path: [(template, line), ...]}``.
+
+    Line A's scanner: one-based lines of direct matches inside Go-template
+    actions only; template comments and quoted action strings are excluded.
+    Reads files through Line B's bounded ``iter_text_files`` with the same
+    occurrence limit as ``find_value_references``.
     """
-    refs: dict[str, list[str]] = {}
+    refs: dict[str, list[tuple[str, int]]] = {}
     templates_dir = chart_dir / "templates"
-    if not templates_dir.is_dir():
-        return refs
+    occurrences = 0
+    with closing(iter_text_files(templates_dir, {".yaml", ".yml", ".tpl", ".txt"})) as files:
+        for relative_path, raw in files:
+            relative = str(Path("templates") / relative_path)
+            text = _without_template_comments(raw)
+            for action in TEMPLATE_ACTION_PATTERN.finditer(text):
+                body_start = action.start("body")
+                body = _without_template_strings(action.group("body"))
+                for pattern, fixed_key in ((ROOT_VALUES_PATTERN, ""), (VALUES_REF_PATTERN, None)):
+                    for match in pattern.finditer(body):
+                        occurrences += 1
+                        if occurrences > 100000:
+                            raise InputLimitError
+                        key = fixed_key if fixed_key is not None else match.group(1)
+                        line = text.count("\n", 0, body_start + match.start()) + 1
+                        refs.setdefault(key, []).append((relative, line))
+    return {key: sorted(locations) for key, locations in refs.items()}
 
-    template_files: list[Path] = []
-    for ext in ("*.yaml", "*.yml", "*.tpl", "*.txt"):
-        template_files.extend(templates_dir.rglob(ext))
 
-    for tmpl in sorted(set(template_files)):
-        try:
-            text = tmpl.read_text(encoding="utf-8", errors="replace")
-        except OSError:
-            continue
-        relative = str(tmpl.relative_to(chart_dir))
-        if ROOT_VALUES_PATTERN.search(text):
-            refs.setdefault("", []).append(relative)
-        for match in VALUES_REF_PATTERN.finditer(text):
-            key = match.group(1)
-            relative = str(tmpl.relative_to(chart_dir))
-            refs.setdefault(key, [])
-            if relative not in refs[key]:
-                refs[key].append(relative)
-
-    return refs
+def find_value_references(chart_dir: Path) -> dict[str, list[str]]:
+    """Return ``{key: [template_file, ...]}`` for each static reference (Line A scanner)."""
+    return {
+        key: sorted({template for template, _line in locations})
+        for key, locations in find_value_reference_locations(chart_dir).items()
+    }

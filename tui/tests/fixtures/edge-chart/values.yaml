@@ -1,0 +1,25 @@
+ratio: 1.5
+nothing: null
+emptyMap: {}
+emptyList: []
+quotedBool: "true"
+markup: "[bold red]hello[/bold red]"
+ansi: "\e[31mred\e[0m evil \u202e"
+unicode: "héllo ✓"
+"a.b": dotted-key
+servers:
+  - host: a
+    port: 1
+  - host: b
+    port: 2
+deep:
+  a:
+    b:
+      c:
+        d:
+          e:
+            f: 1
+multiline: |
+  line1
+  line2
+apiKey: sk-live-edge-secret-0001

@@ -1,0 +1,14 @@
+# Demo values. In valuetrace-tui try 2 (unused values) and 3 (problems).
+replicaCount: 2
+image:
+  repository: nginx
+  tag: "1.25"
+service:
+  port: 80
+ingress:
+  enabled: false
+  host: shop.example.com
+database:
+  password: change-me
+country: GB
+legacyFlag: true        # nothing in the chart uses this

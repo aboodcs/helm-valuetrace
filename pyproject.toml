@@ -1,6 +1,6 @@
 [project]
 name = "helm-valuetrace"
-version = "0.2.0"
+version = "0.3.0rc6.dev15"
 description = "Trace, validate, and compare values used by Helm charts"
 readme = "README.md"
 license = "MIT"
@@ -19,6 +19,7 @@ classifiers = [
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
     "Topic :: Software Development :: Build Tools",
     "Topic :: System :: Systems Administration",
 ]
@@ -29,9 +30,13 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+# Merged from Line A: optional, only for github_pr producer identity (RSA).
+github-security = ["cryptography>=50.0.0"]
 dev = [
     "ruff>=0.4.0",
     "pytest>=7.0",
+    "hypothesis>=6.100",
+    "markdown-it-py>=3.0",
 ]
 
 [project.scripts]
@@ -57,6 +62,36 @@ helm_valuetrace = ["py.typed"]
 "." = ["plugin.yaml", "requirements.txt"]
 "scripts" = ["scripts/install.sh"]
 "bin" = ["bin/valuetrace"]
+"share/helm-valuetrace/examples/investigation" = [
+    "examples/investigation/before.yaml",
+    "examples/investigation/after-selector.yaml",
+    "examples/investigation/after-release.yaml",
+    "examples/investigation/README.md",
+]
+"share/helm-valuetrace/examples/investigation/chart" = [
+    "examples/investigation/chart/Chart.yaml",
+    "examples/investigation/chart/values.yaml",
+]
+"share/helm-valuetrace/examples/investigation/chart/templates" = [
+    "examples/investigation/chart/templates/resources.yaml",
+]
+"share/helm-valuetrace/docs" = [
+    "docs/input-security.md",
+    "docs/versioning.md",
+    "docs/commands.md",
+    "docs/pilot-compatibility.md",
+    "docs/render-check.md",
+    "docs/impact.md",
+    "docs/local-dependencies.md",
+    "docs/diagnose.md",
+    "docs/whynot.md",
+    "docs/autopsy.md",
+]
+
+"share/helm-valuetrace/docs/pilot" = [
+    "docs/pilot/START-HERE.md", "docs/pilot/INSTALL.md", "docs/pilot/LIMITATIONS.md",
+    "docs/pilot/FEEDBACK.md", "docs/pilot/EXPECTED-RESULTS.md",
+]
 
 # ---------------------------------------------------------------------------
 # Ruff — linting and formatting
@@ -65,7 +100,7 @@ helm_valuetrace = ["py.typed"]
 src = ["src"]
 line-length = 100
 target-version = "py310"
-extend-exclude = [".devdeps", ".audit-evidence", "helm-megalab-1gb", ".helm-plugins"]
+extend-exclude = [".devdeps", ".audit-evidence", ".helm-plugins"]
 
 [tool.ruff.lint]
 select = [

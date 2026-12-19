@@ -1,0 +1,24 @@
+ demo-app 1.4.0   4 sources   2 errors  2 warnings   Helm v4.test
+  1 Values   2 Unused   3 Problems   4 Sources   5 Help
+╭─ Problems 4 (11 notes hidden) ───────────────╮╭─ Details ────────────────────╮
+│ LEVEL    PROBLEM                             ││ error                        │
+│ error    Schema validation failed: (root)    ││ Schema validation failed:    │
+│ error    Schema vali…n failed: replicaCount  ││ (root)                       │
+│ warning  Type change… sources: replicaCount  ││                              │
+│ warning  Unknown key: imaage.pullPolicy      ││ A key is present that the    │
+│                                              ││ schema does not allow (see   │
+│                                              ││ the 'Unknown key' items).    │
+│                                              ││ (Schema constraint failed:   │
+│                                              ││ additionalProperties)        │
+│                                              ││                              │
+│                                              ││ Why it matters               │
+│                                              ││ values.schema.json rejects   │
+│                                              ││ this value. Helm refuses to  │
+│                                              ││ template, install or upgrade │
+│                                              ││ when schema validation       │
+│                                              ││ fails.                       │
+│                                              ││                              │
+│                                              ││                              │
+│                                              ││                              │
+╰──────────────────────────────────────────────╯╰──────────────────────────────╯
+ / filter   enter open file   tab details   i notes   ? help   esc back   q quit

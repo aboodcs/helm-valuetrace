@@ -5,9 +5,13 @@ import fnmatch
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
 import textwrap
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
@@ -15,110 +19,24 @@ import yaml
 
 from . import __version__
 from .analysis.secrets import DEFAULT_SENSITIVE_PATTERNS, redact_value
+from .cli_errors import COMMANDS, SafeArgumentParser, did_you_mean
 from .core import (
     ChartError,
     TraceResult,
     ValueTraceError,
+    _path_exists,
     final_assignment,
     flatten_values,
     load_values_file,
     path_text,
     trace_values,
 )
-from .models import DeniedSource
+from .models import DeniedSource, PathKey
 from .output.safety import contributor_rows, escaped_path, terminal_safe
 from .parsers.set_parser import parse_all_set_arguments
 
 
-class ValueTraceArgumentParser(argparse.ArgumentParser):
-    def error(self, message: str) -> None:
-        raise ValueTraceError(
-            message.split("invalid choice:")[0] + "invalid choice (value omitted)"
-            if "invalid choice:" in message
-            else message
-        )
-
-
-def build_parser() -> argparse.ArgumentParser:
-    parser = ValueTraceArgumentParser(
-        prog="helm valuetrace",
-        usage="helm valuetrace CHART [options]",
-        add_help=False,
-        formatter_class=argparse.RawDescriptionHelpFormatter,
-        description=textwrap.dedent(
-            """\
-            Trace, validate, and compare the values supplied to a local Helm chart.
-
-            ValueTrace shows the final value of every key, the file and line that
-            supplied it, and how many times it was assigned. It can also detect
-            unknown keys, reject forbidden override files, and compare an
-            environment file with a reference structure.
-
-            The command is read-only: it does not connect to Kubernetes, render
-            templates, modify files, or install a Helm release.
-            """
-        ),
-        epilog=textwrap.dedent(
-            """\
-            VALUE PRECEDENCE
-              chart defaults -> -f files -> --set-json -> --set -> --set-string
-              -> --set-file -> --set-literal
-              User layers merge first; chart defaults then fill missing paths.
-
-            EXAMPLES
-              Explain one key (primary syntax):
-                helm valuetrace ./chart --explain image.tag
-
-              Trace one environment file:
-                helm valuetrace ./chart -f ./values/staging.yaml
-
-              Trace layered files and command-line values:
-                helm valuetrace ./chart -f ./values/base.yaml -f ./values/prod.yaml \\
-                  --set image.tag=v2.0.0 --only-overridden
-
-              Detect misspelled or unexpected keys:
-                helm valuetrace ./chart -f ./values/prod.yaml --strict-unknown
-
-              Block debug values files from a deployment path:
-                helm valuetrace ./chart -f ./values/prod.yaml \\
-                  -f ./values/local-debug.yaml --deny-source '*local-debug*'
-
-              Compare a values file with a reference structure:
-                helm valuetrace ./chart --reference-values ./values/reference.yaml \\
-                  -f ./values/staging.yaml --strict-reference
-
-            EXIT CODES
-              0  Success: analysis completed; no enabled validation or policy failed.
-              1  Usage / input error: invalid argument, missing file, or invalid syntax.
-              2  Validation / policy violation: structural issues, unknown keys, or denied source.
-              3  Chart / dependency error: missing Chart.yaml or malformed archive.
-              4  Internal error.
-
-            Run 'helm valuetrace --version' to print the installed version.
-            """
-        ),
-    )
-
-    required = parser.add_argument_group("Required argument")
-    required.add_argument(
-        "chart",
-        metavar="CHART",
-        type=Path,
-        help="Local unpacked chart directory containing Chart.yaml",
-    )
-    required.add_argument(
-        "subcommand",
-        nargs="?",
-        default=None,
-        help="Legacy syntax: CHART explain KEY; prefer CHART --explain KEY",
-    )
-    required.add_argument(
-        "explain_key",
-        nargs="?",
-        default=None,
-        help="Key to explain when using the 'explain' subcommand",
-    )
-
+def add_value_source_arguments(parser: argparse.ArgumentParser, *, reference: bool = True) -> None:
     value_sources = parser.add_argument_group("Value sources")
     value_sources.add_argument(
         "-f",
@@ -169,12 +87,126 @@ def build_parser() -> argparse.ArgumentParser:
         metavar="KEY=VALUE",
         help="Set key to a literal string (backslash/comma not special); repeatable",
     )
-    value_sources.add_argument(
-        "--reference-values",
-        type=Path,
-        metavar="FILE",
-        help="Use FILE as the allowed-key structure without merging its values",
+    if reference:
+        value_sources.add_argument(
+            "--reference-values",
+            type=Path,
+            metavar="FILE",
+            help="Use FILE as the allowed-key structure without merging its values",
+        )
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = SafeArgumentParser(
+        prog="helm valuetrace",
+        usage="helm valuetrace CHART [options]",
+        add_help=False,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        description=textwrap.dedent(
+            """\
+            Trace, validate, and compare the values supplied to a local Helm chart.
+
+            ValueTrace shows the final value of every key, the file and line that
+            supplied it, and how many times it was assigned. It can also detect
+            unknown keys, reject forbidden override files, and compare an
+            environment file with a reference structure.
+
+            Default trace analysis does not render templates. Experimental render-check,
+            impact, diagnose, whynot and autopsy commands invoke local Helm.
+            No command deploys resources or requires a live Kubernetes cluster.
+            """
+        ),
+        epilog=textwrap.dedent(
+            """\
+            VALUE PRECEDENCE
+              chart defaults -> -f files -> --set-json -> --set -> --set-string
+              -> --set-file -> --set-literal
+              User layers merge first; chart defaults then fill missing paths.
+
+            EXAMPLES
+              Explain one key (primary syntax):
+                helm valuetrace ./chart --explain image.tag
+
+              Trace one environment file:
+                helm valuetrace ./chart -f ./values/staging.yaml
+
+              Trace layered files and command-line values:
+                helm valuetrace ./chart -f ./values/base.yaml -f ./values/prod.yaml \\
+                  --set image.tag=v2.0.0 --only-overridden
+
+              Detect misspelled or unexpected keys:
+                helm valuetrace ./chart -f ./values/prod.yaml --strict-unknown
+
+              Block debug values files from a deployment path:
+                helm valuetrace ./chart -f ./values/prod.yaml \\
+                  -f ./values/local-debug.yaml --deny-source '*local-debug*'
+
+              Compare a values file with a reference structure:
+                helm valuetrace ./chart --reference-values ./values/reference.yaml \\
+                  -f ./values/staging.yaml --strict-reference
+
+              Compare two independently resolved configurations:
+                helm valuetrace diff --before-chart ./chart --after-chart ./chart \\
+                  --before-values before.yaml --after-values after.yaml
+                Run 'helm valuetrace diff --help' for diff options.
+
+            EXIT CODES
+              0  Success: analysis completed; no enabled validation or policy failed.
+              1  Usage / input error: invalid argument, missing file, or invalid syntax.
+              2  Validation / policy violation: structural issues, unknown keys, or denied source.
+              3  Chart / dependency error: missing Chart.yaml or malformed archive.
+              4  Internal error.
+              5  diff only: selected changes detected with --fail-on-changes.
+
+            COMMAND SELECTION
+              CHART [options]        Values provenance and reference-structure comparison
+              CHART --explain KEY    Explain one effective value and its source history
+              render-check CHART    Observe repeated-render stability
+              impact CHART          Compare before/after values and manifest changes
+              diagnose CHART        Check supported offline configuration risks
+              whynot CHART          Test Boolean witnesses for an absent resource
+              autopsy CHART         Reduce one reproducible diagnostic regression
+              diff                  Compare two resolved configurations (no rendering)
+              The console entrypoint 'helm-valuetrace' accepts the same arguments.
+              There is no standalone 'trace' subcommand; use CHART options.
+              A chart directory literally named like a command needs a path: ./diff
+
+            EXPERIMENTAL EXAMPLES
+              helm valuetrace render-check ./chart -f values.yaml [-o json]
+              See 'helm valuetrace render-check --help' for its separate exit codes.
+              helm valuetrace impact ./chart --helm-major-version 4
+              helm valuetrace diagnose ./chart --helm-major-version 4
+              helm valuetrace whynot ./chart --expect-kind Ingress --helm-major-version 4
+              helm valuetrace autopsy ./chart --helm-major-version 4
+                --rule SERVICE_SELECTOR_NO_RENDERED_DEPLOYMENT_MATCH
+                --before-values before.yaml --after-values after.yaml [-o json]
+
+            Run 'helm valuetrace --version' to print the installed version.
+            """
+        ),
     )
+
+    required = parser.add_argument_group("Required argument")
+    required.add_argument(
+        "chart",
+        metavar="CHART",
+        type=Path,
+        help="Local unpacked chart directory containing Chart.yaml",
+    )
+    required.add_argument(
+        "subcommand",
+        nargs="?",
+        default=None,
+        help="Legacy syntax: CHART explain KEY; prefer CHART --explain KEY",
+    )
+    required.add_argument(
+        "explain_key",
+        nargs="?",
+        default=None,
+        help="Key to explain when using the 'explain' subcommand",
+    )
+
+    add_value_source_arguments(parser)
 
     validation = parser.add_argument_group("Validation")
     validation.add_argument(
@@ -234,6 +266,17 @@ def build_parser() -> argparse.ArgumentParser:
         help="Display only keys that were assigned at least twice",
     )
     output.add_argument(
+        "--path",
+        dest="selected_paths",
+        action="append",
+        default=[],
+        metavar="PATH",
+        help=(
+            "Display this final path and its descendants; repeatable. "
+            "Use Helm escaping for literal dots and list indexes"
+        ),
+    )
+    output.add_argument(
         "--no-redact",
         action="store_true",
         default=False,
@@ -261,12 +304,27 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         default=False,
         help=(
-            "[EXPERIMENTAL] Process subchart dependencies in charts/. "
-            "Does not run 'helm dependency update'. May not match Helm exactly."
+            "Also list the subcharts that were read. Their values are always included, "
+            "with or without this option"
         ),
+    )
+    output.add_argument(
+        "--local-dependencies",
+        action="store_true",
+        help="Use secure snapshots and the validated one-level local dependency subset; "
+        "exact versions, aliases, flat globals and simple Boolean conditions only",
     )
 
     general = parser.add_argument_group("General")
+    general.add_argument(
+        "--helm-major-version",
+        choices=("3", "4"),
+        metavar="MAJOR",
+        help=(
+            "Follow the rules of Helm 3 or 4 without running Helm. "
+            "Default: the version of HELM_BIN, else of helm on PATH, else 3"
+        ),
+    )
     general.add_argument(
         "-h",
         "--help",
@@ -361,6 +419,39 @@ def _result_rows(
     return rows
 
 
+def _select_rows(
+    rows: list[dict[str, Any]], result: TraceResult, selected_paths: list[PathKey]
+) -> list[dict[str, Any]]:
+    """Return rows relevant to one or more final-value paths.
+
+    Lists are intentionally report leaves (matching ``flatten_values``). A
+    selector inside a list therefore retains the enclosing list row, rather
+    than inventing a new list-item output contract.
+    """
+    for path in selected_paths:
+        if not _path_exists(result.values, path):
+            wanted = path_text(path)
+            keys = {
+                path_text(known[:depth])
+                for known in flatten_values(result.values)
+                for depth in range(1, len(known) + 1)
+            }
+            raise ValueTraceError(
+                f"Selected path not found in final values: {wanted!r}."
+                f"{did_you_mean(wanted, sorted(keys))}"
+            )
+
+    return [
+        row
+        for row in rows
+        if any(
+            tuple(row["path"])[: len(path)] == path
+            or path[: len(tuple(row["path"]))] == tuple(row["path"])
+            for path in selected_paths
+        )
+    ]
+
+
 def _unknown_rows(result: TraceResult) -> list[dict[str, str | None]]:
     return [
         {"key": item.key, "source": item.source, "suggestion": item.suggestion}
@@ -401,12 +492,37 @@ def _denied_source_rows(denied_sources: list[DeniedSource]) -> list[dict[str, st
     return [{"source": item.source, "pattern": item.pattern} for item in denied_sources]
 
 
-def _detect_helm_major_version() -> int | None:
-    """Read the invoking Helm major version without contacting a cluster."""
-    helm_bin = os.environ.get("HELM_BIN")
-    if not helm_bin:
+def _detect_helm_major_version(explicit: str | None = None) -> int | None:
+    """Select explicit semantics, else read the invoking Helm major version offline.
+
+    Order: --helm-major-version, HELM_BIN, the helm on PATH. None means no usable
+    helm was found; the core then follows Helm 3. A broken HELM_BIN is an error,
+    because the user chose it; a broken helm on PATH is only a note.
+    """
+    if explicit is not None:
+        if explicit not in ("3", "4"):
+            raise ValueTraceError("--helm-major-version must be 3 or 4")
+        return int(explicit)
+
+    if configured := os.environ.get("HELM_BIN"):
+        return _helm_major(configured)
+    found = shutil.which("helm")
+    # A relative PATH entry could pick up a file named helm from a downloaded chart.
+    if found is None or not Path(found).is_absolute():
+        return None
+    try:
+        return _helm_major(found)
+    except ValueTraceError:
+        print(
+            "Note: the helm on PATH is not a working Helm 3 or 4, so Helm 3 rules are used. "
+            "Choose with --helm-major-version 3 or 4.",
+            file=sys.stderr,
+        )
         return None
 
+
+def _helm_major(helm_bin: str) -> int:
+    """Ask one helm program for its major version; it contacts no cluster."""
     try:
         process = subprocess.run(
             [helm_bin, "version", "--template", "{{.Version}}"],
@@ -431,11 +547,7 @@ def _print_warnings(result: TraceResult, denied_sources: list[DeniedSource]) -> 
         return
 
     print("\nWARNINGS", file=sys.stderr)
-    for item in result.unknown:
-        message = f"- Unknown key '{item.key}' from {item.source}"
-        if item.suggestion:
-            message += f"; did you mean '{item.suggestion}'?"
-        print(terminal_safe(message), file=sys.stderr)
+    _print_unknown_warnings(result)
     for item in result.missing:
         print(
             terminal_safe(f"- Missing key '{item.key}' compared with {item.reference}"),
@@ -446,6 +558,51 @@ def _print_warnings(result: TraceResult, denied_sources: list[DeniedSource]) -> 
             terminal_safe(f"- Denied source '{item.source}' matched pattern '{item.pattern}'"),
             file=sys.stderr,
         )
+
+
+def _print_unknown_warnings(result: TraceResult) -> None:
+    """Render unknown-key warnings without repeating identical source sets.
+
+    Unknown entries stay source-specific in ``TraceResult`` and structured
+    output.  For human stderr only, a group is compacted when every listed
+    source has the exact same unknown key/suggestion set.  This represents the
+    same source/key cross-product while making a repeated values-file mismatch
+    readable.
+    """
+    by_source: dict[str, list[tuple[str, str | None]]] = {}
+    for item in result.unknown:
+        by_source.setdefault(item.source, []).append((item.key, item.suggestion))
+
+    source_groups: dict[tuple[tuple[str, str | None], ...], list[str]] = {}
+    for source, items in by_source.items():
+        source_groups.setdefault(tuple(items), []).append(source)
+
+    for items, sources in source_groups.items():
+        if len(sources) == 1:
+            for key, suggestion in items:
+                message = f"- Unknown key '{key}' from {sources[0]}"
+                if suggestion:
+                    message += f"; did you mean '{suggestion}'?"
+                print(terminal_safe(message), file=sys.stderr)
+            continue
+
+        noun = "key" if len(items) == 1 else "keys"
+        source_noun = "source" if len(sources) == 1 else "sources"
+        print(
+            terminal_safe(
+                f"- {len(items)} unknown {noun} in each of {len(sources)} {source_noun}:"
+            ),
+            file=sys.stderr,
+        )
+        print("  Sources:", file=sys.stderr)
+        for source in sources:
+            print(terminal_safe(f"    - {source}"), file=sys.stderr)
+        print("  Keys:", file=sys.stderr)
+        for key, suggestion in items:
+            message = f"    - '{key}'"
+            if suggestion:
+                message += f"; did you mean '{suggestion}'?"
+            print(terminal_safe(message), file=sys.stderr)
 
 
 def _print_table(
@@ -510,6 +667,8 @@ def _print_structured(
     rows: list[dict[str, Any]],
     result: TraceResult,
     denied_sources: list[DeniedSource],
+    selected_paths: list[PathKey] | None = None,
+    template_diagnostics: dict[str, Any] | None = None,
 ) -> None:
     schema_error_rows = [
         {"key": e.key, "message": e.message, "schema_path": e.schema_path}
@@ -522,6 +681,10 @@ def _print_structured(
         "denied_sources": _denied_source_rows(denied_sources),
         "schema_errors": schema_error_rows,
     }
+    if selected_paths:
+        document["selected_paths"] = [path_text(path) for path in selected_paths]
+    if template_diagnostics is not None:
+        document["template_diagnostics"] = template_diagnostics
     if output == "json":
         print(json.dumps(document, indent=2, ensure_ascii=True, allow_nan=False))
     else:
@@ -529,31 +692,160 @@ def _print_structured(
     _print_warnings(result, denied_sources)
 
 
-def _run_with_chart_dir(args: argparse.Namespace, chart: Path) -> int:
-    """Execute the trace analysis against a resolved chart directory.
+def _template_diagnostics(
+    template_refs: dict[str, list[str]],
+    template_locations: dict[str, list[tuple[str, int]]],
+    result: TraceResult,
+) -> dict[str, Any]:
+    """Build the additive structured form of the static template analysis (Line A).
 
-    Separated from run() so that TgzChartLoader can supply the temporary
-    chart directory as a context-managed Path before calling this function.
+    The scanner supplies paths and relative template filenames only.  This
+    deliberately does not imply that Helm evaluates a reference at runtime.
     """
+    from .analysis.templates import LIMITATIONS
+
+    root_templates = sorted(template_refs.get("", []))
+    findings: list[dict[str, Any]] = []
+    if root_templates:
+        findings.append(
+            {
+                "rule": "root-values-consumed",
+                "severity": "info",
+                "message": (
+                    "Root .Values is consumed wholesale; child usage cannot be determined "
+                    "statically."
+                ),
+                "templates": root_templates,
+                "locations": [
+                    {"template": template, "line": line}
+                    for template, line in sorted(template_locations.get("", []))
+                ],
+            }
+        )
+
+    for path in sorted(key for key in template_refs if key):
+        findings.append(
+            {
+                "rule": "static-values-reference",
+                "severity": "info",
+                "message": "Static .Values reference detected.",
+                "path": path,
+                "templates": sorted(template_refs[path]),
+                "locations": [
+                    {"template": template, "line": line}
+                    for template, line in sorted(template_locations.get(path, []))
+                ],
+            }
+        )
+
+    all_value_keys = {path_text(p) for p in flatten_values(result.values)}
+    used_keys = set(template_refs)
+    unused_keys = {
+        key
+        for key in all_value_keys
+        if not any(
+            ref == "" or key == ref or key.startswith((ref + ".", ref + "[")) for ref in used_keys
+        )
+    }
+    for path in sorted(unused_keys):
+        findings.append(
+            {
+                "rule": "unused-value",
+                "severity": "warning",
+                "message": "Final value is not referenced by a static .Values expression.",
+                "path": path,
+            }
+        )
+
+    return {"limitations": list(LIMITATIONS), "findings": findings}
+
+
+def _resolve_captured(
+    args: argparse.Namespace,
+    chart: Path,
+    captured_values: tuple[Path, ...],
+    *,
+    subchart_discovery: bool = True,
+    helm_major_version: int | None = None,
+    source_labels: dict[Path, str] | None = None,
+    policy_source_paths: list[Path] | None = None,
+    schema_validator: Callable[[dict[str, Any], dict[str, Any]], list[Any]] | None = None,
+) -> tuple[TraceResult, list[DeniedSource], list[Any]]:
+    """Resolve and validate values for an already captured chart snapshot.
+
+    Line B's resolution code, moved out of _run_with_chart_dir unchanged so the
+    diff command (Line A) can reuse it; callers own presentation and exit policy.
+    The keyword hooks are Line A's: display labels, policy paths, explicit major.
+    """
+    chart_yaml = chart / "Chart.yaml"
+    if not chart_yaml.is_file():
+        raise ChartError("Chart.yaml not found in Helm-selected chart inputs; check .helmignore")
+    try:
+        metadata, _, _ = load_values_file(chart_yaml)
+        if not all(
+            isinstance(metadata.get(k), str) and metadata[k] for k in ("name", "apiVersion")
+        ):
+            raise ValueTraceError("missing required name or apiVersion")
+    except ValueTraceError as exc:
+        raise ChartError("Malformed Chart.yaml in selected chart inputs") from exc
+    if helm_major_version is None:
+        helm_major_version = _detect_helm_major_version(getattr(args, "helm_major_version", None))
+    # Helm 3 reads only the first YAML document of each values file (chart,
+    # subchart and -f files); Helm 4 merges all. With no known major every rule
+    # is that of Helm 3, never a mix of both.
+    from .parsers.yaml_loader import helm3_values_documents
+
+    with (
+        helm3_values_documents(helm_major_version != 4),
+        tempfile.TemporaryDirectory(prefix="valuetrace-charts-") as unpacked,
+    ):
+        return _resolve_captured_values(
+            args,
+            chart,
+            captured_values,
+            subchart_discovery=subchart_discovery,
+            helm_major_version=helm_major_version,
+            source_labels=source_labels,
+            policy_source_paths=policy_source_paths,
+            schema_validator=schema_validator,
+            unpack_to=Path(unpacked),
+        )
+
+
+def _resolve_captured_values(
+    args: argparse.Namespace,
+    chart: Path,
+    captured_values: tuple[Path, ...],
+    *,
+    subchart_discovery: bool,
+    helm_major_version: int | None,
+    source_labels: dict[Path, str] | None,
+    policy_source_paths: list[Path] | None,
+    schema_validator: Callable[[dict[str, Any], dict[str, Any]], list[Any]] | None,
+    unpack_to: Path,
+) -> tuple[TraceResult, list[DeniedSource], list[Any]]:
     default_path = chart / "values.yaml"
     displayed_default_path = args.chart / "values.yaml"
-    if default_path.is_file():
-        default_values, default_lines, default_cols = load_values_file(default_path)
-    else:
-        default_values, default_lines, default_cols = {}, {}, {}
+    default_values, default_lines, default_cols = load_values_file(
+        default_path, missing_ok=True, display_path=displayed_default_path
+    )
 
     overrides = []
-    for value_path in args.values:
-        resolved = value_path.resolve()
-        values, lines, _cols = load_values_file(resolved)
-        overrides.append((values, str(value_path), lines))
-    denied_sources = _find_denied_sources(args.values, args.deny_source)
+    for value_path, selected in zip(args.values, captured_values or args.values, strict=True):
+        resolved = selected if captured_values is not None else selected.resolve()
+        values, lines, _cols = load_values_file(resolved, display_path=value_path)
+        label = source_labels.get(value_path, str(value_path)) if source_labels else str(value_path)
+        overrides.append((values, label, lines))
+    denied_sources = _find_denied_sources(
+        args.values if policy_source_paths is None else policy_source_paths, args.deny_source
+    )
 
     reference_values = None
     reference_source = None
     if args.reference_values is not None:
         reference_path = args.reference_values.resolve()
-        reference_values, _, _ref_cols = load_values_file(reference_path)
+        # A ValueTrace-only input, not a Helm values file: documents always merge.
+        reference_values, _, _ref_cols = load_values_file(reference_path, first_document_only=False)
         reference_source = str(args.reference_values)
 
     all_set_entries = parse_all_set_arguments(
@@ -575,9 +867,13 @@ def _run_with_chart_dir(args: argparse.Namespace, chart: Path) -> int:
             for index, _ in enumerate(getattr(args, attribute) or [], 1):
                 denied_sources.append(DeniedSource(f"{flag}[{index}]", "--deny-cli-overrides"))
 
-    from .subcharts import discover_subcharts, select_enabled_subcharts
+    from .subcharts import discover_subcharts
 
-    subcharts = discover_subcharts(chart, displayed_chart=args.chart)
+    subcharts = (
+        []
+        if getattr(args, "local_dependencies", False) or not subchart_discovery
+        else discover_subcharts(chart, displayed_chart=args.chart, unpack_to=unpack_to)
+    )
 
     trace_options = {
         "default_values": default_values,
@@ -587,32 +883,49 @@ def _run_with_chart_dir(args: argparse.Namespace, chart: Path) -> int:
         "set_arguments": (),
         "reference_values": reference_values,
         "reference_source": reference_source,
-        "helm_major_version": _detect_helm_major_version(),
+        "helm_major_version": helm_major_version,
         "default_cols": default_cols,
         "extra_set_entries": all_set_entries if all_set_entries else None,
         "subcharts": subcharts,
     }
 
-    result = trace_values(**trace_options)
-    enabled = select_enabled_subcharts(subcharts, result.values)
-    if len(enabled) != len(subcharts):
-        subcharts = enabled
-        trace_options["subcharts"] = subcharts
+    if getattr(args, "local_dependencies", False):
+        from .subcharts import trace_local_values
+
+        trace_options.pop("subcharts")
+        result, subcharts, dependency_count = trace_local_values(chart, args.chart, trace_options)
+        print(
+            f"Validated local dependency scope: {len(subcharts)} enabled, "
+            f"{dependency_count - len(subcharts)} disabled; one level, no downloads.",
+            file=sys.stderr,
+        )
+    else:
         result = trace_values(**trace_options)
+        subcharts = result.subcharts
 
     from .analysis.schema import load_schema
     from .analysis.schema import validate_values as validate_schema_values
 
+    # Line A hook: the snapshot worker supplies its budgeted validator.
+    validate: Callable[[dict[str, Any], dict[str, Any]], list[Any]] = (
+        schema_validator or validate_schema_values
+    )
     chart_schema = load_schema(chart)
     schema_errors = []
     if args.strict_schema and chart_schema is None:
         raise ValueTraceError("--strict-schema requires values.schema.json")
     if chart_schema is not None:
-        schema_errors = validate_schema_values(result.values, chart_schema)
+        schema_errors = validate(result.values, chart_schema)
         result.schema_errors = schema_errors
         if result.unknown and args.reference_values is None:
             result.unknown = [
-                u for u in result.unknown if not _schema_permits_key(chart_schema, u.key)
+                u
+                for u in result.unknown
+                if not (
+                    _schema_permits_path(chart_schema, u.path)
+                    if u.path is not None
+                    else _schema_permits_key(chart_schema, u.key)
+                )
             ]
 
     from dataclasses import replace
@@ -623,7 +936,7 @@ def _run_with_chart_dir(args: argparse.Namespace, chart: Path) -> int:
         child_schema = load_schema(subchart.chart_dir)
         child_values = _lookup(result.values, subchart.path_prefix)
         if child_schema is not None and child_values is not MISSING:
-            for error in validate_schema_values(child_values, child_schema):
+            for error in validate(child_values, child_schema):
                 prefix = path_text(subchart.path_prefix)
                 schema_errors.append(
                     replace(
@@ -631,6 +944,123 @@ def _run_with_chart_dir(args: argparse.Namespace, chart: Path) -> int:
                     )
                 )
     result.schema_errors = schema_errors
+    return result, denied_sources, subcharts
+
+
+@contextmanager
+def _captured_chart_inputs(
+    args: argparse.Namespace, chart: Path, *, archive: bool = False
+) -> Iterator[tuple[Path, tuple[Path, ...]]]:
+    """Line B's bounded input capture (snapshot + explicit values), as a context."""
+    from .rendering.contracts import ExecutionLimits, RenderFailure
+    from .rendering.inputs import capture_inputs
+    from .subcharts import LocalDependencyError
+
+    for path in args.values:
+        # A missing -f file is a configuration error (exit 1), not a chart or
+        # local-dependency layout problem: capture maps OSError to the latter.
+        # exists() follows links: a dangling link is a missing values file too.
+        if not path.exists():
+            raise ValueTraceError(f"Values file not found: {path}. Check the path after -f")
+        if not os.access(path, os.R_OK):
+            raise ValueTraceError(f"Cannot read {path}: permission denied. Try: chmod u+r {path}")
+    try:
+        # User-selected values files retain their explicit-input semantics,
+        # including canonicalized links, independently of chart selection.
+        selected = tuple(p.resolve() for p in args.values)
+        with capture_inputs(
+            chart,
+            (selected,),
+            ExecutionLimits(),
+            apply_helmignore=not archive,
+            allow_packages=not getattr(args, "local_dependencies", False),
+        ) as inputs:
+            yield inputs.chart, inputs.configurations[0]
+    except RenderFailure as error:
+        if (
+            not getattr(args, "local_dependencies", False)
+            and str(error) in ("UNSUPPORTED_INPUT_SYMLINK", "UNSUPPORTED_INPUT_FILE")
+            and not (chart / "Chart.yaml").is_symlink()
+        ):
+            # Retain ordinary Trace's unsafe-input exit class (1). The
+            # validated dependency mode and chart metadata use chart errors.
+            raise ValueTraceError(str(error) + ": unsafe local chart input") from None
+        raise ChartError(
+            str(error) + ": require bounded regular chart inputs and valid Helm ignore "
+            "patterns; explicit values files are selected separately."
+        ) from None
+    except OSError:
+        raise LocalDependencyError("LOCAL_DEPENDENCY_LAYOUT_UNSUPPORTED") from None
+
+
+def _resolve_with_chart_dir(
+    args: argparse.Namespace,
+    chart: Path,
+    *,
+    archive: bool = False,
+    helm_major_version: int | None = None,
+    source_labels: dict[Path, str] | None = None,
+    policy_source_paths: list[Path] | None = None,
+    schema_validator: Callable[[dict[str, Any], dict[str, Any]], list[Any]] | None = None,
+) -> tuple[TraceResult, list[DeniedSource], list[Any]]:
+    """Line A's entry point (used by diff): capture inputs, then resolve without printing."""
+    with _captured_chart_inputs(args, chart, archive=archive) as (snapshot, values):
+        return _resolve_captured(
+            args,
+            snapshot,
+            values,
+            helm_major_version=helm_major_version,
+            source_labels=source_labels,
+            policy_source_paths=policy_source_paths,
+            schema_validator=schema_validator,
+            # Line A semantics for Line A callers (diff, snapshot/git analysis):
+            # dependency discovery only with --experimental-subcharts. Trace keeps B's.
+            subchart_discovery=bool(getattr(args, "experimental_subcharts", False)),
+        )
+
+
+@contextmanager
+def _chart_directory(chart_path: Path) -> Iterator[Path]:
+    """Line A: validate a local chart and reuse bounded archive loading (diff command)."""
+    if _is_archive_path(chart_path):
+        from .parsers.chart_loader import TgzChartLoader
+
+        with TgzChartLoader(chart_path.resolve()) as chart_dir:
+            yield chart_dir
+        return
+
+    chart = chart_path.resolve()
+    _require_chart_directory(chart, str(chart_path))
+    chart_yaml = chart / "Chart.yaml"
+    try:
+        metadata, _, _ = load_values_file(chart_yaml)
+        if not all(
+            isinstance(metadata.get(k), str) and metadata[k] for k in ("name", "apiVersion")
+        ):
+            raise ValueTraceError("missing required name or apiVersion")
+    except ValueTraceError as exc:
+        raise ChartError(f"Malformed Chart.yaml in {chart}") from exc
+
+    yield chart
+
+
+def _run_with_chart_dir(
+    args: argparse.Namespace,
+    chart: Path,
+    captured_values: tuple[Path, ...] | None = None,
+    *,
+    archive: bool = False,
+) -> int:
+    """Execute the trace analysis against a resolved chart directory.
+
+    Separated from run() so that TgzChartLoader can supply the temporary
+    chart directory as a context-managed Path before calling this function.
+    """
+    if captured_values is None:
+        with _captured_chart_inputs(args, chart, archive=archive) as (snapshot, values):
+            return _run_with_chart_dir(args, snapshot, values, archive=archive)
+    result, denied_sources, subcharts = _resolve_captured(args, chart, captured_values)
+    schema_errors = result.schema_errors
 
     if args.no_redact:
         redact_patterns = None
@@ -645,6 +1075,9 @@ def _run_with_chart_dir(args: argparse.Namespace, chart: Path) -> int:
         if args.subcommand == "explain"
         else _result_rows(result, args.only_overridden, redact_patterns=redact_patterns)
     )
+    selected_paths = _selected_paths(args)
+    if selected_paths:
+        rows = _select_rows(rows, result, selected_paths)
 
     if args.subcommand == "explain":
         _print_explanation(args, result, redact_patterns)
@@ -657,7 +1090,20 @@ def _run_with_chart_dir(args: argparse.Namespace, chart: Path) -> int:
             source_policy_enabled=bool(args.deny_source or args.deny_cli_overrides),
         )
     else:
-        _print_structured(args.output, rows, result, denied_sources)
+        template_diagnostics = None
+        if args.template_analysis:
+            # Line A: additive structured findings (comment/string-aware, with lines).
+            from .analysis.templates import find_value_reference_locations
+
+            locations = find_value_reference_locations(chart)
+            location_refs = {
+                path: sorted({template for template, _line in found})
+                for path, found in locations.items()
+            }
+            template_diagnostics = _template_diagnostics(location_refs, locations, result)
+        _print_structured(
+            args.output, rows, result, denied_sources, selected_paths, template_diagnostics
+        )
 
     if schema_errors:
         print("\nSCHEMA WARNINGS", file=sys.stderr)
@@ -698,7 +1144,7 @@ def _run_with_chart_dir(args: argparse.Namespace, chart: Path) -> int:
 
     if args.experimental_subcharts:
         print(
-            "\nWARNING: --experimental-subcharts reports the local dependency subset only.",
+            "\nWARNING: --experimental-subcharts reads only the dependencies already in charts/.",
             file=sys.stderr,
         )
         if subcharts:
@@ -730,7 +1176,7 @@ def _print_explanation(
     key = args.explain_key
     if not key:
         raise ValueTraceError("'explain' requires a KEY argument")
-    path = _parse_key_path(key)
+    path = _parse_key_path(key, argument_name="--explain KEY")
     available = set(result.history) | set(getattr(result.history, "winners", {}))
     if path not in available:
         matches = [p for p in available if path_text(p) == key]
@@ -739,7 +1185,8 @@ def _print_explanation(
         elif len(matches) > 1:
             raise ValueTraceError("Ambiguous key; escape literal dots and brackets")
     if path not in available and not any(p[: len(path)] == path for p in available):
-        raise ValueTraceError(f"Key not found in chart values: {key!r}")
+        keys = [path_text(path) for path in flatten_values(result.values)]
+        raise ValueTraceError(f"Key not found in chart values: {key!r}.{did_you_mean(key, keys)}")
 
     def redactor(value, name):
         return value if patterns is None else redact_value(value, name, patterns)
@@ -782,10 +1229,17 @@ def _schema_permits_key(schema: dict[str, Any], dotted_key: str) -> bool:
     individually per key rather than suppressing all unknowns based solely on
     the root-level ``additionalProperties`` value.
     """
-    import re as _re
-
     segments = dotted_key.replace("\\.", "\x00").split(".")
-    segments = [s.replace("\x00", ".") for s in segments]
+    return _schema_permits_path(schema, tuple(s.replace("\x00", ".") for s in segments))
+
+
+def _schema_permits_path(schema: dict[str, Any], segments: tuple[str | int, ...]) -> bool:
+    """Structured-path form of :func:`_schema_permits_key` (same rules).
+
+    Works on path segments, so a literal dotted key such as ``"literal.map"``
+    stays one segment; display text is never parsed back into a path here.
+    """
+    import re as _re
 
     node: dict[str, Any] | None = schema
 
@@ -802,7 +1256,7 @@ def _schema_permits_key(schema: dict[str, Any], dotted_key: str) -> bool:
         pattern_props = node.get("patternProperties", {})
         ap = node.get("additionalProperties", None)
 
-        if seg.lstrip("-").isdigit():
+        if isinstance(seg, int) or seg.lstrip("-").isdigit():
             node = node.get("items") or node.get("prefixItems")
             continue
 
@@ -849,53 +1303,70 @@ def _resolve_schema_refs(node: dict[str, Any]) -> dict[str, Any]:
     return node
 
 
+def _require_chart_directory(chart: Path, typed: str) -> None:
+    fix = "Give the folder that contains Chart.yaml, or a packaged .tgz chart"
+    if not chart.is_dir():
+        if chart.exists():
+            raise ValueTraceError(f"Chart directory not found: {chart} is a file. {fix}")
+        hint = did_you_mean(typed, COMMANDS) if "/" not in typed else ""
+        raise ValueTraceError(f"Chart directory not found: {chart}.{hint} {fix}")
+    if not (chart / "Chart.yaml").is_file():
+        raise ChartError(f"Chart.yaml not found in: {chart}. {fix}")
+
+
 def run(args: argparse.Namespace) -> int:
     if args.explain_option is not None:
         if args.subcommand is not None:
             raise ValueTraceError("Use either --explain KEY or explain KEY")
         args.subcommand, args.explain_key = "explain", args.explain_option
+    if args.selected_paths and args.subcommand == "explain":
+        raise ValueTraceError(
+            "--path cannot be used with --explain; --explain already selects one key"
+        )
     if args.strict_reference and args.reference_values is None:
         raise ValueTraceError("--strict-reference requires --reference-values FILE")
 
     from .parsers.set_parser import _parse_key_path
 
     for redact_path in args.redact_path:
-        _parse_key_path(redact_path)
+        _parse_key_path(redact_path, argument_name="--redact-path")
+    _selected_paths(args)
     chart_path = args.chart
     is_archive = _is_archive_path(chart_path)
 
     if is_archive:
+        if args.local_dependencies:
+            from .subcharts import LocalDependencyError
+
+            raise LocalDependencyError("LOCAL_DEPENDENCY_LAYOUT_UNSUPPORTED")
         from .parsers.chart_loader import TgzChartLoader
 
         with TgzChartLoader(chart_path.resolve()) as chart_dir:
             if args.subcommand == "explain":
-                return _run_with_chart_dir(args, chart_dir)
+                return _run_with_chart_dir(args, chart_dir, archive=True)
             if args.subcommand is not None:
                 raise ValueTraceError(
                     f"Unknown subcommand: {args.subcommand!r}. Did you mean 'explain'?"
                 )
-            return _run_with_chart_dir(args, chart_dir)
+            return _run_with_chart_dir(args, chart_dir, archive=True)
 
     chart = chart_path.resolve()
-    if not chart.is_dir():
-        raise ValueTraceError(f"Chart directory not found: {chart}")
-    chart_yaml = chart / "Chart.yaml"
-    if not chart_yaml.is_file():
-        raise ChartError(f"Chart.yaml not found in: {chart}")
-    try:
-        metadata, _, _ = load_values_file(chart_yaml)
-        if not all(
-            isinstance(metadata.get(k), str) and metadata[k] for k in ("name", "apiVersion")
-        ):
-            raise ValueTraceError("missing required name or apiVersion")
-    except ValueTraceError as exc:
-        raise ChartError(f"Malformed Chart.yaml in {chart}") from exc
-
+    _require_chart_directory(chart, str(chart_path))
     if args.subcommand == "explain":
         return _run_with_chart_dir(args, chart)
     if args.subcommand is not None:
         raise ValueTraceError(f"Unknown subcommand: {args.subcommand!r}. Did you mean 'explain'?")
     return _run_with_chart_dir(args, chart)
+
+
+def _selected_paths(args: argparse.Namespace) -> list[PathKey]:
+    """Parse --path selectors (Line A); absent attribute means no selection."""
+    from .parsers.set_parser import _parse_key_path
+
+    return [
+        _parse_key_path(path, argument_name="--path")
+        for path in getattr(args, "selected_paths", None) or []
+    ]
 
 
 def parse_cli_args(
@@ -904,14 +1375,39 @@ def parse_cli_args(
     """Parse CLI arguments allowing flags to appear before or after subcommands."""
     args, unknown = parser.parse_known_intermixed_args(argv)
     if unknown:
-        parser.error("unrecognized arguments (values omitted)")
+        parser.error("unrecognized arguments: " + " ".join(unknown))
     return args
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     try:
-        args = parse_cli_args(parser, argv)
+        arguments = list(sys.argv[1:] if argv is None else argv)
+        if arguments[:1] == ["render-check"]:
+            from .rendering.cli import run_render_check
+
+            return run_render_check(arguments[1:])
+        if arguments[:1] == ["impact"]:
+            from .impact.cli import run_impact
+
+            return run_impact(arguments[1:])
+        if arguments[:1] == ["diagnose"]:
+            from .diagnostics.cli import run_diagnose
+
+            return run_diagnose(arguments[1:])
+        if arguments[:1] == ["whynot"]:
+            from .whynot.cli import run_whynot
+
+            return run_whynot(arguments[1:])
+        if arguments[:1] == ["diff"]:
+            from .diff_cli import main as run_diff
+
+            return run_diff(arguments[1:])
+        if arguments[:1] == ["autopsy"]:
+            from .autopsy.cli import run_autopsy
+
+            return run_autopsy(arguments[1:])
+        args = parse_cli_args(parser, arguments)
         return run(args)
     except ChartError as exc:
         print(terminal_safe(f"Error: {exc}"), file=sys.stderr)

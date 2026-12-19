@@ -1,0 +1,180 @@
+from __future__ import annotations
+
+import subprocess
+import sys
+
+import pytest
+
+from valuetrace_tui import __version__, cli
+from valuetrace_tui.core import engine_api
+
+
+def test_parser_maps_options():
+    args = cli.build_parser().parse_args(
+        [
+            "chart",
+            "-f",
+            "a.yaml",
+            "-f",
+            "b.yaml",
+            "--set",
+            "x=1",
+            "--set-json",
+            "y={}",
+            "--deny-source",
+            "*d*",
+            "--no-redact",
+            "--helm-major",
+            "4",
+            "--analyze",
+        ]
+    )
+    assert [str(f) for f in args.values] == ["a.yaml", "b.yaml"]
+    assert args.set == ["x=1"] and args.set_json == ["y={}"]
+    assert args.no_redact and args.helm_major == 4 and args.analyze
+
+
+def test_check_reports_engine(capsys):
+    assert cli.main(["--check"]) == 0
+    out = capsys.readouterr().out
+    assert __version__ in out and "helm-valuetrace 0." in out
+
+
+def test_version_flag(capsys):
+    with pytest.raises(SystemExit) as exc:
+        cli.main(["--version"])
+    assert exc.value.code == 0 and __version__ in capsys.readouterr().out
+
+
+def test_refuses_to_run_without_a_terminal(capsys):
+    # pytest's captured stdin/stdout are not TTYs
+    assert cli.main([]) == 1
+    assert "interactive terminal" in capsys.readouterr().err
+
+
+def test_missing_engine_gives_install_instructions(monkeypatch, capsys):
+    monkeypatch.setattr(engine_api, "ENGINE_IMPORT_ERROR", "ImportError: nope")
+    assert cli.main([]) == 1
+    err = capsys.readouterr().err
+    assert "helm-valuetrace 0.3.0" in err and "pip install" in err
+
+
+def test_incompatible_engine_version_is_rejected(monkeypatch):
+    monkeypatch.setattr(engine_api.helm_valuetrace, "__version__", "0.3.1")
+    status = engine_api.check_engine()
+    assert not status.ok and "supports 0.3.0 pre-releases" in status.message
+    monkeypatch.setattr(engine_api.helm_valuetrace, "__version__", "0.1.9")
+    assert not engine_api.check_engine().ok
+    monkeypatch.setattr(engine_api.helm_valuetrace, "__version__", "0.3.0")
+    assert not engine_api.check_engine().ok  # final 0.3.0 needs a deliberate bump
+
+
+def test_engine_prereleases_of_this_repo_are_accepted(monkeypatch):
+    for version in ("0.3.0rc6.dev15", "0.3.0rc1", "0.3.0a2", "0.3.0.dev3"):
+        monkeypatch.setattr(engine_api.helm_valuetrace, "__version__", version)
+        assert engine_api.check_engine().ok, version
+    # 0.2.x lacks functions the TUI now needs; it used to be listed as supported.
+    for version in ("0.3.1rc1", "0.4.0.dev1", "0.3.0rc1x", "0.2.0", "0.2.9"):
+        monkeypatch.setattr(engine_api.helm_valuetrace, "__version__", version)
+        assert not engine_api.check_engine().ok, version
+
+
+def test_missing_engine_function_is_detected(monkeypatch):
+    from helm_valuetrace import cli as engine_cli
+
+    monkeypatch.delattr(engine_cli, "_schema_permits_key")
+    status = engine_api.check_engine()
+    assert not status.ok
+    assert "helm_valuetrace.cli._schema_permits_key" in status.message
+
+
+def test_clear_session(monkeypatch, tmp_path, capsys):
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
+    from valuetrace_tui.core.session import SessionStore, default_session_path
+
+    SessionStore(default_session_path()).remember(tmp_path, ())
+    assert cli.main(["--clear-session"]) == 0
+    assert "Removed" in capsys.readouterr().out
+    assert not default_session_path().exists()
+
+
+def test_module_entry_point_runs():
+    proc = subprocess.run(
+        [sys.executable, "-m", "valuetrace_tui", "--check"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert proc.returncode == 0 and "engine" in proc.stdout
+
+
+def test_engine_contract_surface_exists():
+    for name in (
+        "trace_values",
+        "final_assignment",
+        "flatten_values",
+        "load_values_file",
+        "format_explain",
+        "redact_value",
+        "parse_all_set_arguments",
+        "discover_subcharts",
+        "helm3_values_documents",
+        "load_schema",
+    ):
+        assert callable(getattr(engine_api, name)), name
+
+
+def test_report_prints_table_problems_and_never_secrets(capsys, monkeypatch):
+    from conftest import DEMO
+
+    monkeypatch.setenv("NO_COLOR", "1")
+    code = cli.main(
+        [
+            "--report",
+            str(DEMO / "chart"),
+            "-f",
+            str(DEMO / "staging.yaml"),
+            "-f",
+            str(DEMO / "local-debug.yaml"),
+        ]
+    )
+    out = capsys.readouterr().out
+    assert code == 0  # no --fail-on: reporting never fails the shell
+    assert "NAME" in out and "image.tag" in out and "local-debug.yaml" in out
+    assert "Did you mean 'image.pullPolicy'?" in out
+    assert "staging-password-123" not in out and "<redacted>" in out
+
+
+def test_report_fail_on_sets_exit_status(capsys):
+    from conftest import DEMO
+
+    clean = ["--report", str(DEMO / "chart"), "-f", str(DEMO / "staging.yaml")]
+    assert cli.main([*clean, "--fail-on", "error"]) == 0  # staging.yaml has no errors
+    bad = ["--report", str(DEMO / "chart"), "-f", str(DEMO / "local-debug.yaml")]
+    assert cli.main([*bad, "--fail-on", "warning"]) == 2
+    assert cli.main([*bad, "--fail-on", "error"]) == 2  # schema rejects replicaCount: "3"
+    assert cli.main(bad) == 0
+    capsys.readouterr()
+
+
+def test_report_friendly_error_for_missing_chart(capsys, tmp_path):
+    code = cli.main(["--report", str(tmp_path / "nope")])
+    err = capsys.readouterr().err
+    assert code == 1 and "Cannot analyze" in err and "does not exist" in err
+
+
+def test_report_never_cuts_a_name_or_the_line_number(tmp_path, capsys):
+    """The file and line are the answer; only a long value may be shortened, visibly."""
+    chart = tmp_path / "chart"
+    chart.mkdir()
+    (chart / "Chart.yaml").write_text("apiVersion: v2\nname: a\nversion: 1.0.0\n")
+    key = "a-very-long-name-for-a-setting-that-does-not-fit"
+    (chart / "values.yaml").write_text(f"{key}:\n  inner: short\ntext: {'x' * 60}\n")
+    override = tmp_path / "environments" / "production-europe-west" / "values-override.yaml"
+    override.parent.mkdir(parents=True)
+    override.write_text(f"# comment\n{key}:\n  inner: other\n")
+    assert cli.main(["--report", str(chart), "-f", str(override)]) == 0
+    out = capsys.readouterr().out
+    row = next(line for line in out.splitlines() if f"{key}.inner" in line)
+    assert "values-override.yaml:3 " in row and row.rstrip().endswith("changed")
+    assert "x…" in next(line for line in out.splitlines() if line.startswith("  text "))

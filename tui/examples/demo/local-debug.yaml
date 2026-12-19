@@ -1,0 +1,6 @@
+# Intentionally unsafe example used to demonstrate source policy diagnostics.
+replicaCount: "3"
+image:
+  tag: debug
+imaage:
+  pullPolicy: Always

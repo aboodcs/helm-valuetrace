@@ -1,0 +1,18 @@
+replicaCount: 4
+image:
+  tag: "2.4.1"
+service:
+  type: LoadBalancer
+ingress:
+  host: demo.example.com
+resources:
+  limits:
+    memory: 512Mi
+env:
+  - name: LOG_LEVEL
+    value: warn
+credentials:
+  password: production-password-XYZ
+auth:
+  token: prod-token-value-987
+legacyMode: null

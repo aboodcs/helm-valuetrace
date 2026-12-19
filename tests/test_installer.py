@@ -93,7 +93,10 @@ class InstallerTests(unittest.TestCase):
                 f"#!{sys.executable}\n"
                 "import os, subprocess, sys, venv\n"
                 'if sys.argv[1:3] == ["-m", "venv"]:\n'
-                "    venv.create(sys.argv[3], with_pip=True)\n"
+                # `python -m venv` symlinks on POSIX; venv.create() copies by
+                # default, which on 3.10 inside a venv yields an interpreter
+                # without its standard library (home = outer venv's bin).
+                "    venv.create(sys.argv[3], with_pip=True, symlinks=os.name != 'nt')\n"
                 "else:\n"
                 "    os.execv(sys.executable, [sys.executable, *sys.argv[1:]])\n"
             )

@@ -1,0 +1,30 @@
+ demo-app 1.4.0   4 sources   2 errors  2 warnings   Helm v4.test
+  1 Values   2 Unused   3 Problems   4 Sources   5 Help
+╭─ Problems 4 (11 notes hidden) ───────────────────────────────────────╮╭─ Details ────────────────────────────────────╮
+│ LEVEL    PROBLEM                                                     ││ error                                        │
+│ error    Schema validation failed: (root)                            ││ Schema validation failed: (root)             │
+│ error    Schema validation failed: replicaCount                      ││                                              │
+│ warning  Type changes across sources: replicaCount                   ││ A key is present that the schema does not    │
+│ warning  Unknown key: imaage.pullPolicy                              ││ allow (see the 'Unknown key' items). (Schema │
+│                                                                      ││ constraint failed: additionalProperties)     │
+│                                                                      ││                                              │
+│                                                                      ││ Why it matters                               │
+│                                                                      ││ values.schema.json rejects this value. Helm  │
+│                                                                      ││ refuses to template, install or upgrade when │
+│                                                                      ││ schema validation fails.                     │
+│                                                                      ││                                              │
+│                                                                      ││                                              │
+│                                                                      ││                                              │
+│                                                                      ││                                              │
+│                                                                      ││                                              │
+│                                                                      ││                                              │
+│                                                                      ││                                              │
+│                                                                      ││                                              │
+│                                                                      ││                                              │
+│                                                                      ││                                              │
+│                                                                      ││                                              │
+│                                                                      ││                                              │
+│                                                                      ││                                              │
+│                                                                      ││                                              │
+╰──────────────────────────────────────────────────────────────────────╯╰──────────────────────────────────────────────╯
+ / filter   enter open file   tab details   i notes   ? help   esc back   q quit

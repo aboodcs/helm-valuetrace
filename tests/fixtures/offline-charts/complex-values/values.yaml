@@ -1,0 +1,11 @@
+map:
+  nested: value
+list:
+  - name: first
+  - name: second
+nullable: null
+emptyMap: {}
+emptyList: []
+falseValue: false
+zeroValue: 0
+special.key: literal

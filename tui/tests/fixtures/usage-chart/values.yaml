@@ -1,0 +1,7 @@
+replicaCount: 2
+image: {repository: nginx, tag: "1.25", pullPolicy: IfNotPresent}
+service: {type: ClusterIP, port: 80}
+ingress: {enabled: false, host: app.local}
+db: {password: s3cret, user: admin}
+extraEnv: {LOG_LEVEL: info}
+neverUsed: {flag: "x"}

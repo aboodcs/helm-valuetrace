@@ -1,0 +1,8 @@
+double: ".Values.foo"
+single: '# .Values.foo'
+notReference: "{{ not-a-real-values-reference }}"
+literal: |
+  echo ".Values.foo"
+  echo {{ .Values.blockAction }}
+folded: >
+  .Values.foo

@@ -1,0 +1,5 @@
+enabled: yes
+country: NO
+mode: 0755
+version: 1.10
+replicas: "3"

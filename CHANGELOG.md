@@ -1,6 +1,188 @@
 # Changelog
 
+## Unreleased: merged lines
+
+Not released: no version bump and no tag. Branch `merge/engine-lines`. Engine base is Line B
+(0.3.0rc6.dev15); Line A features and the TUI are added on top. Feature
+origins: README, "Where each feature came from". Every merge and fix is its own commit.
+
+### Merge decisions
+
+- Engine base = Line B. B's README moved to `docs/engine-cli.md`.
+- Line A's `--path`, `--helm-major-version` and `diff` (subcommand; a chart folder named
+  `diff` must be given as `./diff`). `docs/commands.md` and `docs/impact.md` describe it.
+- `models.path_text` stays Line B's (trace, explain, TUI). Line A's escaping renderer is
+  `models.canonical_path_text`, used by `diff` and `pr_reporting` only.
+- Line A merged: `template_diagnostics` (`--template-analysis`), grouped unknown-key
+  warnings, causality bookkeeping (`assignment_causality`, superseded links; the
+  "superseded" status text is not shown because it changes a Line B secret-canary test),
+  versionless JSON Schema URI, the compatibility-matrix and static-analysis tests.
+- Line A not merged: normal-mode ignoring of packaged `charts/*.tgz` (they are now read, see
+  below), the global `path_text` escaping and the tests that need it, A's installer and
+  `bin/valuetrace` (they need a package build/index; Line B's installer tests fail).
+- Safety gates (asserted in `tests/test_safety_gates.py`): `LIVE_PUBLICATION_DISABLED`,
+  the Action refuses `post-comment`, no network listener is shipped.
+
+### Fixed during the merge (present in a source line; to be ported back)
+
+- Helm 3 reads only the first document of a multi-document values file (0.2.0, A, B).
+- A missing `-f` file exits 1 with "Values file not found" (B exited 3).
+- Values-file errors named the private input snapshot instead of the user's file (B).
+- Unknown keys below literal dotted keys were checked against the wrong schema path (B, TUI).
+- Versionless JSON Schema URI was rejected (B).
+- The bubblewrap sandbox could not start a venv interpreter behind a symlinked base, e.g. a
+  uv-managed Python: every App analysis failed closed (A).
+- Test race: git deadline test (A).
+
+### Helm parity and error messages
+
+- Dependencies are resolved in Helm's own order, so values and their reported sources match
+  Helm 3.21.4 and 4.3.0. New: packaged `.tgz` dependencies, tags, `import-values`, several or
+  nested conditions, repeated aliases, `requirements.yaml`, number and Boolean YAML keys, and
+  `https://` JSON Schema dialects. These were refused before.
+- The TUI follows Helm 3's rule of reading only the first document of a values file.
+- Without any Helm, all rules are those of Helm 3. Before, null defaults followed Helm 3 while
+  files with several YAML documents followed Helm 4: a result no real Helm gives.
+- Command-line and YAML errors say what to fix and suggest the closest option, command or key.
+  They never repeat what was typed, because it can contain a password.
+- `diff` always includes subcharts, like the main command. `--experimental-subcharts` is still
+  accepted there and changes nothing. A chart with undownloaded dependencies now exits 3.
+- Without `HELM_BIN`, the command line follows the version of the `helm` on `PATH` (before: always
+  Helm 3). `--helm-major-version` still wins.
+
+### Known limitations (fail closed)
+
+- Null, list and mapping YAML keys are refused with a line number.
+- Integers beyond 2^53 are refused.
+- `github-security` now requires `cryptography>=50.0.0` (was `>=46.0.3,<47`): 48.0.1 had three
+  advisories fixed in 49.0.0 and 50.0.0. The full engine suite passes with exactly 50.0.0, and
+  pip-audit reports no known vulnerabilities for 50.0.0 or for a fresh install (51.0.1).
+
+### Verified on 2026-12-11 (Linux)
+
+Commit 6003efd; Helm 4.3.0 and 3.21.4; temporary Helm data/config/cache homes.
+
+| Suite | Python 3.12.3 | Python 3.14.3 |
+|---|---|---|
+| Engine, Helm 4.3.0 | 4761 passed, 0 skipped | 4761 passed, 0 skipped |
+| Engine, Helm 3.21.4 | 4761 passed, 0 skipped | 4761 passed, 0 skipped |
+| TUI, Helm 4.3.0 | 247 passed | 247 passed |
+| TUI, Helm 3.21.4 | 247 passed | 247 passed |
+
+- Engine suite with networking disabled (`unshare -rn`): 4749 passed; 6 skipped (5 need PyPI,
+  1 needs a non-root user).
+- Every offline `scripts/simulate_*` and `scripts/benchmark_*` (19 runs) exits 0 without network.
+- TUI sweep (`--report`, `--usage`) over 27 charts, both Helm versions: 0 tracebacks; 2 charts
+  exit 1 because `helm template` itself cannot render them.
+- Coverage: engine 94 %, TUI 94 %. The engine modules under 70 % run inside the sandbox or in
+  `python -I` child processes, where coverage cannot measure them.
+- `ruff` 0.16.8 (the CI version): clean. mypy: TUI clean; engine 153 errors, all present in
+  Line A or Line B before the merge.
+
+## Unreleased (earlier staging step): engine + TUI in one repository
+
+No engine behaviour changed in this step. The engine was still `helm-valuetrace` 0.2.0, commit `b498485`.
+
+### Repository
+
+- Added the terminal UI `valuetrace-tui` 0.2.0a3 (preview) as a sub-project in `tui/`, copied
+  from `valuetrace-tui-v6.zip` without caches, build output or zips.
+- Removed the TUI's `requirements-engine.txt` (a git-commit pin of this same engine). Development
+  now installs both packages editable from this repository (`pip install -e .`, then
+  `pip install -e "tui[dev]"`); users install the engine first, then `./tui`.
+- Updated the TUI's missing-engine message, its test, `tui/scripts/install.sh`,
+  `tui/scripts/run-tests.sh` and the TUI docs to the new layout. Kept the optional, unapplied
+  `tui/integration/0001-add-ui-flag.patch` (`git apply --check` against `b498485`: applies cleanly).
+- New root `README.md` covering both packages. The previous engine README moved unchanged to
+  `docs/engine-cli.md` (only relative links were adjusted for the new folder).
+- Removed untracked local leftovers: a stale copied `.venv/` and the vendored `.devdeps/`.
+
+### Verified on 2026-12-11 (Linux, Python 3.12.3, fresh virtualenv)
+
+- Engine tests: 641 passed with Helm 4.3.0 and 641 passed with Helm 3.21.4 (packaging tests
+  need `build`, `setuptools` and `wheel` in the environment).
+- TUI tests: 242 passed, 0 skipped, 0 failed with Helm 4.3.0 and with Helm 3.21.4 (about 4.5
+  minutes per run, serial, including 4 pseudo-terminal tests).
+- `ruff check` and `ruff format --check`: clean for the engine and the TUI.
+- `mypy tui/src`: clean only when the `types-PyYAML` stubs are installed; without them mypy
+  reports 3 missing-stub errors for `yaml`.
+- Smoke tests: `valuetrace-tui --version` prints `0.2.0a3`; from a non-chart folder the chart
+  picker shows "Try the built-in demo chart"; on the built-in demo with `prod.yaml`, `--report`
+  lists 3 problems (type change on `country`, unknown key `imaage.pullPolicy`, "NO is read as
+  false") and `--usage` reports `country`, `imaage.pullPolicy` and `legacyFlag` as NOT SEEN;
+  `--fail-on warning` and `--fail-on-unused` exit with status 2 on that input.
+- Read-only sweep with Helm 4.3.0 over 39 chart folders (all charts in this repository plus a
+  private workspace's chart fixtures): 0 tracebacks; `--report` exited 0 on all 39; `--usage`
+  exited 0 on 36 and 1 on 3 (`tests/fixtures/templates`, twice, and `static-analysis-corpus`),
+  which plain `helm template` also fails to render with Helm 4.3.0 and 3.21.4.
+- Not verified: Python 3.10/3.11/3.13, macOS, `helm plugin install`, and the tests of the
+  optional `tui/integration` patch.
+
+## 0.3.0rc6.dev15 (unapproved Task15B correctness candidate)
+
+- Resolve VT15-001 at shared chart capture: apply bounded Helm directory ignore
+  selection before both values/provenance resolution and rendering. Explicit
+  values files stay separate; raw archive Trace retains archive loading semantics.
+- Preserve genuine single-change VERIFIED evidence while correctly accounting
+  for multiple changes when root or child defaults are ignored. Ignore dot/underscore
+  dependency value scopes as Helm does while retaining parent-visible .prov bytes.
+- Add real-Helm directory/archive, provenance, confidence and no-read regressions.
+  No confidence gate, values coalescer, experiment algorithm or frozen artifact changes.
+
+## 0.3.0rc5.dev14 (unapproved local dependency candidate)
+
+- Add explicit validated one-level unpacked dependency mode for Trace, reference
+  comparison, Impact and Diagnose using the existing provenance resolver and
+  secure snapshots. Include exact local versions, aliases, flat scalar globals
+  and simple Boolean conditions; exclude unverified dependency semantics.
+- Charge logical aliases against the shared values budget before resolution.
+  Keep WhyNot and Autopsy root-only with explicit dependency refusal reasons.
+- Add versioned opt-in scope explanations and independent Helm differential tests.
+  Frozen release artifacts are unchanged; this candidate requires release review.
+
+## 0.3.0rc5.dev13 (unapproved hardening candidate)
+
+- Preserve exact signed 64-bit rendered manifest integers independently of the
+  Helm values float64 policy, including valid CRD schema bounds. Text and typed
+  adapter observations share numeric bounds; identity checks remain unchanged.
+- Add explicit private Autopsy reduction export with retained/removal overlays,
+  proof references and local replay arguments. Default JSON remains unchanged;
+  the algorithm and evidence thresholds are unchanged.
+- Share the existing exclusive private-file publication controls with WhyNot.
+  Frozen rc3/rc4 artifacts are not modified; this candidate requires release review.
+
 All notable changes to Helm ValueTrace are documented in this file.
+
+## 0.3.0rc3 (private validation candidate)
+
+- Validate external API-version headers and custom group syntax at the shared
+  resource boundary, preserving valid custom versions and rendered CRD scopes.
+- Reject contradictory adapter success, fatal diagnostics and failed completion
+  metadata before constructing trusted evidence; retain informational warnings.
+- Preserve rc1/rc2 artifacts. Public release remains subject to the final
+  independent gate and outstanding release-risk assessment.
+
+## 0.3.0rc2 (unpublished remediation candidate)
+
+- Reject unsafe implicit chart inputs through bounded descriptor-relative reads.
+- Merge values documents recursively using the existing resolver and retain
+  winning source locations; validate supported semantics against real Helm.
+- Validate adapter resource documents, identities and rendering controls before
+  accepting captured evidence.
+- Publish complete private witness files without replacement and clean incomplete
+  exports on handled errors and interrupts.
+- Preserve frozen rc1 artifacts as pre-remediation evidence. Independent re-audit
+  and a separate release gate are still required.
+
+## 0.3.0rc1 (unpublished external pilot candidate)
+
+- Freeze the existing V3 rendering, Impact, Diagnose, WhyNot and Autopsy engines
+  alongside values provenance, reference comparison and validation.
+- Ship a transferable offline pilot kit with runtime wheels, synthetic examples,
+  beginner instructions, feedback template and independent first-run verifier.
+- Python version: `0.3.0rc1`; equivalent Helm SemVer: `0.3.0-rc.1`.
+  V3 names the internal generation; it does not mean package version 3.0.0.
+- No tag, remote release or publication is created. See `docs/versioning.md`.
 
 ## v0.2.0
 

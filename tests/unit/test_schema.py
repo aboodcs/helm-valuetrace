@@ -146,6 +146,19 @@ class TestValidateValues(unittest.TestCase):
         self.assertGreater(len(errors), 0)
         self.assertIn("replicaCount", [e.key for e in errors])
 
+    # Line A test: Helm accepts the versionless $schema alias as Draft 7.
+    def test_versionless_schema_alias_matches_helm_draft7_behavior(self) -> None:
+        from helm_valuetrace.analysis.schema import validate_values
+
+        schema = {
+            "$schema": "http://json-schema.org/schema#",
+            "type": "object",
+            "properties": {"replicas": {"type": "integer"}},
+        }
+
+        self.assertEqual(validate_values({"replicas": 1}, schema), [])
+        self.assertEqual(validate_values({"replicas": "wrong"}, schema)[0].key, "replicas")
+
 
 @unittest.skipUnless(HAS_JSONSCHEMA, SKIP_MSG)
 class TestCLISchemaIntegration(unittest.TestCase):

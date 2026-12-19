@@ -1,0 +1,65 @@
+[project]
+name = "valuetrace-tui"
+version = "0.2.0a3"
+description = "Terminal UI for Helm ValueTrace: trace how every Helm value reaches its final state"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.10"
+keywords = ["helm", "kubernetes", "values", "provenance", "tui"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3",
+    "Topic :: Software Development :: Build Tools",
+]
+# The ValueTrace engine (helm-valuetrace >=0.2.0,<0.3) is intentionally NOT listed
+# here: it is not published on PyPI. It lives in the parent folder of this repository;
+# install it first (`pip install -e .` in the repository root), then this package
+# (`pip install -e "tui[dev]"`). valuetrace-tui checks for a compatible engine at startup.
+dependencies = [
+    "textual>=8.2.8,<9",
+    "PyYAML>=6.0,<8.0",  # the same range as the engine
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "ruff>=0.4", "pyte>=0.8", "hypothesis>=6.100"]
+
+[project.scripts]
+valuetrace-tui = "valuetrace_tui.cli:main"
+
+[build-system]
+requires = ["setuptools>=77.0.3", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+valuetrace_tui = [
+    "py.typed",
+    "ui/*.tcss",
+    "demo/shop/*.yaml",
+    "demo/shop/templates/*.yaml",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q --tb=short -p no:cacheprovider"
+markers = [
+    "helm: requires a real helm binary (skipped when unavailable)",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+src = ["src"]
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "UP", "B", "SIM", "C4", "RUF"]
+ignore = ["RUF012", "RUF001", "RUF002", "RUF003"]
+
+[tool.ruff.lint.per-file-ignores]
+"src/valuetrace_tui/core/engine_api.py" = ["F401"]  # deliberate re-exports of the engine surface
+"src/valuetrace_tui/ui/*" = ["E501"]                # long user-facing strings
+"tests/*" = ["E501", "RUF043", "RUF059", "SIM105"]

@@ -1,0 +1,4 @@
+apiVersion: v2
+name: shop
+version: 1.0.0
+description: Built-in demo chart for ValueTrace (not for deployment)

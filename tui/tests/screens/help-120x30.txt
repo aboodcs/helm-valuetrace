@@ -1,0 +1,30 @@
+ demo-app 1.4.0   4 sources   2 errors  2 warnings   Helm v4.test
+  1 Values   2 Unused   3 Problems   4 Sources   5 Help
+╭─ Help ───────────────────────────────────────────────────────────────╮╭─ Details ────────────────────────────────────╮
+│ TOPIC                                                                ││ 1 - 5  Switch view                           │
+│ Keys                                                                 ││ Tab    Move between the list and the details │
+│ Values                                                               ││ /      Filter the list (in a file: find      │
+│ Unused                                                               ││        text)                                 │
+│ Problems                                                             ││ Enter  Open the file at the line that set    │
+│ Sources                                                              ││        the value                             │
+│ Compare                                                              ││ Esc    Go back or clear the filter; twice at │
+│ Commands                                                             ││        the start: choose other files         │
+│ Words and colors                                                     ││ :      Type a command or any value name      │
+│ Which value wins                                                     ││ ?      Help                                  │
+│                                                                      ││ q      Quit                                  │
+│                                                                      ││                                              │
+│                                                                      ││                                              │
+│                                                                      ││                                              │
+│                                                                      ││                                              │
+│                                                                      ││                                              │
+│                                                                      ││                                              │
+│                                                                      ││                                              │
+│                                                                      ││                                              │
+│                                                                      ││                                              │
+│                                                                      ││                                              │
+│                                                                      ││                                              │
+│                                                                      ││                                              │
+│                                                                      ││                                              │
+│                                                                      ││                                              │
+╰──────────────────────────────────────────────────────────────────────╯╰──────────────────────────────────────────────╯
+ tab details   esc back   q quit

@@ -60,6 +60,49 @@ class TestFindValueReferences(unittest.TestCase):
         for item in LIMITATIONS:
             self.assertIsInstance(item, str)
 
+    def test_locations_are_one_based_and_preserve_multiple_matches(self) -> None:
+        import tempfile
+
+        from helm_valuetrace.analysis.templates import find_value_reference_locations
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            chart_dir = Path(tmpdir)
+            templates = chart_dir / "templates"
+            templates.mkdir()
+            (templates / "multiline.yaml").write_text(
+                "first: {{ .Values.service.port }}\n"
+                "second: {{ .Values.service.port }}\n"
+                "third: {{ $.Values.image.tag }}\n"
+            )
+            locations = find_value_reference_locations(chart_dir)
+
+        self.assertEqual(
+            locations["service.port"],
+            [("templates/multiline.yaml", 1), ("templates/multiline.yaml", 2)],
+        )
+        self.assertEqual(locations["image.tag"], [("templates/multiline.yaml", 3)])
+
+    def test_go_template_comments_do_not_create_references(self) -> None:
+        import tempfile
+
+        from helm_valuetrace.analysis.templates import (
+            find_value_reference_locations,
+            find_value_references,
+        )
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            chart_dir = Path(tmpdir)
+            templates = chart_dir / "templates"
+            templates.mkdir()
+            (templates / "comment.yaml").write_text(
+                "{{/* .Values.commentOnly */}}\nvalue: {{ .Values.real }}\n"
+            )
+            self.assertEqual(find_value_references(chart_dir), {"real": ["templates/comment.yaml"]})
+            self.assertEqual(
+                find_value_reference_locations(chart_dir),
+                {"real": [("templates/comment.yaml", 2)]},
+            )
+
 
 class TestCLITemplateAnalysis(unittest.TestCase):
     def _run(self, extra_args: list[str] | None = None) -> tuple[int, str, str]:

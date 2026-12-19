@@ -1,0 +1,94 @@
+"""Release safety gates, asserted in one place.
+
+These must stay closed in this repository: live publication is disabled, the
+Action refuses post-comment, and no network listener is shipped. Each gate is
+also covered by its own module tests.
+"""
+
+from __future__ import annotations
+
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def test_report_publisher_is_disabled_by_default():
+    import inspect
+
+    from helm_valuetrace.github_pr import publisher
+
+    assert inspect.signature(publisher.publish_report).parameters["enabled"].default is False
+
+
+def test_action_rejects_post_comment():
+    environment = {key: value for key, value in os.environ.items() if not key.startswith("INPUT_")}
+    environment.update(
+        {"INPUT_POST_COMMENT": "true", "GITHUB_WORKSPACE": str(ROOT), "PYTHONPATH": str(ROOT)}
+    )
+    result = subprocess.run(
+        [sys.executable, "-m", "github_action.run"],
+        capture_output=True,
+        text=True,
+        cwd=ROOT,
+        env=environment,
+        timeout=60,
+        check=False,
+    )
+    assert result.returncode != 0
+    assert "Live publication is disabled" in result.stderr
+
+
+LISTENER = re.compile(
+    r"\buvicorn\b|\bhypercorn\b|serve_forever|asyncio\.start_server|HTTPServer\(|"
+    r"\.listen\(|socketserver\.|\.bind\(\s*\("
+)
+
+
+def test_no_network_listener_code_is_shipped():
+    hits = []
+    for base in ("src", "github_action", "scripts"):
+        for path in sorted((ROOT / base).rglob("*.py")):
+            lines = path.read_text(encoding="utf-8").splitlines()
+            for number, line in enumerate(lines, 1):
+                if LISTENER.search(line) and "no network listener" not in line:
+                    hits.append(f"{path.relative_to(ROOT)}:{number}")
+    assert hits == [], hits
+
+
+AUTOMATIC_TRIGGERS = {"push", "pull_request", "pull_request_target", "schedule", "workflow_run"}
+
+
+def _read_only(permissions) -> bool:
+    if permissions in ("read-all", {}):
+        return True
+    return isinstance(permissions, dict) and all(
+        v in ("read", "none") for v in permissions.values()
+    )
+
+
+def test_ci_workflows_never_get_write_permissions_secrets_or_a_persisted_token():
+    import yaml
+
+    workflows = sorted((ROOT / ".github" / "workflows").glob("*.y*ml"))
+    assert workflows
+    for path in workflows:
+        text = path.read_text()
+        document = yaml.safe_load(text)
+        # PyYAML (YAML 1.1) reads the bare key `on` as True.
+        triggers = document.get("on", document.get(True))
+        names = {triggers} if isinstance(triggers, str) else set(triggers or ())
+        assert "pull_request_target" not in names, path
+        assert "secrets." not in text and "secrets[" not in text, path
+        automatic = bool(names & AUTOMATIC_TRIGGERS)
+        # Automatic runs need explicit read-only permissions; only a manual
+        # (workflow_dispatch) workflow may differ, and none does today.
+        assert not automatic or _read_only(document.get("permissions")), path
+        for job in document["jobs"].values():
+            assert not automatic or _read_only(job.get("permissions", {})), path
+            for step in job.get("steps", ()):
+                if str(step.get("uses", "")).startswith("actions/checkout@"):
+                    assert step.get("with", {}).get("persist-credentials") is False, path

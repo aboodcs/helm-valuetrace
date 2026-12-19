@@ -18,14 +18,16 @@ from __future__ import annotations
 
 import copy
 import difflib
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
 from dataclasses import replace
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     from .parsers.set_parser import SetParseResult
 
+from ._analysis_budget import record_assignment
 from .exceptions import ChartError, ValueTraceError
+from .helm_merge import Located, resolve_values
 from .models import (
     Assignment,
     MissingValue,
@@ -50,6 +52,7 @@ __all__ = [
     "TraceResult",
     "UnknownValue",
     "ValueTraceError",
+    "assignment_causality",
     "final_assignment",
     "flatten_values",
     "load_values_file",
@@ -122,7 +125,7 @@ def _path_exists(value: Any, path: PathKey) -> bool:
 
 
 class ProvenanceHistory(dict[PathKey, list[Assignment]]):
-    """Assignment history plus independent effective-source state."""
+    """Assignment history, effective-source state, and causal replacement edges."""
 
     def __init__(self) -> None:
         super().__init__()
@@ -133,11 +136,17 @@ class ProvenanceHistory(dict[PathKey, list[Assignment]]):
         self.contributors: dict[PathKey, list[Assignment]] = {}
         self.generated: dict[PathKey, Assignment] = {}
         self.events: list[tuple[PathKey, Assignment]] = []
+        self.superseded_by: dict[int, int] = {}
+        self.superseded_reason: dict[int, str] = {}
+        self.supersedes: dict[int, list[int]] = {}
         self._descendants: dict[PathKey, set[PathKey]] = {}
+        self._default_descendants: dict[PathKey, set[int]] = {}
         self._order: dict[int, int] = {}
+        self._event_id: dict[int, int] = {}
         self._next_order = 0
         self._event_descendants: dict[PathKey, list[int]] = {}
         self._event_exact: dict[PathKey, list[int]] = {}
+        self._pending_replacements: dict[PathKey, tuple[set[int], bool]] = {}
 
     def _index(self, path: PathKey, assignment: Assignment) -> None:
         self._order[id(assignment)] = self._next_order
@@ -145,9 +154,27 @@ class ProvenanceHistory(dict[PathKey, list[Assignment]]):
         for length in range(1, len(path) + 1):
             self._descendants.setdefault(path[:length], set()).add(path)
 
-    def replace(self, path: PathKey) -> None:
+    def replace(
+        self,
+        path: PathKey,
+        *,
+        resolve_descendant: bool = False,
+        include_defaults: bool = True,
+    ) -> None:
+        """Mark active values below *path* as replaced by the next write.
+
+        Normal source assignments resolve the pending replacement only when
+        they record that exact path.  Container conversion while applying a
+        nested ``--set`` can instead resolve it with the first descendant
+        write, because that conversion has no standalone parent assignment.
+        """
+        superseded: set[int] = set()
         for key in tuple(self._descendants.get(path, ())):
-            self.active.pop(key, None)
+            assignment = self.active.pop(key, None)
+            if assignment is not None:
+                event_id = self._event_id.get(id(assignment))
+                if event_id is not None:
+                    superseded.add(event_id)
             self.generated.pop(key, None)
             for length in range(1, len(key) + 1):
                 prefix = key[:length]
@@ -156,15 +183,69 @@ class ProvenanceHistory(dict[PathKey, list[Assignment]]):
                 if not descendants:
                     del self._descendants[prefix]
 
+        if include_defaults:
+            superseded.update(
+                event_id
+                for event_id in self._default_descendants.get(path, ())
+                if event_id not in self.superseded_by
+            )
+            for length in range(1, len(path)):
+                ancestor = path[:length]
+                assignment = self.defaults.get(ancestor)
+                if assignment is None or isinstance(assignment.value, dict):
+                    continue
+                event_id = self._event_id.get(id(assignment))
+                if event_id is not None and event_id not in self.superseded_by:
+                    superseded.add(event_id)
+
+        if superseded:
+            pending, pending_descendant = self._pending_replacements.get(path, (set(), False))
+            pending.update(superseded)
+            self._pending_replacements[path] = (
+                pending,
+                pending_descendant or resolve_descendant,
+            )
+
+    def _record_causal_edges(self, path: PathKey, assignment: Assignment, event_id: int) -> None:
+        pending = self._pending_replacements.pop(path, None)
+        if pending is None:
+            for parent_length in range(1, len(path)):
+                parent = path[:parent_length]
+                candidate = self._pending_replacements.get(parent)
+                if candidate is not None and candidate[1]:
+                    pending = self._pending_replacements.pop(parent)
+                    break
+        if pending is None:
+            return
+
+        for previous_id in pending[0]:
+            if previous_id == event_id:
+                continue
+            previous_path, _ = self.events[previous_id]
+            if assignment.value is None:
+                reason = "removed_by_null"
+            elif len(path) < len(previous_path) and previous_path[: len(path)] == path:
+                reason = "replaced_by_parent"
+            elif len(path) > len(previous_path) and path[: len(previous_path)] == previous_path:
+                reason = "replaced_by_descendant"
+            else:
+                reason = "replaced"
+            self.superseded_by[previous_id] = event_id
+            self.superseded_reason[previous_id] = reason
+            self.supersedes.setdefault(event_id, []).append(previous_id)
+
     def record(self, path: PathKey, assignment: Assignment) -> None:
+        record_assignment(path)
         self.setdefault(path, []).append(assignment)
         self.active[path] = assignment
         position = len(self.events)
         self.events.append((path, assignment))
+        self._event_id[id(assignment)] = position
         self._event_exact.setdefault(path, []).append(position)
         for length in range(1, len(path) + 1):
             self._event_descendants.setdefault(path[:length], []).append(position)
         self._index(path, assignment)
+        self._record_causal_edges(path, assignment, position)
 
     def related_events(self, path: PathKey) -> list[tuple[PathKey, Assignment]]:
         """Return explicit ancestor/descendant writes in original order."""
@@ -174,13 +255,49 @@ class ProvenanceHistory(dict[PathKey, list[Assignment]]):
         return [self.events[index] for index in sorted(positions)]
 
     def record_generated(self, path: PathKey, assignment: Assignment) -> None:
+        record_assignment(path)
         self.generated[path] = assignment
         self._index(path, assignment)
 
     def begin_overrides(self) -> None:
         self.defaults = self.active.copy()
+        self._default_descendants.clear()
+        for path, assignment in self.defaults.items():
+            event_id = self._event_id.get(id(assignment))
+            if event_id is None:
+                continue
+            for length in range(1, len(path) + 1):
+                self._default_descendants.setdefault(path[:length], set()).add(event_id)
         self.active.clear()
         self._descendants.clear()
+
+
+def assignment_causality(
+    history: dict[PathKey, list[Assignment]], assignment: Assignment
+) -> dict[str, Any]:
+    """Return stable event metadata and the direct causal successor, if any."""
+    if not isinstance(history, ProvenanceHistory):
+        return {}
+    event_id = history._event_id.get(id(assignment))
+    if event_id is None:
+        return {}
+    result: dict[str, Any] = {"id": event_id}
+    successor_id = history.superseded_by.get(event_id)
+    if successor_id is None:
+        return result
+    successor_path, successor = history.events[successor_id]
+    result["superseded_by"] = {
+        "id": successor_id,
+        "key": path_text(successor_path),
+        "path": list(successor_path),
+        "source": successor.location,
+        "source_type": successor.source_type.value,
+        "file": successor.source,
+        "line": successor.line,
+        "column": successor.column,
+    }
+    result["superseded_reason"] = history.superseded_reason[event_id]
+    return result
 
 
 def _record(
@@ -207,7 +324,7 @@ def _resolve_winners(
     history: ProvenanceHistory,
     merged: dict[str, Any],
     user_values: dict[str, Any],
-    propagated_origins: dict[PathKey, Assignment] | None = None,
+    exact_origins: dict[PathKey, Assignment] | None = None,
 ) -> None:
     history.winners.clear()
     history.origins.clear()
@@ -246,7 +363,7 @@ def _resolve_winners(
                 contributors[id(assignment)] = assignment
         if path:
             if not contributors:
-                propagated = (propagated_origins or {}).get(path)
+                propagated = (exact_origins or {}).get(path)
                 is_user = _lookup(user_values, path) is not MISSING or path in history.active
                 active = history.active if is_user else history.defaults
                 winner = propagated or source_at(active, path)
@@ -408,12 +525,12 @@ def _set_nested(
         if existing is MISSING or (existing is None and isinstance(current, list)):
             current[key] = next_type()
             if history is not None:
-                history.replace(path[: i + 1])
+                history.replace(path[: i + 1], resolve_descendant=True, include_defaults=False)
         elif not isinstance(existing, next_type):
             if isinstance(current, list) and next_type is dict:
                 current[key] = {}
                 if history is not None:
-                    history.replace(path[: i + 1])
+                    history.replace(path[: i + 1], resolve_descendant=True, include_defaults=False)
             else:
                 raise ValueTraceError("Incompatible container type in --set path")
         current = current[key]
@@ -496,42 +613,67 @@ def parse_set_arguments(raw_arguments: Iterable[str]) -> list[tuple[PathKey, Any
     return parsed
 
 
-def _coalesce_values(
-    default_values: dict[str, Any],
-    user_values: dict[str, Any],
-    remove_default_nulls: bool,
-    nested: bool = False,
+def _merge_user_layers(
+    overrides: Iterable[tuple[dict[str, Any], str, dict[PathKey, int]]],
+    entries: Iterable[tuple[PathKey, Any]],
 ) -> dict[str, Any]:
-    """Coalesce chart defaults into higher-precedence user values like Helm."""
-    result = copy.deepcopy(user_values)
+    """Merge ``-f`` files and ``--set*`` entries without recording any history."""
+    merged: dict[str, Any] = {}
+    for values, source, _lines in overrides:
+        _apply_mapping(merged, values, source, SourceType.VALUES_FILE, {}, {}, {})
+    for path, value in entries:
+        _set_nested(merged, path, copy.deepcopy(value))
+    return merged
 
-    for key, default_value in default_values.items():
-        if key in result:
-            user_value = result[key]
-            if user_value is None and (not nested or default_value is not None):
-                del result[key]
-            elif isinstance(user_value, dict) and isinstance(default_value, dict):
-                result[key] = _coalesce_values(
-                    default_value,
-                    user_value,
-                    remove_default_nulls,
-                    nested=True,
-                )
-            continue
 
-        if default_value is None and remove_default_nulls:
-            continue
-        if isinstance(default_value, dict):
-            result[key] = _coalesce_values(
-                default_value,
-                {},
-                remove_default_nulls,
-                nested=True,
-            )
-        else:
-            result[key] = copy.deepcopy(default_value)
+def _nested_paths(value: Any, path: PathKey) -> Iterator[PathKey]:
+    """Yield *path* and the path of every item nested below it."""
+    yield path
+    items = value.items() if isinstance(value, dict) else ()
+    for key, child in enumerate(value) if isinstance(value, list) else items:
+        yield from _nested_paths(child, (*path, key))
 
-    return result
+
+def _exact_origins(
+    history: ProvenanceHistory, merged: dict[str, Any], located: dict[PathKey, Located]
+) -> dict[PathKey, Assignment]:
+    """Map every value to the assignment it really came from.
+
+    ``global`` and ``import-values`` make a value appear at a second path. Its whole
+    history is copied there, so both places tell the same story.
+    """
+    origins: dict[PathKey, Assignment] = {}
+    moved: dict[tuple[PathKey, int], Assignment] = {}
+    for path, (_, home, _source) in located.items():
+        if home != path:
+            shared = 0
+            while shared < min(len(home), len(path)) and home[-1 - shared] == path[-1 - shared]:
+                shared += 1
+            for event_path, assignment in history.related_events(home):
+                above = len(home) - len(event_path)
+                if above < shared or above <= 0:
+                    target = (
+                        path[: len(path) - above] if above > 0 else path + event_path[len(home) :]
+                    )
+                    moved[(target, id(assignment))] = assignment
+    copies: dict[tuple[PathKey, int], Assignment] = {}
+    for (target, identity), assignment in sorted(
+        moved.items(), key=lambda item: history._order[item[0][1]]
+    ):
+        copies[(target, identity)] = copied = copy.deepcopy(assignment)
+        history.record(target, copied)
+
+    for path, (_, home, source) in located.items():
+        written = None
+        if source is not None:
+            written = next((a for a in reversed(history.get(home, [])) if a.source == source), None)
+        # A list is one value, but its items can come from different --set arguments.
+        for item in _nested_paths(_lookup(merged, path), ()):
+            origin = written or history.origins.get(home + item)
+            if origin is not None and (home != path or source is not None):
+                copied = copies.get((path + item, id(origin))) or copies.get((path, id(origin)))
+                origins[path + item] = copied or origin
+    return origins
 
 
 def trace_values(
@@ -546,6 +688,7 @@ def trace_values(
     default_cols: dict[PathKey, int] | None = None,
     extra_set_entries: list[SetParseResult] | None = None,
     subcharts: list[SubchartInfo] | None = None,
+    process_dependencies: bool = True,
 ) -> TraceResult:
     """Resolve and trace Helm values following Helm's coalescing semantics.
 
@@ -563,6 +706,8 @@ def trace_values(
                             --set-file, --set-json, --set-literal.  Applied after
                             the regular --set entries, in the order supplied.
         subcharts:          Optional list of SubchartInfo objects discovered in charts/.
+        process_dependencies: Apply Helm's tags, conditions and import-values to
+                            *subcharts*. The ones left enabled are in the result.
 
     Returns:
         TraceResult with the final merged values and provenance history.
@@ -597,9 +742,35 @@ def trace_values(
             known.add(("global",) + gp)
             for sc in subcharts:
                 known.add(sc.path_prefix + ("global",) + gp)
-
-    if subcharts:
         for sc in subcharts:
+            for child_path, parent_path in sc.imports:
+                target_path = sc.path_prefix[:-1] + parent_path
+                known.update(target_path[:i] for i in range(1, len(target_path) + 1))
+                source_path = sc.path_prefix + tuple(child_path.split("."))
+                for group in (known, flexible):
+                    group.update(
+                        target_path + p[len(source_path) :]
+                        for p in tuple(group)
+                        if len(p) > len(source_path) and p[: len(source_path)] == source_path
+                    )
+
+    overrides = list(overrides)
+    set_entries = parse_set_arguments(set_arguments)
+    merged, located, enabled = resolve_values(
+        default_values,
+        _merge_user_layers(
+            overrides,
+            [(path, value) for path, value, _ in set_entries]
+            + [(entry.path, entry.value) for entry in extra_set_entries or []],
+        ),
+        subcharts or (),
+        helm4=(helm_major_version or 0) >= 4,
+        process_dependencies=process_dependencies,
+        chart_source=default_source,
+    )
+
+    if enabled:
+        for sc in enabled:
             target = normalized_defaults
             for seg in sc.path_prefix:
                 if seg not in target or not isinstance(target[seg], dict):
@@ -644,7 +815,7 @@ def trace_values(
             history,
         )
 
-    for set_path, set_value, source in parse_set_arguments(set_arguments):
+    for set_path, set_value, source in set_entries:
         history.replace(set_path)
         _set_nested(
             user_values,
@@ -686,7 +857,9 @@ def trace_values(
             )
 
     for entry in extra_set_entries or []:
-        history.replace(entry.path)
+        merged_mapping = isinstance(entry.value, dict) and bool(entry.value)
+        if not merged_mapping:
+            history.replace(entry.path)
         _set_nested(
             user_values,
             entry.path,
@@ -698,6 +871,8 @@ def trace_values(
         if not flat:
             flat = {entry.path: entry.value}
         for p, v in flat.items():
+            if merged_mapping:
+                history.replace(p)
             if not _is_known_path(p, known, flexible):
                 unknown_entries.append((p, entry.source_label))
             _record(
@@ -726,61 +901,31 @@ def trace_values(
                 ),
             )
 
-    merged = _coalesce_values(
-        normalized_defaults,
-        user_values,
-        remove_default_nulls=(helm_major_version or 0) >= 4,
-    )
+    exact_origins: dict[PathKey, Assignment] = {}
+    if enabled:
+        _resolve_winners(history, user_values, user_values)
+        exact_origins = _exact_origins(history, merged, located)
 
-    propagated_origins: dict[PathKey, Assignment] = {}
-    if subcharts:
-        _resolve_winners(history, merged, user_values)
-        root_origins = {
-            path: origin
-            for path, origin in history.origins.items()
-            if path[0] == "global" and origin is not None
-        }
-        root_events = [(path, a) for path, a in history.events if path[0] == "global"]
-        for sc in subcharts:
-            target = merged
-            for seg in sc.path_prefix:
-                if seg not in target or not isinstance(target[seg], dict):
-                    target[seg] = {}
-                target = target[seg]
-            target.setdefault("global", {})
-
-        root_global = merged.get("global")
-        if isinstance(root_global, dict):
-            for sc in subcharts:
-                copies: dict[int, Assignment] = {}
-                for root_path, assignment in root_events:
-                    propagated = copy.deepcopy(assignment)
-                    copies[id(assignment)] = propagated
-                    history.record(sc.path_prefix + root_path, propagated)
-                for root_path, origin in root_origins.items():
-                    copied = copies.get(id(origin))
-                    if copied is None:
-                        copied = copy.deepcopy(origin)
-                        copies[id(origin)] = copied
-                        history.record_generated(sc.path_prefix + root_path, copied)
-                    propagated_origins[sc.path_prefix + root_path] = copied
-                for g_path, g_val in flatten_values(root_global).items():
-                    full_sc_path = sc.path_prefix + ("global",) + g_path
-                    _set_nested(merged, full_sc_path, copy.deepcopy(g_val))
-
-    _resolve_winners(history, merged, user_values, propagated_origins)
+    _resolve_winners(history, merged, user_values, exact_origins)
 
     known_text = sorted(path_text(path) for path in known)
     unknown: list[UnknownValue] = []
-    seen: set[tuple[str, str]] = set()
+    seen: set[tuple[PathKey, str]] = set()
     for unknown_path, source in unknown_entries:
         key = path_text(unknown_path)
-        identity = (key, source)
+        identity = (unknown_path, source)
         if identity in seen:
             continue
         seen.add(identity)
         match = difflib.get_close_matches(key, known_text, n=1, cutoff=0.62)
-        unknown.append(UnknownValue(key=key, source=source, suggestion=match[0] if match else None))
+        unknown.append(
+            UnknownValue(
+                key=key,
+                source=source,
+                suggestion=match[0] if match else None,
+                path=unknown_path,
+            )
+        )
 
     missing: list[MissingValue] = []
     if reference_values is not None:
@@ -794,7 +939,9 @@ def trace_values(
                     )
                 )
 
-    return TraceResult(values=merged, history=history, unknown=unknown, missing=missing)
+    return TraceResult(
+        values=merged, history=history, unknown=unknown, missing=missing, subcharts=enabled
+    )
 
 
 _SOURCE_TYPE_PRECEDENCE = {

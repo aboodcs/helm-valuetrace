@@ -1,0 +1,10 @@
+replicaCount: 2
+image:
+  tag: "2.3.0"
+ingress:
+  enabled: true
+  host: staging.demo.example.com
+featureFlags:
+  beta: true
+credentials:
+  password: staging-password-123

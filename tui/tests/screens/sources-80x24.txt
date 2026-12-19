@@ -1,0 +1,24 @@
+ demo-app 1.4.0   4 sources   2 errors  2 warnings   Helm v4.test
+  1 Values   2 Unused   3 Problems   4 Sources   5 Help
+╭─ Sources 4, later wins ──────╮╭─ chart defaults (values.yaml) ───────────────╮
+│ #   SOURCE             SETS  ││  1  replicaCount: 1                          │
+│ 1   …art cache values  3     ││  2  image:                                   │
+│ 2   chart values       20    ││  3    repository: registry.example.com/demo  │
+│ 3   staging.yaml       6     ││  4    tag: "2.1.0"                           │
+│ 4   local-debug.yaml   3     ││  5    pullPolicy: IfNotPresent               │
+│                              ││  6  service:                                 │
+│                              ││  7    type: ClusterIP                      ▆ │
+│                              ││  8    port: 80                               │
+│                              ││  9  ingress:                                 │
+│                              ││ 10    enabled: false                         │
+│                              ││ 11    host: demo.local                       │
+│                              ││ 12  resources:                               │
+│                              ││ 13    limits:                                │
+│                              ││ 14      cpu: 500m                            │
+│                              ││ 15      memory: 256Mi                        │
+│                              ││ ──────────────────────────────────────────── │
+│                              ││ Source 2 of 4                                │
+│                              ││ replicaCount   final value "3"               │
+│                              ││ Replaced by local-debug.yaml:2.              │
+╰──────────────────────────────╯╰──────────────────────────────────────────────╯
+ / find   enter open   tab details   ? help   esc back   q quit

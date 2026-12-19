@@ -1,13 +1,18 @@
 from __future__ import annotations
 
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT / "src"))
 
-from helm_valuetrace.core import parse_set_arguments, trace_values  # noqa: E402
+from helm_valuetrace.core import (  # noqa: E402
+    assignment_causality,
+    parse_set_arguments,
+    trace_values,
+)
 
 
 class TraceValuesTests(unittest.TestCase):
@@ -260,6 +265,190 @@ class TraceValuesTests(unittest.TestCase):
         container_winner = final_assignment(("image",), result.history)
         self.assertIsNotNone(container_winner)
         self.assertEqual(container_winner.source, "--set[1]")
+
+    def test_scalar_replacement_identifies_the_superseding_assignment(self) -> None:
+        result = trace_values(
+            default_values={"foo": "one"},
+            default_source="values.yaml",
+            default_lines={("foo",): 1},
+            overrides=[({"foo": "two"}, "override.yaml", {("foo",): 1})],
+        )
+
+        old, final = result.history[("foo",)]
+        causal = assignment_causality(result.history, old)
+        self.assertEqual(result.values["foo"], "two")
+        self.assertEqual(causal["id"], 0)
+        self.assertEqual(causal["superseded_by"]["id"], 1)
+        self.assertEqual(causal["superseded_by"]["source"], "override.yaml:1")
+        self.assertEqual(causal["superseded_reason"], "replaced")
+        self.assertEqual(assignment_causality(result.history, final), {"id": 1})
+
+    def test_multiple_replacements_form_a_causal_chain(self) -> None:
+        result = trace_values(
+            default_values={"foo": "one"},
+            default_source="values.yaml",
+            default_lines={("foo",): 1},
+            overrides=[
+                ({"foo": "two"}, "first.yaml", {("foo",): 1}),
+                ({"foo": "three"}, "second.yaml", {("foo",): 1}),
+            ],
+        )
+
+        first, second, third = result.history[("foo",)]
+        self.assertEqual(assignment_causality(result.history, first)["superseded_by"]["id"], 1)
+        self.assertEqual(assignment_causality(result.history, second)["superseded_by"]["id"], 2)
+        self.assertEqual(assignment_causality(result.history, third), {"id": 2})
+
+    def test_cli_setters_replacement_preserves_source_metadata(self) -> None:
+        from helm_valuetrace.parsers.set_parser import parse_all_set_arguments
+
+        with tempfile.TemporaryDirectory() as directory:
+            payload = Path(directory) / "payload.txt"
+            payload.write_text("from-file")
+            cases = [
+                ({"set_args": ["image.tag=v2"]}, "--set[1]", "set", "v2"),
+                ({"set_string_args": ["image.tag=v2"]}, "--set-string[1]", "set-string", "v2"),
+                ({"set_json_args": ['image.tag="v2"']}, "--set-json[1]", "set-json", "v2"),
+                (
+                    {"set_file_args": [f"image.tag={payload}"]},
+                    "--set-file[1]",
+                    "set-file",
+                    "from-file",
+                ),
+                (
+                    {"set_literal_args": ["image.tag=v2"]},
+                    "--set-literal[1]",
+                    "set-literal",
+                    "v2",
+                ),
+            ]
+            for arguments, source, source_type, value in cases:
+                result = trace_values(
+                    default_values={"image": {"tag": "latest"}},
+                    default_source="values.yaml",
+                    default_lines={("image", "tag"): 2},
+                    overrides=[],
+                    extra_set_entries=parse_all_set_arguments(**arguments),
+                )
+
+                old, final = result.history[("image", "tag")]
+                causal = assignment_causality(result.history, old)
+                self.assertEqual(causal["superseded_by"]["source"], source)
+                self.assertEqual(causal["superseded_by"]["source_type"], source_type)
+                self.assertEqual(final.value, value)
+
+    def test_raw_set_replacement_preserves_source_metadata(self) -> None:
+        result = trace_values(
+            default_values={"image": {"tag": "latest"}},
+            default_source="values.yaml",
+            default_lines={("image", "tag"): 2},
+            overrides=[],
+            set_arguments=["image.tag=v2"],
+        )
+
+        old, final = result.history[("image", "tag")]
+        causal = assignment_causality(result.history, old)
+        self.assertEqual(causal["superseded_by"]["source"], "--set[1]")
+        self.assertEqual(causal["superseded_by"]["source_type"], "set")
+        self.assertEqual(final.value, "v2")
+
+    def test_parent_scalar_replacement_supersedes_default_descendants(self) -> None:
+        result = trace_values(
+            default_values={"service": {"annotations": {"team": "platform"}, "port": 80}},
+            default_source="values.yaml",
+            default_lines={("service", "annotations", "team"): 3, ("service", "port"): 4},
+            overrides=[({"service": "disabled"}, "override.yaml", {("service",): 1})],
+        )
+
+        replacement = result.history[("service",)][0]
+        for path in (("service", "annotations", "team"), ("service", "port")):
+            causal = assignment_causality(result.history, result.history[path][0])
+            self.assertEqual(causal["superseded_by"]["id"], 2)
+            self.assertEqual(causal["superseded_by"]["key"], "service")
+            self.assertEqual(causal["superseded_reason"], "replaced_by_parent")
+        self.assertEqual(replacement.value, "disabled")
+        self.assertEqual(result.values["service"], "disabled")
+
+    def test_merged_maps_do_not_create_false_causal_replacement(self) -> None:
+        result = trace_values(
+            default_values={"service": {"port": 80}},
+            default_source="values.yaml",
+            default_lines={("service", "port"): 2},
+            overrides=[
+                (
+                    {"service": {"annotations": {"team": "platform"}}},
+                    "override.yaml",
+                    {("service", "annotations", "team"): 3},
+                )
+            ],
+        )
+
+        self.assertEqual(result.values["service"]["port"], 80)
+        self.assertEqual(
+            assignment_causality(result.history, result.history[("service", "port")][0]), {"id": 0}
+        )
+
+    def test_set_json_mapping_supersedes_only_written_descendants(self) -> None:
+        from helm_valuetrace.parsers.set_parser import parse_all_set_arguments
+
+        result = trace_values(
+            default_values={"image": {"repository": "nginx", "tag": "1.0"}},
+            default_source="values.yaml",
+            default_lines={("image", "repository"): 2, ("image", "tag"): 3},
+            overrides=[],
+            extra_set_entries=parse_all_set_arguments(set_json_args=['image={"tag":"2.0"}']),
+        )
+
+        repository = result.history[("image", "repository")][0]
+        tag_default, tag_json = result.history[("image", "tag")]
+        self.assertEqual(result.values["image"], {"repository": "nginx", "tag": "2.0"})
+        self.assertEqual(assignment_causality(result.history, repository), {"id": 0})
+        self.assertEqual(
+            assignment_causality(result.history, tag_default)["superseded_by"]["id"], 2
+        )
+        self.assertEqual(tag_json.value, "2.0")
+
+    def test_null_replacement_records_a_null_causal_event(self) -> None:
+        result = trace_values(
+            default_values={"foo": "one"},
+            default_source="values.yaml",
+            default_lines={("foo",): 1},
+            overrides=[({"foo": None}, "override.yaml", {("foo",): 1})],
+        )
+
+        old, null_assignment = result.history[("foo",)]
+        causal = assignment_causality(result.history, old)
+        self.assertNotIn("foo", result.values)
+        self.assertEqual(causal["superseded_by"]["source"], "override.yaml:1")
+        self.assertEqual(causal["superseded_reason"], "removed_by_null")
+        self.assertIsNone(null_assignment.value)
+
+    def test_list_and_indexed_override_have_distinct_causal_paths(self) -> None:
+        list_result = trace_values(
+            default_values={"items": ["one", "two"]},
+            default_source="values.yaml",
+            default_lines={("items",): 1},
+            overrides=[({"items": ["three"]}, "override.yaml", {("items",): 1})],
+        )
+        old_list, replacement_list = list_result.history[("items",)]
+        self.assertEqual(
+            assignment_causality(list_result.history, old_list)["superseded_by"]["id"], 1
+        )
+        self.assertEqual(replacement_list.value, ["three"])
+
+        indexed_result = trace_values(
+            default_values={"items": ["one"]},
+            default_source="values.yaml",
+            default_lines={("items",): 1},
+            overrides=[],
+            set_arguments=["items[0]=three"],
+        )
+        old_list = indexed_result.history[("items",)][0]
+        indexed = indexed_result.history[("items", 0)][0]
+        causal = assignment_causality(indexed_result.history, old_list)
+        self.assertEqual(causal["superseded_by"]["path"], ["items", 0])
+        self.assertEqual(causal["superseded_reason"], "replaced_by_descendant")
+        self.assertEqual(indexed.value, "three")
 
 
 if __name__ == "__main__":

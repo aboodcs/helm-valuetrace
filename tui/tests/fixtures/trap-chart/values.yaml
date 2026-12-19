@@ -1,0 +1,5 @@
+enabled: false
+country: GB
+mode: "0644"
+version: "1.9"
+replicas: 2

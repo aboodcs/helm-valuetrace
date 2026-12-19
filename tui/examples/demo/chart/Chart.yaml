@@ -1,0 +1,10 @@
+apiVersion: v2
+name: demo-app
+description: Demo chart for the ValueTrace TUI preview
+type: application
+version: 1.4.0
+appVersion: "2.1.0"
+dependencies:
+  - name: cache
+    version: 0.3.0
+    condition: cache.enabled

@@ -1,0 +1,90 @@
+name: ValueTrace
+description: Analyze local Helm value provenance and enforce local ValueTrace policies.
+author: ValueTrace
+inputs:
+  mode:
+    description: trace (default) or pr-analysis. PR mode requires trusted preinstalled dependencies and mandatory Linux isolation.
+    required: false
+    default: "trace"
+  analysis-config:
+    description: Trusted, bounded JSON configuration for approved local PR commits; no environment metadata is publication authority.
+    required: false
+    default: ""
+  generate-report:
+    description: Save safe JSON artifact and Markdown in pr-analysis mode.
+    required: false
+    default: "true"
+  chart:
+    description: Local chart directory or archive, relative to the checked-out workspace.
+    required: false
+  values:
+    description: Newline-separated local values files, relative to the workspace.
+    required: false
+    default: ""
+  set:
+    description: Newline-separated KEY=VALUE overrides passed to ValueTrace.
+    required: false
+    default: ""
+  policy:
+    description: Optional local ValueTrace policy YAML file, relative to the workspace.
+    required: false
+    default: ""
+  fail-on-violation:
+    description: Fail on validation/policy violations (exit 2). Input, chart, and internal errors always fail.
+    required: false
+    default: "true"
+  post-comment:
+    description: Reserved compatibility input. True is rejected; live publication is disabled.
+    required: false
+    default: "false"
+  helm-major-version:
+    description: Helm semantics (3 or 4). Empty in trace mode follows the Helm found (HELM_BIN, else helm on PATH) and Helm 3 when there is none; pr-analysis defaults to 3. Explicit selection works offline.
+    required: false
+    default: ""
+  github-token:
+    description: Reserved compatibility input; never forwarded to analysis or used by this Action.
+    required: false
+    default: ""
+outputs:
+  artifact-directory:
+    description: Root analysis.json and report.md in canonical transfer form, only for complete isolated PR analysis. Packaging is not provenance.
+    value: ${{ steps.valuetrace.outputs.artifact-directory }}
+  archive-path:
+    description: Strict local canonical ZIP; GitHub wrapping compatibility remains unverified. Never upload as a nested ZIP to the existing reader.
+    value: ${{ steps.valuetrace.outputs.archive-path }}
+  markdown-path:
+    description: Absolute path to bounded Markdown in pr-analysis mode.
+    value: ${{ steps.valuetrace.outputs.markdown-path }}
+  analysis-status:
+    description: Native analysis category in pr-analysis mode, including resource_limit.
+    value: ${{ steps.valuetrace.outputs.analysis-status }}
+  publication-status:
+    description: Always disabled; this Action never publishes comments.
+    value: ${{ steps.valuetrace.outputs.publication-status }}
+  report-path:
+    description: Absolute path to the redacted JSON ValueTrace report.
+    value: ${{ steps.valuetrace.outputs.report-path }}
+  exit-code:
+    description: Native ValueTrace exit code.
+    value: ${{ steps.valuetrace.outputs.exit-code }}
+runs:
+  using: composite
+  steps:
+    - id: valuetrace
+      shell: bash
+      env:
+        INPUT_MODE: ${{ inputs.mode }}
+        INPUT_ANALYSIS_CONFIG: ${{ inputs.analysis-config }}
+        INPUT_GENERATE_REPORT: ${{ inputs.generate-report }}
+        INPUT_CHART: ${{ inputs.chart }}
+        INPUT_VALUES: ${{ inputs.values }}
+        INPUT_SET: ${{ inputs.set }}
+        INPUT_POLICY: ${{ inputs.policy }}
+        INPUT_HELM_MAJOR_VERSION: ${{ inputs.helm-major-version }}
+        INPUT_FAIL_ON_VIOLATION: ${{ inputs.fail-on-violation }}
+        INPUT_POST_COMMENT: ${{ inputs.post-comment }}
+      run: |
+        if [[ "$INPUT_MODE" == "trace" ]]; then
+          python -m pip install --disable-pip-version-check "$GITHUB_ACTION_PATH"
+        fi
+        python "$GITHUB_ACTION_PATH/github_action/run.py"

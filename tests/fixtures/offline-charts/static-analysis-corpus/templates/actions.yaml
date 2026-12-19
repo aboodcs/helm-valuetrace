@@ -1,0 +1,5 @@
+a: {{ .Values.foo }}
+b: {{- .Values.foo -}}
+c: {{ .Values.foo | quote }}
+d: {{ required "x" .Values.foo }}
+e: {{ default "x" .Values.foo }}

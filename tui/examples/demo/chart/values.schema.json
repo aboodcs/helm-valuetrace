@@ -1,0 +1,21 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "replicaCount": {"type": "integer", "minimum": 1},
+    "image": {"type": "object", "properties": {"tag": {"type": "string"}}},
+    "service": {"type": "object", "properties": {"port": {"type": "integer"}}},
+    "ingress": {"type": "object"},
+    "resources": {"type": "object"},
+    "env": {"type": "array"},
+    "ports": {"type": "array"},
+    "credentials": {"type": "object"},
+    "auth": {"type": "object"},
+    "featureFlags": {"type": "object"},
+    "annotations": {"type": "object"},
+    "legacyMode": {},
+    "cache": {"type": "object"},
+    "global": {"type": "object"}
+  }
+}

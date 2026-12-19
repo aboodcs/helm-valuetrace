@@ -1,0 +1,30 @@
+ demo-app 1.4.0   4 sources   2 errors  2 warnings   Helm v4.test
+  1 Values   2 Unused   3 Problems   4 Sources   5 Help
+╭─ Values 23 ──────────────────────────────────────────────────────────╮╭─ Details ────────────────────────────────────╮
+│ NAME                         VALUE                         STATE     ││ image.tag                                    │
+│ annotations                  {}                            default   ││                                              │
+│ auth.token                   <redacted>                    secret    ││ Value   "debug"  (string)                    │
+│ cache.enabled                true                          changed   ││ Set by  local-debug.yaml:4                   │
+│ cache.global.region          "unset"                       default   ││                                              │
+│ cache.maxMemory              "128mb"                       default   ││ History, last one wins                       │
+│ credentials.password         <redacted>                    secret    ││   chart values:4      "2.1.0"                │
+│ credentials.username         <redacted>                    secret    ││   staging.yaml:3      "2.3.0"                │
+│ env                          [2 items]                     default   ││ > local-debug.yaml:4  "debug"                │
+│ featureFlags.beta            true                          changed   ││                                              │
+│ featureFlags.timeoutSeconds  30                            default   ││ Later files beat earlier ones, and --set     │
+│ imaage.pullPolicy            "Always"                      warning   ││ beats every file.                            │
+│ image.pullPolicy             "IfNotPresent"                default   ││                                              │
+│ image.repository             "registry.example.com/demo-…  default   ││ Used in: not tested (empty, null or decimal  │
+│ image.tag                    "debug"                       changed   ││ value).                                      │
+│ ingress.enabled              true                          changed   ││                                              │
+│ ingress.host                 "staging.demo.example.com"    changed   ││                                              │
+│ legacyMode                   true                          default   ││                                              │
+│ ports                        [1 item]                      default   ││                                              │
+│ replicaCount                 "3"                           error     ││                                              │
+│ resources.limits.cpu         "500m"                        default   ││                                              │
+│ resources.limits.memory      "256Mi"                       default   ││                                              │
+│ service.port                 80                            default   ││                                              │
+│ service.type                 "ClusterIP"                   default   ││                                              │
+│                                                                      ││                                              │
+╰──────────────────────────────────────────────────────────────────────╯╰──────────────────────────────────────────────╯
+ / filter   enter open file   tab details   f by state   ? help   esc back   q quit
