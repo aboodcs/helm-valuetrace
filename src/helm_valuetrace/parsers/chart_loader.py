@@ -25,7 +25,6 @@ import tempfile
 from pathlib import Path
 from typing import BinaryIO
 
-from helm_valuetrace._analysis_budget import archive_entry
 from helm_valuetrace.exceptions import ChartError, ValueTraceError
 from helm_valuetrace.fileio import open_local
 
@@ -104,7 +103,6 @@ def unpack_chart_archive(tgz_path: Path, extract_dir: Path) -> Path:
                     if count > MAX_ARCHIVE_MEMBERS:
                         raise ChartError("Chart archive contains too many entries")
                     _validate_entry(member, extract_dir)
-                    archive_entry(member.size, member.isfile(), member.name)
                     relative = (extract_dir / member.name).resolve().relative_to(extract_dir)
                     if relative.parts:
                         roots.add(relative.parts[0])

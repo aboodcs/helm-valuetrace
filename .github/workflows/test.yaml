@@ -50,7 +50,8 @@ jobs:
           tar -xzf "$archive" linux-amd64/helm
           echo "$RUNNER_TEMP/helm/linux-amd64" >> "$GITHUB_PATH"
       - run: python -m pip install --upgrade 'pip>=26.2,<27' 'setuptools>=83'
-      - run: pip install '.[github-security]' pytest hypothesis markdown-it-py build setuptools wheel
+      # The terminal app too, so tests/test_plugin_tui.py runs instead of skipping.
+      - run: pip install . ./tui pytest hypothesis build setuptools wheel
       - run: python -m compileall -q src tests
       - name: Full suite including differential and installer tests
         run: HELM_BIN="$(command -v helm)" PYTHONPATH=src python -m pytest
@@ -60,6 +61,8 @@ jobs:
           ./install-local.sh
           helm valuetrace --version
           helm valuetrace examples/layered/chart -f examples/layered/production.yaml --explain image.tag
+          helm valuetrace tui --version
+          helm valuetrace tui --check
           ./uninstall-local.sh
   tui:
     runs-on: ubuntu-latest

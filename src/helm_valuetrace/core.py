@@ -25,7 +25,6 @@ from typing import TYPE_CHECKING, Any
 if TYPE_CHECKING:
     from .parsers.set_parser import SetParseResult
 
-from ._analysis_budget import record_assignment
 from .exceptions import ChartError, ValueTraceError
 from .helm_merge import Located, resolve_values
 from .models import (
@@ -235,7 +234,6 @@ class ProvenanceHistory(dict[PathKey, list[Assignment]]):
             self.supersedes.setdefault(event_id, []).append(previous_id)
 
     def record(self, path: PathKey, assignment: Assignment) -> None:
-        record_assignment(path)
         self.setdefault(path, []).append(assignment)
         self.active[path] = assignment
         position = len(self.events)
@@ -255,7 +253,6 @@ class ProvenanceHistory(dict[PathKey, list[Assignment]]):
         return [self.events[index] for index in sorted(positions)]
 
     def record_generated(self, path: PathKey, assignment: Assignment) -> None:
-        record_assignment(path)
         self.generated[path] = assignment
         self._index(path, assignment)
 

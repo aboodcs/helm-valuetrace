@@ -172,9 +172,21 @@ launched in a real pseudo-terminal. Helm-dependent tests are skipped when no `he
   behaves the same.
 * This is a preview: keys and wording may still change.
 
-## Integration and removal
+## From the Helm plugin
 
-`integration/` contains an optional, unapplied patch that adds `helm valuetrace --ui` to the
-engine. See `integration/README.md`. To remove the TUI: `pip uninstall valuetrace-tui`, delete
-`tui/` (and `~/.config/valuetrace-tui/` if you used session memory). The engine does not
-depend on the TUI.
+The Helm plugin brings its own copy of the terminal app, so with the plugin installed
+(`./install-local.sh` from a clone) the same app opens with:
+
+```bash
+helm valuetrace tui                          # pick a chart and its files
+helm valuetrace tui CHART -f values.yaml     # open straight on a chart
+```
+
+Every option of `valuetrace-tui` works after `helm valuetrace tui`. A chart folder that is
+itself named `tui` is still reachable as `helm valuetrace ./tui`.
+
+## Removal
+
+`pip uninstall valuetrace-tui` removes the app; `./uninstall-local.sh` removes the Helm plugin.
+Delete `~/.config/valuetrace-tui/` too if you used session memory. The engine does not
+depend on the terminal app.

@@ -24,10 +24,16 @@ export PYTHONPATH="$PLUGIN_DIR/src${PYTHONPATH:+:$PYTHONPATH}"
 # `tui` is still reachable as ./tui).
 if [ "${1:-}" = "tui" ]; then
   shift
+  # install-local.sh copies the terminal app to src/; `helm plugin install <git URL>` keeps
+  # the repository layout, where it is in tui/src/.
   if [ ! -d "$PLUGIN_DIR/src/valuetrace_tui" ]; then
-    echo "The terminal app is not part of this plugin installation." >&2
-    echo "Reinstall the plugin with ./install-local.sh from a clone of the repository." >&2
-    exit 1
+    if [ -d "$PLUGIN_DIR/tui/src/valuetrace_tui" ]; then
+      export PYTHONPATH="$PLUGIN_DIR/tui/src:$PYTHONPATH"
+    else
+      echo "The terminal app is not part of this plugin installation." >&2
+      echo "Reinstall the plugin with ./install-local.sh from a clone of the repository." >&2
+      exit 1
+    fi
   fi
   exec "$PYTHON_BIN" -c 'import sys; del sys.path[0]; from valuetrace_tui.cli import main; raise SystemExit(main())' "$@"
 fi

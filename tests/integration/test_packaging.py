@@ -498,10 +498,11 @@ class TestPackagingArtifacts(unittest.TestCase):
             self.assertFalse(
                 any(name.startswith(("scripts/benchmark_", "scripts/simulate_")) for name in names)
             )
-        for module in ("__init__", "models", "service", "sqlite"):
-            path = f"helm_valuetrace/github_pr/coordination/{module}.py"
-            self.assertIn(path, wheel_names)
-            self.assertIn("src/" + path, source_names)
+            # The GitHub pull-request integration was removed; nothing of it may ship.
+            self.assertNotIn("action.yml", names)
+            for removed in ("github_pr", "pr_reporting", "snapshot_analysis", "git_analysis"):
+                self.assertFalse(any(f"helm_valuetrace/{removed}/" in name for name in names))
+            self.assertFalse(any(name.startswith("github_action/") for name in names))
 
 
 if __name__ == "__main__":

@@ -20,7 +20,5 @@ recursive-include tools *.py
 
 # Merged from Line A: GitHub Action entry files; checkout-only simulators
 # and benchmarks stay out of releases.
-include action.yml
-recursive-include github_action *.py
 prune docs/development
-exclude scripts/benchmark_*.py scripts/simulate_*.py
+exclude scripts/benchmark_*.py

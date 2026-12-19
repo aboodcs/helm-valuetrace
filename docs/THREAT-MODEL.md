@@ -30,7 +30,7 @@ is run as it is.
 | Escape codes in values changing your terminal | Control characters are shown escaped | yes |
 | Running a program by mistake | Every call is an argument list (never a shell) with a timeout; `yaml.safe_load` only | yes: code review and bandit |
 | Templates doing network lookups | Not stopped: `helm template` may run `getHostByName` (DNS) | **open**: use the render commands only on trusted charts |
-| Posting to GitHub | Publication is switched off (`LIVE_PUBLICATION_DISABLED`); the Action refuses `post-comment` | yes: tests |
+| Posting to GitHub or another service | There is no GitHub integration and no network client: ValueTrace only reads local files and runs local Helm | yes: `tests/test_safety_gates.py` |
 
 ## Known gaps
 

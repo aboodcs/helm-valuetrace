@@ -12,7 +12,6 @@ last 12 months, wide use, a small install, and support for Linux, macOS, Windows
 | jsonschema | `>=4.18.0,<5` | MIT | Checks `values.schema.json`. |
 | referencing | `>=0.28.0,<1` | MIT | Resolves references inside schemas; jsonschema needs it anyway. |
 | textual (terminal UI only) | `>=8.2.8,<9` | MIT | Screens, tables and keys. |
-| cryptography (optional `github-security`) | `>=50.0.0` | Apache-2.0 or BSD | Only for the advanced pull-request parts. |
 
 Typo suggestions use `difflib` from the standard library.
 

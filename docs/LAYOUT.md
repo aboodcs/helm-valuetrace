@@ -4,12 +4,11 @@
 | --- | --- |
 | `src/helm_valuetrace/` | the engine and its command line |
 | `tests/` | engine tests; `tests/fixtures/` small charts and files for them |
-| `tui/` | the terminal app: `src/`, `tests/`, `docs/`, `examples/`, `scripts/` |
+| `tui/` | the terminal app: `src/`, `tests/`, `examples/`, `scripts/` |
 | `docs/` | documentation; `docs/guide/` one page per feature; `docs/images/` pictures made by `scripts/make_screenshots.py` |
 | `examples/` | example charts used in the docs |
-| `scripts/` | tools for this repository (pictures, the feature table, the pre-push check, benchmarks, simulators) |
+| `scripts/` | tools for this repository (pictures, videos, the feature table, the pre-push check, the diff benchmark) |
 | `bin/`, `plugin.yaml`, `install-local.sh`, `uninstall-local.sh` | the Helm plugin |
-| `github_action/`, `action.yml` | advanced parts, see [advanced.md](advanced.md) |
 
 ## Never in a repository
 

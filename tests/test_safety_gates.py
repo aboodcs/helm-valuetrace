@@ -1,8 +1,8 @@
 """Release safety gates, asserted in one place.
 
-These must stay closed in this repository: live publication is disabled, the
-Action refuses post-comment, and no network listener is shipped. Each gate is
-also covered by its own module tests.
+These must stay closed in this repository: there is no GitHub pull-request
+integration (no App, Action, publisher or GitHub API client), no network listener
+is shipped, and CI never gets write access or secrets.
 """
 
 from __future__ import annotations
@@ -16,30 +16,32 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def test_report_publisher_is_disabled_by_default():
-    import inspect
-
-    from helm_valuetrace.github_pr import publisher
-
-    assert inspect.signature(publisher.publish_report).parameters["enabled"].default is False
+REMOVED_INTEGRATION = ("github_pr", "pr_reporting", "snapshot_analysis", "git_analysis")
+GITHUB_API = re.compile(r"api\.github\.com|GITHUB_TOKEN|X-GitHub-|installation[_ ]token", re.I)
 
 
-def test_action_rejects_post_comment():
-    environment = {key: value for key, value in os.environ.items() if not key.startswith("INPUT_")}
-    environment.update(
-        {"INPUT_POST_COMMENT": "true", "GITHUB_WORKSPACE": str(ROOT), "PYTHONPATH": str(ROOT)}
-    )
-    result = subprocess.run(
-        [sys.executable, "-m", "github_action.run"],
-        capture_output=True,
-        text=True,
-        cwd=ROOT,
-        env=environment,
-        timeout=60,
-        check=False,
-    )
-    assert result.returncode != 0
-    assert "Live publication is disabled" in result.stderr
+def test_no_github_pull_request_integration_is_shipped():
+    for path in ("action.yml", "action.yaml", "github_action"):
+        assert not (ROOT / path).exists(), path
+    for module in REMOVED_INTEGRATION:
+        assert not (ROOT / "src" / "helm_valuetrace" / module).exists(), module
+        found = subprocess.run(
+            [sys.executable, "-c", f"import helm_valuetrace.{module}"],
+            capture_output=True,
+            text=True,
+            env=dict(os.environ, PYTHONPATH=str(ROOT / "src")),
+            timeout=60,
+            check=False,
+        )
+        assert found.returncode != 0, module
+    hits = []
+    for base in ("src", "tui/src", "scripts", "bin"):
+        for path in sorted((ROOT / base).rglob("*")):
+            if path.suffix in {".py", ".sh", ""} and path.is_file():
+                text = path.read_text(encoding="utf-8", errors="replace")
+                if GITHUB_API.search(text):
+                    hits.append(str(path.relative_to(ROOT)))
+    assert hits == [], hits
 
 
 LISTENER = re.compile(
@@ -50,7 +52,7 @@ LISTENER = re.compile(
 
 def test_no_network_listener_code_is_shipped():
     hits = []
-    for base in ("src", "github_action", "scripts"):
+    for base in ("src", "tui/src", "scripts"):
         for path in sorted((ROOT / base).rglob("*.py")):
             lines = path.read_text(encoding="utf-8").splitlines()
             for number, line in enumerate(lines, 1):

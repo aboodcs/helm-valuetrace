@@ -7,6 +7,18 @@
   A chart folder named `tui` is still reachable as `./tui`.
 - Removed `tui/integration/` (the old optional `--ui` patch for engine 0.2.0, replaced by
   `helm valuetrace tui`), the terminal-app architecture diagram and the Arabic quick start.
+- `helm valuetrace tui` also works when the plugin is installed with
+  `helm plugin install <git URL>`, which keeps the repository layout (`tui/src/`).
+- Removed the GitHub pull-request integration, which was switched off: the GitHub App, the
+  Action (`action.yml`, `github_action/`), the PR report and publisher, the GitHub API
+  clients, and the base/head snapshot analysis that only they used (`github_pr`,
+  `pr_reporting`, `snapshot_analysis`, `git_analysis`, `_analysis_budget`), with their tests,
+  simulators and the optional `github-security` dependency (`cryptography`). ValueTrace is a
+  local Helm analysis tool; the CLI, the terminal app and the Helm plugin are unchanged.
+  `tests/test_safety_gates.py` now asserts that none of it ships.
+- CI installs the terminal app in the engine job, so `tests/test_plugin_tui.py` runs there
+  (it refuses to skip under GitHub Actions), and checks `helm valuetrace tui` after the
+  plugin install.
 
 ## Unreleased: merged lines
 
@@ -20,7 +32,7 @@ origins: README, "Where each feature came from". Every merge and fix is its own 
 - Line A's `--path`, `--helm-major-version` and `diff` (subcommand; a chart folder named
   `diff` must be given as `./diff`). `docs/commands.md` and `docs/impact.md` describe it.
 - `models.path_text` stays Line B's (trace, explain, TUI). Line A's escaping renderer is
-  `models.canonical_path_text`, used by `diff` and `pr_reporting` only.
+  `models.canonical_path_text`, used by `diff` only.
 - Line A merged: `template_diagnostics` (`--template-analysis`), grouped unknown-key
   warnings, causality bookkeeping (`assignment_causality`, superseded links; the
   "superseded" status text is not shown because it changes a Line B secret-canary test),
@@ -28,8 +40,8 @@ origins: README, "Where each feature came from". Every merge and fix is its own 
 - Line A not merged: normal-mode ignoring of packaged `charts/*.tgz` (they are now read, see
   below), the global `path_text` escaping and the tests that need it, A's installer and
   `bin/valuetrace` (they need a package build/index; Line B's installer tests fail).
-- Safety gates (asserted in `tests/test_safety_gates.py`): `LIVE_PUBLICATION_DISABLED`,
-  the Action refuses `post-comment`, no network listener is shipped.
+- Safety gates (asserted in `tests/test_safety_gates.py`): no GitHub pull-request
+  integration ships (see Unreleased), no network listener is shipped.
 
 ### Fixed during the merge (present in a source line; to be ported back)
 
@@ -38,8 +50,6 @@ origins: README, "Where each feature came from". Every merge and fix is its own 
 - Values-file errors named the private input snapshot instead of the user's file (B).
 - Unknown keys below literal dotted keys were checked against the wrong schema path (B, TUI).
 - Versionless JSON Schema URI was rejected (B).
-- The bubblewrap sandbox could not start a venv interpreter behind a symlinked base, e.g. a
-  uv-managed Python: every App analysis failed closed (A).
 - Test race: git deadline test (A).
 
 ### Helm parity and error messages
@@ -62,13 +72,15 @@ origins: README, "Where each feature came from". Every merge and fix is its own 
 
 - Null, list and mapping YAML keys are refused with a line number.
 - Integers beyond 2^53 are refused.
-- `github-security` now requires `cryptography>=50.0.0` (was `>=46.0.3,<47`): 48.0.1 had three
-  advisories fixed in 49.0.0 and 50.0.0. The full engine suite passes with exactly 50.0.0, and
-  pip-audit reports no known vulnerabilities for 50.0.0 or for a fresh install (51.0.1).
 
 ### Verified on 2026-12-11 (Linux)
 
 Commit 6003efd; Helm 4.3.0 and 3.21.4; temporary Helm data/config/cache homes.
+
+These counts are of an internal tree. The public release does not contain 1338 of those
+engine tests: 24 test files (1244 tests) and 94 tests in shared files belonged to private
+pilot and GitHub App work that was never published. 411 tests were added later, and the PR
+integration tests were removed afterwards (see Unreleased for the current counts).
 
 | Suite | Python 3.12.3 | Python 3.14.3 |
 |---|---|---|

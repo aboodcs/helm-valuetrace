@@ -12,7 +12,6 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
-from helm_valuetrace._analysis_budget import check_depth
 from helm_valuetrace.exceptions import ValueTraceError
 from helm_valuetrace.fileio import read_local
 from helm_valuetrace.models import SchemaError
@@ -77,7 +76,6 @@ def load_schema(chart_dir: Path) -> dict[str, Any] | None:
         while pending:
             item, depth = pending.pop()
             count += 1
-            check_depth(depth, count)
             if depth > MAX_SCHEMA_DEPTH or count > MAX_SCHEMA_NODES:
                 raise ValueError("Schema structure limit exceeded")
             if isinstance(item, dict):

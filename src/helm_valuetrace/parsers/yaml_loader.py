@@ -20,7 +20,6 @@ from typing import Any
 import yaml
 from yaml.nodes import MappingNode, Node, ScalarNode, SequenceNode
 
-from helm_valuetrace._analysis_budget import check_depth
 from helm_valuetrace.exceptions import ValueTraceError
 from helm_valuetrace.fileio import InputLimitError, read_local
 from helm_valuetrace.models import PathKey
@@ -116,7 +115,6 @@ class _ValuesLoader(yaml.SafeLoader):
         self._depth += 1
         self._nodes += 1
         try:
-            check_depth(self._depth - 1, self._nodes)
             if self._depth > MAX_DEPTH or self._nodes > MAX_NODES:
                 raise ValueTraceError(_TOO_BIG)
             node = super().compose_node(parent, index)
@@ -267,7 +265,6 @@ def _validate_node_graph(node: Node | None, *, stringify_keys: bool = True) -> N
             active.remove(id(current))
             continue
         count += 1
-        check_depth(depth, count)
         if count > MAX_NODES or depth > MAX_DEPTH:
             raise ValueTraceError(_TOO_BIG)
         if id(current) in active:

@@ -218,13 +218,12 @@ helm-valuetrace CHART -f values-prod.yaml --path image -o yaml
 ```
 
 `-o json` and `-o yaml` give the same answers in a stable format; `--path` limits the output to
-one part of the values. A GitHub Action (`action.yml`) builds a report for pull requests; posting
-comments from it is switched off in this version.
+one part of the values, for scripts and CI jobs.
 
 ### Advanced
 
 `render-check`, `impact`, `diagnose`, `whynot` and `autopsy` go deeper into rendered output and
-pull requests. See [docs/advanced.md](docs/advanced.md).
+into what a values change does. See [docs/advanced.md](docs/advanced.md).
 
 ## Compared with other tools
 

@@ -31,7 +31,6 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
-from helm_valuetrace._analysis_budget import check_depth
 from helm_valuetrace.exceptions import ValueTraceError
 from helm_valuetrace.fileio import InputLimitError, read_local
 from helm_valuetrace.models import PathKey, SourceType
@@ -422,7 +421,6 @@ def _normalize_json(value: Any) -> Any:
     def normalize(item, depth):
         nonlocal count
         count += 1
-        check_depth(depth, count)
         if depth > 64 or count > 100_000:
             raise ValueTraceError("JSON exceeds depth or node limit")
         if isinstance(item, str):

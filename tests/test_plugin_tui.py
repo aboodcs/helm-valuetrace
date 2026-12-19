@@ -15,7 +15,9 @@ from tests.test_extreme_ops import executable, installer_env, run_script
 
 ROOT = Path(__file__).resolve().parents[1]
 
-pytest.importorskip("valuetrace_tui", reason="the terminal app is not installed")
+# CI installs the terminal app, so there these tests must run, never skip.
+if os.environ.get("GITHUB_ACTIONS") != "true":
+    pytest.importorskip("valuetrace_tui", reason="the terminal app is not installed")
 
 
 def helm(env, *args, timeout=60):
@@ -56,6 +58,42 @@ def test_the_engine_commands_of_the_plugin_still_work(tmp_path):
     traced = helm(env, "valuetrace", str(chart), "-f", str(chart / "prod.yaml"))
     assert traced.returncode == 0, traced.stderr
     assert "prod.yaml:7" in traced.stdout
+
+
+def repository_plugin(tmp_path):
+    """The layout `helm plugin install <git URL>` gives: a full clone of the repository."""
+    plugin = tmp_path / "plugin from a clone"
+    (plugin / "bin").mkdir(parents=True)
+    shutil.copy(ROOT / "bin" / "valuetrace", plugin / "bin" / "valuetrace")
+    shutil.copytree(ROOT / "src" / "helm_valuetrace", plugin / "src" / "helm_valuetrace")
+    tui = plugin / "tui" / "src" / "valuetrace_tui"
+    shutil.copytree(ROOT / "tui" / "src" / "valuetrace_tui", tui)
+    # Mark this copy, to prove the launcher runs the plugin's own terminal app.
+    init = tui / "__init__.py"
+    init.write_text(init.read_text().replace("__version__ = ", '__version__ = "plugin-copy" or '))
+    (plugin / ".venv" / "bin").mkdir(parents=True)
+    executable(plugin / ".venv" / "bin" / "python", f'#!/bin/sh\nexec "{sys.executable}" "$@"\n')
+    return plugin
+
+
+def launch(plugin, *args):
+    return subprocess.run(
+        ["sh", str(plugin / "bin" / "valuetrace"), *args],
+        env=dict(os.environ, HELM_PLUGIN_DIR=str(plugin)),
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
+
+
+def test_a_plugin_installed_from_the_git_repository_opens_its_terminal_app(tmp_path):
+    plugin = repository_plugin(tmp_path)
+    version = launch(plugin, "tui", "--version")
+    assert version.returncode == 0, version.stderr
+    assert version.stdout.strip() == "valuetrace-tui plugin-copy"
+    engine = launch(plugin, "--version")
+    assert engine.returncode == 0, engine.stderr
 
 
 def test_a_plugin_without_the_terminal_app_says_how_to_get_it(tmp_path):
