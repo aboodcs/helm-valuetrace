@@ -167,9 +167,10 @@ def build_parser() -> argparse.ArgumentParser:
               whynot CHART          Test Boolean witnesses for an absent resource
               autopsy CHART         Reduce one reproducible diagnostic regression
               diff                  Compare two resolved configurations (no rendering)
-              The console entrypoint 'helm-valuetrace' accepts the same arguments.
+              tui [CHART]           Open the terminal app (Helm plugin; else valuetrace-tui)
+              The console entrypoint 'helm-valuetrace' accepts the same arguments, except tui.
               There is no standalone 'trace' subcommand; use CHART options.
-              A chart directory literally named like a command needs a path: ./diff
+              A chart directory literally named like a command needs a path: ./diff, ./tui
 
             EXPERIMENTAL EXAMPLES
               helm valuetrace render-check ./chart -f values.yaml [-o json]

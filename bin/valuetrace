@@ -35,6 +35,24 @@ if [ "${1:-}" = "tui" ]; then
       exit 1
     fi
   fi
-  exec "$PYTHON_BIN" -c 'import sys; del sys.path[0]; from valuetrace_tui.cli import main; raise SystemExit(main())' "$@"
+  exec "$PYTHON_BIN" -c '
+import sys
+del sys.path[0]
+for package in ("textual", "yaml"):
+    try:
+        __import__(package)
+    except ImportError:
+        name = "PyYAML" if package == "yaml" else package
+        sys.stderr.write(
+            "The terminal app needs the Python package \x27%s\x27, which %s does not have.\n"
+            "The plugin dependencies are not installed. Reinstall the plugin:\n"
+            "  ./install-local.sh                 from a clone of the repository\n"
+            "  helm plugin update valuetrace      if you installed it from Git\n"
+            % (name, sys.executable)
+        )
+        raise SystemExit(1)
+from valuetrace_tui.cli import main
+raise SystemExit(main())
+' "$@"
 fi
 exec "$PYTHON_BIN" -c 'import sys; del sys.path[0]; import runpy; runpy.run_module("helm_valuetrace.cli", run_name="__main__")' "$@"

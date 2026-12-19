@@ -80,6 +80,15 @@ helm valuetrace CHART -f values-prod.yaml      # where each value comes from
 helm valuetrace tui                            # the terminal app, full screen (q quits)
 ```
 
+Or let Helm fetch it from GitHub. Helm 4 checks plugin signatures and a Git source has
+none, so it needs `--verify=false`; Helm 3 has no such flag, so leave it out there:
+
+```bash
+helm plugin install https://github.com/aboodcs/helm-valuetrace --verify=false   # Helm 4
+helm plugin install https://github.com/aboodcs/helm-valuetrace                  # Helm 3
+helm plugin update valuetrace                  # later, to get the newest version
+```
+
 Check the install with `helm-valuetrace --version` and `valuetrace-tui --check`.
 You can also download the code as a ZIP from the green **Code** button on GitHub, unpack it, and
 follow option 1 from the unpacked folder.

@@ -94,3 +94,27 @@ def test_ci_workflows_never_get_write_permissions_secrets_or_a_persisted_token()
             for step in job.get("steps", ()):
                 if str(step.get("uses", "")).startswith("actions/checkout@"):
                     assert step.get("with", {}).get("persist-credentials") is False, path
+
+
+def _install_before_tests(job):
+    """The pip install command(s) that run before the job's pytest step."""
+    steps = [step.get("run", "") for step in job["steps"]]
+    tests = next(i for i, command in enumerate(steps) if "python -m pytest" in command)
+    return " ".join(command for command in steps[:tests] if "pip install" in command)
+
+
+def test_ci_runs_every_test_on_every_supported_python_and_helm():
+    import yaml
+
+    workflow = yaml.safe_load((ROOT / ".github" / "workflows" / "test.yaml").read_text())
+    supported = {"3.10", "3.11", "3.12", "3.13", "3.14"}
+    for name in ("test", "tui"):
+        matrix = workflow["jobs"][name]["strategy"]["matrix"]
+        assert supported <= set(matrix["python"]), name
+        assert matrix["helm"] == ["v3.21.4", "v4.3.0"], name
+    engine = _install_before_tests(workflow["jobs"]["test"])
+    # Without these, the property tests and tests/test_plugin_tui.py would skip silently.
+    assert "hypothesis" in engine
+    assert "./tui" in engine
+    assert "hypothesis" in (ROOT / "tui" / "pyproject.toml").read_text()
+    assert "tui[dev]" in _install_before_tests(workflow["jobs"]["tui"])

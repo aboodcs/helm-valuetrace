@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import re
 import shlex
 import shutil
 import subprocess
@@ -155,3 +156,37 @@ def test_terminal_app_requirements_match_its_package():
     package = (ROOT / "tui" / "pyproject.toml").read_text()
     for requirement in listed:
         assert f'"{requirement}"' in package, requirement
+
+
+def test_engine_help_lists_the_tui_command():
+    done = subprocess.run(
+        [sys.executable, "-m", "helm_valuetrace.cli", "--help"],
+        env=dict(os.environ, PYTHONPATH=str(ROOT / "src")),
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
+    assert done.returncode == 0, done.stderr
+    assert re.search(r"^\s+tui \[CHART\]\s+\S", done.stdout, re.M), done.stdout
+    assert "./tui" in done.stdout
+
+
+def test_missing_terminal_app_dependencies_give_an_actionable_error(tmp_path):
+    plugin = repository_plugin(tmp_path)
+    # A Python without site-packages: textual cannot be imported, as with no plugin .venv.
+    executable(plugin / ".venv" / "bin" / "python", f'#!/bin/sh\nexec "{sys.executable}" -S "$@"\n')
+    done = launch(plugin, "tui", ".")
+    assert done.returncode == 1
+    assert "Traceback" not in done.stderr
+    assert "ModuleNotFoundError" not in done.stderr
+    assert "needs the Python package 'textual'" in done.stderr
+    assert "install-local.sh" in done.stderr
+    assert "helm plugin update valuetrace" in done.stderr
+
+
+def test_git_install_documents_the_helm_4_verify_flag():
+    readme = (ROOT / "README.md").read_text()
+    command = "helm plugin install https://github.com/aboodcs/helm-valuetrace --verify=false"
+    assert command in readme
+    assert "Helm 3" in readme[readme.index(command) - 400 : readme.index(command) + 400]

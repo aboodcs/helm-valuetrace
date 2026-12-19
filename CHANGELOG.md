@@ -8,7 +8,13 @@
 - Removed `tui/integration/` (the old optional `--ui` patch for engine 0.2.0, replaced by
   `helm valuetrace tui`), the terminal-app architecture diagram and the Arabic quick start.
 - `helm valuetrace tui` also works when the plugin is installed with
-  `helm plugin install <git URL>`, which keeps the repository layout (`tui/src/`).
+  `helm plugin install <git URL>`, which keeps the repository layout (`tui/src/`). Helm 4
+  needs `--verify=false` for a Git source (it has no signature); Helm 3 has no such flag.
+- `helm valuetrace --help` lists `tui`. When the plugin's Python lacks the terminal app's
+  packages (for example, no `.venv`), `helm valuetrace tui` says how to reinstall instead of
+  showing a Python traceback.
+- `tests/test_safety_gates.py` checks again that CI runs every supported Python and Helm, and
+  installs `hypothesis` and the terminal app before the tests, so none skip silently.
 - Removed the GitHub pull-request integration, which was switched off: the GitHub App, the
   Action (`action.yml`, `github_action/`), the PR report and publisher, the GitHub API
   clients, and the base/head snapshot analysis that only they used (`github_pr`,
