@@ -1,4 +1,4 @@
-# Validated local dependencies (unapproved development candidate)
+# Validated local dependencies
 
 `--local-dependencies` enables a narrow, checked configuration scope for Trace,
 reference-structure comparison, Impact and Diagnose. Dependencies must already
