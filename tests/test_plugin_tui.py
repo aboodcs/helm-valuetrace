@@ -1,0 +1,119 @@
+"""`helm valuetrace tui` opens the terminal app from the Helm plugin, like k9s."""
+
+from __future__ import annotations
+
+import os
+import shlex
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+from tests.test_extreme_ops import executable, installer_env, run_script
+
+ROOT = Path(__file__).resolve().parents[1]
+
+pytest.importorskip("valuetrace_tui", reason="the terminal app is not installed")
+
+
+def helm(env, *args, timeout=60):
+    return subprocess.run(
+        [str(Path(env["PATH"].split(":")[0]) / "helm"), *args],
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=timeout,
+        check=False,
+    )
+
+
+def test_helm_valuetrace_tui_opens_the_terminal_app_of_the_plugin(tmp_path):
+    import valuetrace_tui
+
+    import helm_valuetrace
+
+    env, _, target = installer_env(tmp_path)
+    installed = run_script("install-local.sh", env)
+    assert installed.returncode == 0, installed.stderr
+    assert (target / "src" / "valuetrace_tui" / "cli.py").is_file()
+    assert (target / "requirements-tui.txt").is_file()
+
+    version = helm(env, "valuetrace", "tui", "--version")
+    assert version.returncode == 0, version.stderr
+    assert f"valuetrace-tui {valuetrace_tui.__version__}" in version.stdout
+
+    check = helm(env, "valuetrace", "tui", "--check")
+    assert check.returncode == 0, check.stderr
+    assert f"engine: helm-valuetrace {helm_valuetrace.__version__}" in check.stdout
+
+
+def test_the_engine_commands_of_the_plugin_still_work(tmp_path):
+    env, _, _ = installer_env(tmp_path)
+    assert run_script("install-local.sh", env).returncode == 0
+    chart = ROOT / "tui" / "src" / "valuetrace_tui" / "demo" / "shop"
+    traced = helm(env, "valuetrace", str(chart), "-f", str(chart / "prod.yaml"))
+    assert traced.returncode == 0, traced.stderr
+    assert "prod.yaml:7" in traced.stdout
+
+
+def test_a_plugin_without_the_terminal_app_says_how_to_get_it(tmp_path):
+    plugin = tmp_path / "plugin"
+    (plugin / "bin").mkdir(parents=True)
+    (plugin / "src").mkdir()
+    shutil.copy(ROOT / "bin" / "valuetrace", plugin / "bin" / "valuetrace")
+    shutil.copytree(ROOT / "src" / "helm_valuetrace", plugin / "src" / "helm_valuetrace")
+    done = subprocess.run(
+        ["sh", str(plugin / "bin" / "valuetrace"), "tui"],
+        env=dict(os.environ, HELM_PLUGIN_DIR=str(plugin)),
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=False,
+    )
+    assert done.returncode == 1
+    assert "terminal app is not part of this plugin installation" in done.stderr
+    assert "install-local.sh" in done.stderr
+
+
+def test_the_dependency_hook_installs_the_terminal_app_requirements(tmp_path):
+    log = tmp_path / "pip.log"
+    fake_python = executable(
+        tmp_path / "fake-python",
+        f"#!{sys.executable}\n"
+        "import os, pathlib, sys\n"
+        'if sys.argv[1:3] == ["-m", "venv"]:\n'
+        ' p = pathlib.Path(sys.argv[3]) / "bin" / "python"\n'
+        " p.parent.mkdir(parents=True)\n"
+        ' p.write_text("#!/bin/sh\\nif [ \\"$1\\" = -m ] && [ \\"$2\\" = pip ]; '
+        f'then echo \\"$@\\" >> {shlex.quote(str(log))}; exit 0; fi\\nexec " + '
+        f'{shlex.quote(sys.executable)!r} + " \\"$@\\"\\n")\n'
+        " p.chmod(0o755)\n"
+        "else: os.execv(sys.executable, [sys.executable, *sys.argv[1:]])\n",
+    )
+    plugin = tmp_path / "plugin"
+    (plugin / "bin").mkdir(parents=True)
+    (plugin / "bin" / "valuetrace").write_text("synthetic")
+    (plugin / "requirements.txt").write_text("PyYAML\n")
+    (plugin / "requirements-tui.txt").write_text("textual\n")
+    done = run_script(
+        "scripts/install.sh",
+        dict(os.environ, HELM_PLUGIN_DIR=str(plugin), PYTHON_BIN=str(fake_python)),
+    )
+    assert done.returncode == 0, done.stderr
+    calls = log.read_text().splitlines()
+    assert any(call.endswith(f"-r {plugin}/requirements.txt") for call in calls), calls
+    assert any(call.endswith(f"-r {plugin}/requirements-tui.txt") for call in calls), calls
+
+
+def test_terminal_app_requirements_match_its_package():
+    listed = [
+        line.strip()
+        for line in (ROOT / "requirements-tui.txt").read_text().splitlines()
+        if line.strip() and not line.startswith("#")
+    ]
+    assert listed
+    package = (ROOT / "tui" / "pyproject.toml").read_text()
+    for requirement in listed:
+        assert f'"{requirement}"' in package, requirement

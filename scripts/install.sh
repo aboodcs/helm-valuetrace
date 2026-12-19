@@ -41,6 +41,13 @@ trap 'exit 1' HUP INT TERM
   echo 'Dependency download/install failed. Check pip index configuration or PIP_NO_INDEX and PIP_FIND_LINKS for an offline wheelhouse.' >&2
   exit "$status"
 }
+if [ -f "$PLUGIN_DIR/requirements-tui.txt" ]; then
+  "$WORK_DIR/new/bin/python" -m pip install --disable-pip-version-check -r "$PLUGIN_DIR/requirements-tui.txt" || {
+    status=$?
+    echo 'Terminal app dependency download/install failed. Check pip index configuration or PIP_NO_INDEX and PIP_FIND_LINKS for an offline wheelhouse.' >&2
+    exit "$status"
+  }
+fi
 "$WORK_DIR/new/bin/python" -c 'import sys; del sys.path[0]; import yaml, jsonschema'
 if [ -e "$PLUGIN_DIR/.venv" ]; then
   mv "$PLUGIN_DIR/.venv" "$WORK_DIR/previous"

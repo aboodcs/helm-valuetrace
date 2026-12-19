@@ -71,10 +71,13 @@ pipx inject --include-apps helm-valuetrace \
   "valuetrace-tui @ git+https://github.com/aboodcs/helm-valuetrace.git#subdirectory=tui"
 ```
 
-**Option 3: as a Helm plugin** (`helm valuetrace ...`), from a clone:
+**Option 3: as a Helm plugin** (`helm valuetrace ...`), from a clone. It brings its own copy
+of everything, the terminal app included:
 
 ```bash
 ./install-local.sh            # remove it again with ./uninstall-local.sh
+helm valuetrace CHART -f values-prod.yaml      # where each value comes from
+helm valuetrace tui                            # the terminal app, full screen (q quits)
 ```
 
 Check the install with `helm-valuetrace --version` and `valuetrace-tui --check`.
@@ -169,7 +172,8 @@ pipeline stops before a broken value reaches production.
 ### 4. The terminal app
 
 Everything on one screen, driven by the keyboard. Run `valuetrace-tui CHART -f FILE`, or just
-`valuetrace-tui` to pick a chart and its files.
+`valuetrace-tui` to pick a chart and its files. With the Helm plugin, the same is
+`helm valuetrace tui` (and `helm valuetrace tui CHART -f FILE`).
 
 | Key | View | What you see |
 | --- | --- | --- |
@@ -262,7 +266,6 @@ Details: [SECURITY.md](SECURITY.md) and [docs/THREAT-MODEL.md](docs/THREAT-MODEL
 | Every command, option and key | [docs/FEATURES.md](docs/FEATURES.md) |
 | Helm plugin and engine reference | [docs/engine-cli.md](docs/engine-cli.md) |
 | Advanced commands | [docs/advanced.md](docs/advanced.md) |
-| Quick start in Arabic | [tui/docs/QUICKSTART-AR.md](tui/docs/QUICKSTART-AR.md) |
 | Where everything is in this repository | [docs/LAYOUT.md](docs/LAYOUT.md) |
 
 ## FAQ

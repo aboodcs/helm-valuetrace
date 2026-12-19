@@ -107,7 +107,8 @@ def render() -> str:
     for name, (shown, purpose) in COMMANDS.items():
         lines.append(f"| {shown} | {purpose} | {EXIT_CODES[name]} |")
     lines.append(
-        "| `valuetrace-tui CHART` | Browse the same answers in a terminal screen. | "
+        "| `valuetrace-tui CHART`, or `helm valuetrace tui CHART` with the Helm plugin "
+        "| Browse the same answers in a terminal screen. | "
         f"{EXIT_CODES['valuetrace-tui']} |"
     )
     for name, parser in cases.parsers().items():

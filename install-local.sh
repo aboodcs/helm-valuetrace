@@ -54,6 +54,11 @@ cp "$SOURCE_DIR/plugin.yaml" "$SOURCE_DIR/requirements.txt" "$STAGING_DIR/"
 cp "$SOURCE_DIR/bin/valuetrace" "$STAGING_DIR/bin/"
 cp "$SOURCE_DIR/scripts/install.sh" "$STAGING_DIR/scripts/"
 cp -R "$SOURCE_DIR/src/helm_valuetrace" "$STAGING_DIR/src/"
+if [ -d "$SOURCE_DIR/tui/src/valuetrace_tui" ]; then
+  # The terminal app, for `helm valuetrace tui`.
+  cp -R "$SOURCE_DIR/tui/src/valuetrace_tui" "$STAGING_DIR/src/"
+  cp "$SOURCE_DIR/requirements-tui.txt" "$STAGING_DIR/"
+fi
 chmod +x "$STAGING_DIR/bin/valuetrace" "$STAGING_DIR/scripts/install.sh"
 HELM_PLUGIN_DIR="$STAGING_DIR" PYTHON_BIN="$PYTHON_BIN" "$STAGING_DIR/scripts/install.sh"
 HELM_PLUGIN_DIR="$STAGING_DIR" "$STAGING_DIR/bin/valuetrace" --version

@@ -1,5 +1,6 @@
 include plugin.yaml
 include requirements.txt
+include requirements-tui.txt
 include LICENSE
 include README.md
 recursive-include scripts *

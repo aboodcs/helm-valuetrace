@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- `helm valuetrace tui [CHART] [-f FILE]...` opens the terminal app from the Helm plugin. The
+  plugin installs its own copy of the terminal app and its dependency (`requirements-tui.txt`).
+  A chart folder named `tui` is still reachable as `./tui`.
+- Removed `tui/integration/` (the old optional `--ui` patch for engine 0.2.0, replaced by
+  `helm valuetrace tui`), the terminal-app architecture diagram and the Arabic quick start.
+
 ## Unreleased: merged lines
 
 Not released: no version bump and no tag. Branch `merge/engine-lines`. Engine base is Line B
