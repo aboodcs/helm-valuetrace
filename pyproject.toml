@@ -1,11 +1,11 @@
 [project]
 name = "helm-valuetrace"
-version = "0.3.0rc6.dev15"
+version = "0.3.0rc6.dev16"
 description = "Trace, validate, and compare values used by Helm charts"
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
-authors = [{ name = "Abdulrehman Abulaban", email = "aboodcs@github.com" }]
+authors = [{ name = "Abdulrehman Abulaban" }]
 requires-python = ">=3.10"
 keywords = ["helm", "kubernetes", "devops", "values", "provenance"]
 classifiers = [
