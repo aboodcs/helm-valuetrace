@@ -1,6 +1,8 @@
 name: CI
-# Manual only: no automatic workflows.
+# Runs on every push to main, and by hand from the Actions tab.
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
