@@ -3,7 +3,8 @@
 The current version is a **preview** of V3: `0.3.0rc6.dev17` in Python and
 `0.3.0-rc.6.dev17` in the Helm plugin metadata. The terminal app has its own version,
 `0.2.0a3`. Every 0.3.0 version so far is a pre-release: keys, output and wording may still
-change before 1.0.
+change before 1.0. On PyPI this preview is marked `Development Status :: 4 - Beta` for the
+engine (a release candidate) and `3 - Alpha` for the terminal app (an alpha version).
 
 | Surface | Identifier |
 | --- | --- |

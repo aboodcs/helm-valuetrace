@@ -32,6 +32,8 @@ of the selected row on the right, the keys at the bottom. `1` to `5` switch view
 | `:` | a command, or part of any value name (`:compare` compares two setups) |
 | `Esc` | go back, `?` help, `q` quit |
 
+On the first screen, where you type a chart's path, `q` is a letter: press `Ctrl+Q` to quit there.
+
 All keys: [FEATURES.md](../FEATURES.md#keys-of-valuetrace-tui). Full guide:
 [tui/README.md](../../tui/README.md).
 

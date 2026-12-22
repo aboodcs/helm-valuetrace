@@ -25,6 +25,8 @@ helm-valuetrace . -f prod.yaml --strict-unknown           # exit status 2 on unk
 
 The engine has the same checks as options: `--strict-unknown`, `--strict-schema`,
 `--strict-reference`, `--deny-source PATTERN` and `--deny-cli-overrides` (exit status 2).
+`--strict-schema` needs a `values.schema.json` in the chart and `--strict-reference` needs
+`--reference-values FILE`; without them they stop with status 1 and say so.
 
 ## Common mistakes
 

@@ -192,7 +192,7 @@ def build_parser() -> argparse.ArgumentParser:
         "chart",
         metavar="CHART",
         type=Path,
-        help="Local unpacked chart directory containing Chart.yaml",
+        help="Local chart directory containing Chart.yaml, or a packaged .tgz chart",
     )
     required.add_argument(
         "subcommand",

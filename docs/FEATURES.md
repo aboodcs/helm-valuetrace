@@ -26,7 +26,7 @@ for the terminal UI, in `tui/tests/test_every_flag.py`.
 
 | Option | What it does | Test | Status |
 | --- | --- | --- | --- |
-| `CHART` | Local unpacked chart directory containing Chart.yaml | `test_option[trace chart]` | works |
+| `CHART` | Local chart directory containing Chart.yaml, or a packaged .tgz chart | `test_option[trace chart]` | works |
 | `subcommand` | Legacy syntax: CHART explain KEY; prefer CHART --explain KEY | `test_option[trace subcommand]` | works |
 | `explain_key` | Key to explain when using the 'explain' subcommand | `test_option[trace explain_key]` | works |
 | `-f, --values` | Merge an override YAML file; repeat the option to add more files | `test_option[trace --values]` | works |
@@ -232,7 +232,7 @@ for the terminal UI, in `tui/tests/test_every_flag.py`.
 | `--redact-pattern` | also hide keys that match this pattern; repeatable | `test_option[--redact-pattern]` | works |
 | `--redact-path` | also hide this exact key; repeatable | `test_option[--redact-path]` | works |
 | `--no-redact` | show sensitive values (a warning stays visible) | `test_option[--no-redact]` | works |
-| `--helm-major 3\|4` | override Helm major version detection | `test_option[--helm-major]` | works |
+| `--helm-major-version, --helm-major 3\|4` | follow the rules of Helm 3 or 4 (same option as helm-valuetrace); default: the version of HELM_BIN, else of helm on PATH | `test_option[--helm-major-version]` | works |
 | `--analyze` | analyze immediately when CHART is given | `test_option[--analyze]` | works |
 | `--report` | print a plain-text report (values, who set them, problems) and exit; no terminal UI | `test_option[--report]` | works |
 | `--fail-on error\|warning` | with --report: exit with status 2 if a problem of this level (or worse) is found | `test_option[--fail-on]` | works |
@@ -251,14 +251,14 @@ key of the five views and of Compare. The start screens have tests for their mai
 
 | Screen | Key | What it does |
 | --- | --- | --- |
-| everywhere | `1 - 5` | Switch view |
-| everywhere | `Tab` | Move between the list and the details |
-| everywhere | `/` | Filter the list (in a file: find text) |
-| everywhere | `Enter` | Open the file at the line that set the value |
-| everywhere | `Esc` | Go back or clear the filter; twice at the start: choose other files |
-| everywhere | `:` | Type a command or any value name |
-| everywhere | `?` | Help |
-| everywhere | `q` | Quit |
+| every view | `1 - 5` | Switch view |
+| every view | `Tab` | Move between the list and the details |
+| every view | `/` | Filter the list (in a file: find text) |
+| every view | `Enter` | Open the file at the line that set the value |
+| every view | `Esc` | Go back or clear the filter; twice at the start: choose other files |
+| every view | `:` | Type a command or any value name |
+| every view | `?` | Help |
+| every view | `q` | Quit |
 | Values | `f` | Show all, changed, added, secret, or only values with problems |
 | Values | `t` | Switch between the flat list and a tree |
 | Values | `Right / Left` | In the tree: open or close a branch |

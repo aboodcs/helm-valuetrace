@@ -79,10 +79,10 @@ CLI: list[Chapter] = [
                                        "Local  ·  read-only  ·  no cluster needed"], [])),
     ]),
     ("Install", [
-        Step("Installing takes a minute. You need Python 3.10 or newer, on Linux or macOS. Clone "
+        Step("Installing takes a minute. You need Python 3.10 or newer, on Linux. Clone "
              "the repository, create a virtual environment, and install both packages: the "
              "engine and the terminal app. Or install both with pipx, straight from GitHub.",
-             card=("Install", ["Python 3.10+, Linux or macOS. Helm 3 or 4 for the usage checks."], [
+             card=("Install", ["Python 3.10+, Linux. Helm 3 or 4 for usage checks, the plugin."], [
                  "git clone https://github.com/aboodcs/helm-valuetrace.git",
                  "cd helm-valuetrace",
                  "python3 -m venv .venv && . .venv/bin/activate",

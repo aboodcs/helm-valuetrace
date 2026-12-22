@@ -71,7 +71,7 @@ helm-valuetrace CHART -f values-prod.yaml      # where each value comes from
 ```
 
 `pip install helm-valuetrace` installs only the `helm-valuetrace` command. The terminal app and
-its `vt` shortcut are not on PyPI: they come with the Helm plugin (option 4), or from a clone
+its `vt` shortcut are not on PyPI: they come with the Helm plugin (option 4), or from GitHub
 (options 2 and 3).
 
 **Option 2: clone and install.** Recommended for the walkthrough, because it includes the demo

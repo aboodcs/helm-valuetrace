@@ -86,7 +86,7 @@ helm plugin uninstall valuetrace
 
 The hook creates a private Python environment within the local plugin. From this
 working checkout, `./install-local.sh` is also supported; it honors `HELM_PLUGINS`.
-Do not run a remote installer to obtain this uncommitted V3 build. Analysis never
+This section needs no network once the wheelhouse is there. Analysis never
 downloads chart dependencies; the install hook can use pip's network unless the
 offline environment variables above are set.
 Keep `HELM_PLUGINS` equal to `HELM_DATA_HOME/plugins` for this Helm 4 profile:
@@ -123,7 +123,8 @@ is at `examples/investigation` in the extracted archive. Follow the
 [complete workflow](../examples/investigation/README.md) for reference-structure
 comparison, WhyNot and Autopsy. Before/after commands take separate ordered file
 lists; they do not use common `-f` inputs. All rendering commands require a local
-trusted Helm executable and a supported local chart without dependencies.
+trusted Helm executable and a supported local chart without dependencies (`impact` and
+`diagnose` also accept [validated local dependencies](local-dependencies.md)).
 
 Default trace/explain output includes source paths and redacted values. New V3
 rendering/experiment reports use opaque references and omit private values, paths
@@ -304,6 +305,10 @@ ValueTrace returns deterministic exit codes for CI/CD automation:
 | `2` | Validation / policy violation: unknown keys, schema failure, denied source |
 | `3` | Chart / dependency error: missing `Chart.yaml`, corrupt archive |
 | `4` | Internal error: unexpected runtime exception |
+| `5` | `diff --fail-on-changes` only: selected changes were found |
+
+The advanced commands use `2` and `3` in their own way (for example `3` = inconclusive, which
+is also what they return without Helm): see [command outcomes and exit codes](commands.md#exit-codes-and-confidentiality).
 
 ---
 

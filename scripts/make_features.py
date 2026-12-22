@@ -127,7 +127,7 @@ def render() -> str:
         "| Screen | Key | What it does |",
         "| --- | --- | --- |",
     ]
-    lines += [f"| everywhere | `{key}` | {cell(text)} |" for key, text in keys.GLOBAL]
+    lines += [f"| every view | `{key}` | {cell(text)} |" for key, text in keys.GLOBAL]
     for view, pairs in keys.VIEW_KEYS.items():
         title = keys.AREA_TITLES.get(view) or VIEWS[view]
         lines += [f"| {title} | `{key}` | {cell(text)} |" for key, text in pairs]

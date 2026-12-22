@@ -8,7 +8,7 @@
 | `docs/` | documentation; `docs/guide/` one page per feature; `docs/images/` pictures made by `scripts/make_screenshots.py` |
 | `examples/` | example charts used in the docs |
 | `scripts/` | tools for this repository (pictures, videos, the feature table, the pre-push check, the diff benchmark) |
-| `bin/`, `plugin.yaml`, `install-local.sh`, `uninstall-local.sh` | the Helm plugin |
+| `bin/`, `plugin.yaml`, `install-local.sh`, `uninstall-local.sh`, `scripts/install.sh`, `scripts/vt-launcher.sh`, `requirements.txt`, `requirements-tui.txt` | the Helm plugin and its `vt` command |
 
 ## Never in a repository
 

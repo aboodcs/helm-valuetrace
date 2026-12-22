@@ -23,7 +23,7 @@ If you know the files, skip these screens:
 valuetrace-tui CHART -f values.yaml -f values-prod.yaml --analyze
 ```
 
-You need macOS or Linux and Python 3.10 or newer. Helm 3 or 4 is optional: without it the app
+You need Linux (macOS should work but is not tested yet) and Python 3.10 or newer. Helm 3 or 4 is optional: without it the app
 uses the rules of Helm 3, says so, and cannot tell what is unused. `valuetrace-tui --check` shows what was found.
 
 ## The screen
@@ -37,9 +37,10 @@ details of the selected row on the right, and the keys at the bottom.
 | `2` | Unused | values that change nothing in the rendered chart |
 | `3` | Problems | schema errors, unknown keys, type changes, YAML traps |
 | `4` | Sources | every file and option in order, with secrets hidden; subcharts and whether they are on |
+| `5` | Help | every key on one page |
 | `5` | Help | all keys and words |
 
-A key does the same everywhere:
+A key does the same in every view:
 
 | Key | What it does |
 | --- | --- |
@@ -52,7 +53,8 @@ A key does the same everywhere:
 | `?` | help |
 | `q` | quit |
 
-Some views have one or two keys more, shown in the bottom bar. All of them are in
+On the first screen, where you type a chart's path, `q` is a letter: press `Ctrl+Q` to quit
+there. Some views have one or two keys more, shown in the bottom bar. All of them are in
 [docs/FEATURES.md](../docs/FEATURES.md). `:compare` puts your setup next to another one, for
 example the chart's defaults.
 
@@ -124,8 +126,11 @@ Notes (for example "this file replaced that value") are hidden until you press `
 
     valuetrace-tui [CHART] [-f FILE]... [--set|--set-string|--set-file|--set-json|--set-literal K=V]...
         [--reference-values FILE] [--deny-source PATTERN] [--deny-cli-overrides]
-        [--redact-pattern GLOB] [--redact-path PATH] [--no-redact] [--helm-major 3|4]
-        [--analyze] [--no-session] [--clear-session] [--check] [--version]
+        [--redact-pattern GLOB] [--redact-path PATH] [--no-redact] [--helm-major-version 3|4]
+        [--analyze] [--report [--fail-on error|warning]] [--usage [--fail-on-unused]]
+        [--where KEY] [--no-session] [--clear-session] [--check] [--version]
+
+`--helm-major` is accepted as a shorter name for `--helm-major-version`.
 
 `--set*` semantics, application order and null handling are the engine's own, not
 re-implemented here. The engine applies flag groups in Helm's fixed order

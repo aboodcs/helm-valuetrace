@@ -3,8 +3,9 @@
 ```bash
 python3 -m venv .venv && . .venv/bin/activate
 pip install -e ".[dev]" -e "tui[dev]"
+export HELM_BIN="$(command -v helm)"        # as CI does; some tests need it
 pytest -q && (cd tui && pytest -q)          # engine, then the terminal app
-ruff check . && ruff format --check src tests tui scripts
+ruff check src tests tui scripts && ruff format --check src tests tui scripts
 ```
 
 - Every fix comes with a test that fails without it.
