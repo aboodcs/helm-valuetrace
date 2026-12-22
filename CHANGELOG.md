@@ -6,6 +6,19 @@
   launcher failed with `No module named 'helm_valuetrace'` outside an activated environment, and
   `plugin.yaml`, `requirements.txt` and `scripts/` were left in the environment. Use the
   `helm-valuetrace` command. The Helm plugin and the source archive are unchanged.
+- `vt`: a short command for the terminal app. The Helm plugin install puts it in
+  `~/.local/bin` (or `$VALUETRACE_BIN_DIR`); it runs `helm valuetrace tui` with every argument,
+  from any folder. It never replaces a `vt` that is not its own; `./uninstall-local.sh` removes
+  it, and after `helm plugin uninstall` (Helm runs no hook it could use) a leftover `vt` says
+  how to remove it. pip and pipx installs of the terminal app get `vt` too.
+  VirusTotal's command-line tool is also called `vt`: when any `vt` that is not ours is on PATH,
+  the plugin does not create one and says so; the install still succeeds. When the folder is not
+  on PATH, the install prints the line that adds it.
+- README: a "Which command do I need?" table replaces the comparison with other tools.
+- README: `pip install helm-valuetrace` is now install option 1, with a note that it installs
+  only the `helm-valuetrace` command; the terminal app and `vt` come with the Helm plugin.
+- CI: the plugin-from-GitHub job installs the commit being tested (`--version <commit>`), not
+  the default branch, and checks `vt` after install and after uninstall.
 - `helm valuetrace tui [CHART] [-f FILE]...` opens the terminal app from the Helm plugin. The
   plugin installs its own copy of the terminal app and its dependency (`requirements-tui.txt`).
   A chart folder named `tui` is still reachable as `./tui`.

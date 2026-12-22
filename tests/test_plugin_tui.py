@@ -190,3 +190,138 @@ def test_git_install_documents_the_helm_4_verify_flag():
     command = "helm plugin install https://github.com/aboodcs/helm-valuetrace --verify=false"
     assert command in readme
     assert "Helm 3" in readme[readme.index(command) - 400 : readme.index(command) + 400]
+
+
+MARKER = "# managed-by: helm-valuetrace"
+
+
+def vt_env(tmp_path):
+    env, bins, target = installer_env(tmp_path)
+    folder = tmp_path / "user bin"
+    env["VALUETRACE_BIN_DIR"] = str(folder)
+    # No `vt` from this machine (a pip install, VirusTotal) may decide these tests.
+    env["PATH"] = ":".join(p for p in env["PATH"].split(":") if p and not Path(p, "vt").exists())
+    return env, bins, target, folder / "vt"
+
+
+def run_vt(env, *args, cwd):
+    return subprocess.run(
+        [str(Path(env["VALUETRACE_BIN_DIR"]) / "vt"), *args],
+        env=env,
+        cwd=cwd,
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
+
+
+def test_plugin_install_puts_a_vt_launcher_on_the_users_path(tmp_path):
+    import valuetrace_tui
+
+    env, _, _, vt = vt_env(tmp_path)
+    installed = run_script("install-local.sh", env)
+    assert installed.returncode == 0, installed.stderr
+    assert vt.is_file() and os.access(vt, os.X_OK)
+    assert MARKER in vt.read_text()
+    elsewhere = tmp_path / "somewhere else"
+    elsewhere.mkdir()
+    version = run_vt(env, "--version", cwd=elsewhere)
+    assert version.returncode == 0, version.stderr
+    assert version.stdout.strip() == f"valuetrace-tui {valuetrace_tui.__version__}"
+
+
+def test_vt_passes_every_argument_to_the_terminal_app(tmp_path):
+    env, _, _, _ = vt_env(tmp_path)
+    assert run_script("install-local.sh", env).returncode == 0
+    chart = ROOT / "tui" / "src" / "valuetrace_tui" / "demo" / "shop"
+    args = [str(chart), "-f", str(chart / "prod.yaml"), "--usage", "--no-session"]
+    shortcut = run_vt(env, *args, cwd=tmp_path)
+    full = helm(env, "valuetrace", "tui", *args)
+    assert shortcut.returncode == full.returncode == 0, shortcut.stderr
+    assert shortcut.stdout == full.stdout
+    assert "used" in shortcut.stdout
+
+
+def test_an_unrelated_vt_is_never_replaced_or_removed(tmp_path):
+    env, _, _, vt = vt_env(tmp_path)
+    vt.parent.mkdir()
+    vt.write_text("#!/bin/sh\necho mine\n")
+    installed = run_script("install-local.sh", env)
+    assert installed.returncode == 0, installed.stderr
+    assert vt.read_text() == "#!/bin/sh\necho mine\n"
+    assert "not replacing" in installed.stdout + installed.stderr
+    assert run_script("uninstall-local.sh", env).returncode == 0
+    assert vt.read_text() == "#!/bin/sh\necho mine\n"
+
+
+def test_reinstall_refreshes_the_launcher_and_uninstall_removes_it(tmp_path):
+    env, _, _, vt = vt_env(tmp_path)
+    assert run_script("install-local.sh", env).returncode == 0
+    vt.write_text(f"#!/bin/sh\n{MARKER}\nexit 9\n")
+    assert run_script("install-local.sh", env).returncode == 0
+    assert "exit 9" not in vt.read_text()
+    removed = run_script("uninstall-local.sh", env)
+    assert removed.returncode == 0, removed.stderr
+    assert not vt.exists()
+
+
+def test_vt_left_behind_by_helm_plugin_uninstall_says_how_to_remove_it(tmp_path):
+    import yaml
+
+    # Helm deletes the plugin folder before a delete hook runs, so none is declared.
+    assert "delete" not in yaml.safe_load((ROOT / "plugin.yaml").read_text())["platformHooks"]
+    env, bins, _, vt = vt_env(tmp_path)
+    assert run_script("install-local.sh", env).returncode == 0
+    # As after `helm plugin uninstall valuetrace`: Helm no longer lists the plugin.
+    executable(bins / "helm", '#!/bin/sh\nprintf "NAME VERSION\\n"\n')
+    done = run_vt(env, cwd=tmp_path)
+    assert done.returncode == 1
+    assert "plugin is not installed" in done.stderr
+    assert f'rm "{vt}"' in done.stderr
+
+
+def test_pip_and_pipx_installs_get_vt_too():
+    package = (ROOT / "tui" / "pyproject.toml").read_text()
+    assert 'vt = "valuetrace_tui.cli:main"' in package
+
+
+def test_a_different_vt_on_path_is_left_alone_and_the_plugin_still_installs(tmp_path):
+    env, _, _, vt = vt_env(tmp_path)
+    elsewhere = tmp_path / "virustotal"
+    elsewhere.mkdir()
+    executable(elsewhere / "vt", "#!/bin/sh\necho virustotal\n")
+    env["PATH"] = f"{env['PATH']}:{elsewhere}"  # anywhere on PATH counts
+    installed = run_script("install-local.sh", env)
+    assert installed.returncode == 0, installed.stderr
+    assert not vt.exists()
+    assert "perhaps VirusTotal" in installed.stderr
+    assert (elsewhere / "vt").read_text() == "#!/bin/sh\necho virustotal\n"
+    check = helm(env, "valuetrace", "tui", "--check")
+    assert check.returncode == 0, check.stderr
+    assert run_script("uninstall-local.sh", env).returncode == 0
+    assert (elsewhere / "vt").read_text() == "#!/bin/sh\necho virustotal\n"
+
+
+def test_a_vt_from_pip_install_of_the_terminal_app_is_named_correctly(tmp_path):
+    env, _, _, vt = vt_env(tmp_path)
+    pip_bin = tmp_path / "venv bin"
+    pip_bin.mkdir()
+    executable(pip_bin / "vt", "#!/usr/bin/python3\nfrom valuetrace_tui.cli import main\nmain()\n")
+    env["PATH"] = f"{env['PATH']}:{pip_bin}"
+    installed = run_script("install-local.sh", env)
+    assert installed.returncode == 0, installed.stderr
+    assert not vt.exists()
+    assert "already opens the terminal app" in installed.stderr
+    assert "VirusTotal" not in installed.stderr
+
+
+def test_a_folder_not_on_path_gets_the_line_to_add_it(tmp_path):
+    env, _, _, vt = vt_env(tmp_path)
+    installed = run_script("install-local.sh", env)
+    assert installed.returncode == 0, installed.stderr
+    assert f'export PATH="{vt.parent}:$PATH"' in installed.stderr
+    env["PATH"] = f"{vt.parent}:{env['PATH']}"
+    again = run_script("install-local.sh", env)
+    assert again.returncode == 0, again.stderr
+    assert "not on your PATH" not in again.stderr

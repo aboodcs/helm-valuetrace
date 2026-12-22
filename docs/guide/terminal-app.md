@@ -9,6 +9,7 @@ history, the unused values and the problems, each one key away.
 valuetrace-tui                                   # pick a chart, or the built-in demo
 valuetrace-tui CHART -f values.yaml -f values-prod.yaml
 helm valuetrace tui CHART -f values.yaml         # the same, from the Helm plugin
+vt CHART -f values.yaml                          # the same, shorter
 ```
 
 Without a chart it starts with a list of charts near you and the built-in demo:

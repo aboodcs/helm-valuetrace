@@ -57,3 +57,7 @@ mv "$WORK_DIR/new" "$PLUGIN_DIR/.venv"
 chmod +x "$PLUGIN_DIR/bin/valuetrace"
 COMMITTED=1
 echo 'Helm ValueTrace dependencies installed.'
+# The `vt` shortcut for `helm valuetrace tui`; it never fails the install.
+if [ -f "$PLUGIN_DIR/scripts/vt-launcher.sh" ]; then
+  sh "$PLUGIN_DIR/scripts/vt-launcher.sh" install || :
+fi

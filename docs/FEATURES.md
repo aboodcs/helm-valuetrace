@@ -20,7 +20,7 @@ for the terminal UI, in `tui/tests/test_every_flag.py`.
 | `diagnose` | Advanced. Check a values change against known risks. | 0 complete (also with findings); 1 wrong usage; 3 no answer; 4 internal error |
 | `whynot` | Advanced. Which on/off value would make a resource appear? | 0 goal met or switch found; 1 wrong usage; 2 nothing found within the budget; 3 no answer; 4 internal error |
 | `autopsy` | Advanced. Find the smallest change that causes a diagnose finding. | 0 smallest change found, or nothing to explain; 1 wrong usage; 2 reduced, not proven smallest; 3 no answer; 4 internal error |
-| `valuetrace-tui CHART`, or `helm valuetrace tui CHART` with the Helm plugin | Browse the same answers in a terminal screen. | 0 ok; 1 wrong usage or input; 2 problems found with `--fail-on` or `--fail-on-unused` |
+| `valuetrace-tui CHART`, `vt CHART`, or `helm valuetrace tui CHART` (Helm plugin) | Browse the same answers in a terminal screen. | 0 ok; 1 wrong usage or input; 2 problems found with `--fail-on` or `--fail-on-unused` |
 
 ## Options of `helm valuetrace CHART`
 

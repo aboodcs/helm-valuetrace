@@ -180,13 +180,17 @@ The Helm plugin brings its own copy of the terminal app, so with the plugin inst
 ```bash
 helm valuetrace tui                          # pick a chart and its files
 helm valuetrace tui CHART -f values.yaml     # open straight on a chart
+vt CHART -f values.yaml                      # the same, shorter
 ```
 
-Every option of `valuetrace-tui` works after `helm valuetrace tui`. A chart folder that is
+Every option of `valuetrace-tui` works after `helm valuetrace tui` and after `vt`. The plugin
+install puts `vt` in `~/.local/bin` (or `$VALUETRACE_BIN_DIR`) and never replaces a `vt`
+that is not its own. Installing this package with pip or pipx gives a `vt` command too. A chart folder that is
 itself named `tui` is still reachable as `helm valuetrace ./tui`.
 
 ## Removal
 
-`pip uninstall valuetrace-tui` removes the app; `./uninstall-local.sh` removes the Helm plugin.
+`pip uninstall valuetrace-tui` removes the app; `./uninstall-local.sh` removes the Helm plugin
+and its `vt`. After `helm plugin uninstall valuetrace`, remove `~/.local/bin/vt` yourself.
 Delete `~/.config/valuetrace-tui/` too if you used session memory. The engine does not
 depend on the terminal app.

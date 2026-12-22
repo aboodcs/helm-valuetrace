@@ -15,7 +15,7 @@
 [Try it in 60 seconds](#try-it-in-60-seconds) ·
 [Video tour](#video-tour) ·
 [Features](#features) ·
-[Compared with other tools](#compared-with-other-tools) ·
+[Which command?](#which-command-do-i-need) ·
 [Docs](#documentation) ·
 [FAQ](#faq)
 
@@ -52,10 +52,21 @@ contacts a cluster. Secrets are hidden by default.
 ## Install
 
 You need **Python 3.10 or newer** on **Linux** (macOS should work but is not tested yet). **Helm 3 or 4** is needed only for the
-unused-values check (it runs `helm template`). The command-line tool is on PyPI
-(`pip install helm-valuetrace`); the terminal app is not, so the options below install from GitHub.
+unused-values check (it runs `helm template`).
 
-**Option 1: clone and install.** Recommended, because it includes the demo chart used below.
+**Option 1: the command-line tool from PyPI.** The quickest start:
+
+```bash
+pip install helm-valuetrace
+helm-valuetrace CHART -f values-prod.yaml      # where each value comes from
+```
+
+`pip install helm-valuetrace` installs only the `helm-valuetrace` command. The terminal app and
+its `vt` shortcut are not on PyPI: they come with the Helm plugin (option 4), or from a clone
+(options 2 and 3).
+
+**Option 2: clone and install.** Recommended for the walkthrough, because it includes the demo
+chart used below.
 
 ```bash
 git clone https://github.com/aboodcs/helm-valuetrace.git
@@ -64,7 +75,7 @@ python3 -m venv .venv && . .venv/bin/activate
 pip install . ./tui
 ```
 
-**Option 2: install the commands for your user with [pipx](https://pipx.pypa.io).** No clone needed.
+**Option 3: install the commands for your user with [pipx](https://pipx.pypa.io).** No clone needed.
 
 ```bash
 pipx install "helm-valuetrace @ git+https://github.com/aboodcs/helm-valuetrace.git"
@@ -72,14 +83,22 @@ pipx inject --include-apps helm-valuetrace \
   "valuetrace-tui @ git+https://github.com/aboodcs/helm-valuetrace.git#subdirectory=tui"
 ```
 
-**Option 3: as a Helm plugin** (`helm valuetrace ...`), from a clone. It brings its own copy
+**Option 4: as a Helm plugin** (`helm valuetrace ...`), from a clone. It brings its own copy
 of everything, the terminal app included:
 
 ```bash
 ./install-local.sh            # remove it again with ./uninstall-local.sh
 helm valuetrace CHART -f values-prod.yaml      # where each value comes from
-helm valuetrace tui                            # the terminal app, full screen (q quits)
+helm valuetrace tui                            # the terminal app, full screen (Ctrl+Q quits)
+vt                                             # the same, shorter
 ```
+
+The plugin install also puts a small `vt` command in `~/.local/bin` (or in
+`$VALUETRACE_BIN_DIR`), so `vt` and `vt CHART -f FILE` work from any folder. It never replaces
+a `vt` that is not its own, and `./uninstall-local.sh` removes it. After
+`helm plugin uninstall valuetrace`, a `vt` left behind says how to remove it. VirusTotal's
+command-line tool is also called `vt`: if one is on your PATH, the plugin leaves it alone and
+you use `helm valuetrace tui` instead.
 
 Or let Helm fetch it from GitHub. Helm 4 checks plugin signatures and a Git source has
 none, so it needs `--verify=false`; Helm 3 has no such flag, so leave it out there:
@@ -92,7 +111,7 @@ helm plugin update valuetrace                  # later, to get the newest versio
 
 Check the install with `helm-valuetrace --version` and `valuetrace-tui --check`.
 You can also download the code as a ZIP from the green **Code** button on GitHub, unpack it, and
-follow option 1 from the unpacked folder.
+follow option 2 from the unpacked folder.
 
 ## Try it in 60 seconds
 
@@ -183,7 +202,7 @@ pipeline stops before a broken value reaches production.
 
 Everything on one screen, driven by the keyboard. Run `valuetrace-tui CHART -f FILE`, or just
 `valuetrace-tui` to pick a chart and its files. With the Helm plugin, the same is
-`helm valuetrace tui` (and `helm valuetrace tui CHART -f FILE`).
+`helm valuetrace tui` (and `helm valuetrace tui CHART -f FILE`), or just `vt`.
 
 | Key | View | What you see |
 | --- | --- | --- |
@@ -235,17 +254,21 @@ one part of the values, for scripts and CI jobs.
 `render-check`, `impact`, `diagnose`, `whynot` and `autopsy` go deeper into rendered output and
 into what a values change does. See [docs/advanced.md](https://github.com/aboodcs/helm-valuetrace/blob/main/docs/advanced.md).
 
-## Compared with other tools
+## Which command do I need?
 
-Helm ValueTrace works on the **values**, before anything is deployed. It complements these
-well-known tools rather than replacing them:
+| I want to | Command |
+| --- | --- |
+| Find who set a value, and what it replaced | `helm-valuetrace CHART -f values-prod.yaml --explain image.tag` |
+| See only the values that were overridden | `helm-valuetrace CHART -f values-prod.yaml --only-overridden` |
+| Catch a typo such as `imaage` before deploying | `helm-valuetrace CHART -f values-prod.yaml --strict-unknown` |
+| Block `--set` overrides in CI | `helm-valuetrace CHART -f values-prod.yaml --deny-cli-overrides` |
+| Find values that change nothing in the chart | `vt CHART -f values-prod.yaml --usage` |
+| Stop the pipeline when there is a problem | `vt CHART -f values-prod.yaml --report --fail-on warning` |
+| Browse everything on one screen | `vt CHART -f values-prod.yaml` |
 
-| Tool | What it answers | How ValueTrace differs |
-| --- | --- | --- |
-| `helm template` / `helm get values` | The final rendered output or the final values | Shows **how** each value got there (file, line, what it replaced) and which ones change nothing |
-| [helm-diff](https://github.com/databus23/helm-diff) | What an upgrade would change in the rendered objects of a release in the cluster | Needs no cluster; explains the change at the level of values and their sources |
-| [helm-docs](https://github.com/norwoodj/helm-docs) | Documentation of a chart's `values.yaml` | Checks *your* values against the chart: unknown keys, typos, unused values, type changes |
-| [kubeconform](https://github.com/yannh/kubeconform) | Whether rendered manifests match the Kubernetes schemas | Finds mistakes that render into valid YAML anyway, such as `country: NO` becoming `false` |
+`--strict-unknown`, `--deny-cli-overrides` and `--fail-on` exit with status **2** when they
+find something, so a CI job stops there. The `vt` commands need the terminal app
+([install options](#install) 2, 3 or 4).
 
 ## Safety
 
