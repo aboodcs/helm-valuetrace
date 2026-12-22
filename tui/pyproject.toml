@@ -13,10 +13,11 @@ classifiers = [
     "Programming Language :: Python :: 3",
     "Topic :: Software Development :: Build Tools",
 ]
-# The ValueTrace engine (helm-valuetrace >=0.2.0,<0.3) is intentionally NOT listed
-# here: it is not published on PyPI. It lives in the parent folder of this repository;
-# install it first (`pip install -e .` in the repository root), then this package
-# (`pip install -e "tui[dev]"`). valuetrace-tui checks for a compatible engine at startup.
+# The ValueTrace engine is not listed as a dependency. valuetrace-tui accepts any 0.3.0
+# pre-release of helm-valuetrace (0.3.0a1 ... 0.3.0rc6.devN) that has the functions it uses,
+# and checks this at startup (`valuetrace-tui --check`). Install it first:
+# `pip install helm-valuetrace` (on PyPI), or for development `pip install -e .` in the
+# repository root, then this package (`pip install -e "tui[dev]"`).
 dependencies = [
     "textual>=8.2.8,<9",
     "PyYAML>=6.0,<8.0",  # the same range as the engine

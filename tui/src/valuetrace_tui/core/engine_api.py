@@ -29,11 +29,11 @@ from dataclasses import dataclass
 PRERELEASE_LINE = (0, 3, 0)
 SUPPORTED_TEXT = "0.3.0 pre-releases"
 INSTALL_HINT = (
-    "Install the ValueTrace engine (helm-valuetrace 0.3.0 pre-release) first.\n"
-    "From a checkout of this repository (run in its root folder):\n"
-    "  pip install .            (or: pip install -e .  for development)\n"
-    "then install the TUI:\n"
-    "  pip install ./tui"
+    "Install the ValueTrace engine (helm-valuetrace, a 0.3.0 pre-release) in the same\n"
+    "Python environment as valuetrace-tui:\n"
+    "  pip install helm-valuetrace\n"
+    "For development, from a checkout of this repository (run in its root folder):\n"
+    "  pip install -e . -e ./tui"
 )
 
 try:  # pragma: no cover - exercised implicitly by every test
