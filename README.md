@@ -51,8 +51,17 @@ contacts a cluster. Secrets are hidden by default.
 
 ## Install
 
-You need **Python 3.10 or newer** on **Linux** (macOS should work but is not tested yet). **Helm 3 or 4** is needed only for the
-unused-values check (it runs `helm template`).
+You need **Python 3.10 or newer** on **Linux** (macOS should work but is not tested yet).
+**Helm 3 or 4** is needed for:
+
+- the unused-values check: `--usage`, the Unused view, and the "used in" part of `--where`
+  (they run `helm template`);
+- the Helm plugin (`helm valuetrace ...`) and its `vt` command;
+- the advanced commands `render-check`, `impact`, `diagnose`, `whynot` and `autopsy` (without
+  Helm they stop with status 3 and say `INCONCLUSIVE`).
+
+Everything else works without Helm, and then follows Helm 3 rules unless you pass
+`--helm-major-version 4`.
 
 **Option 1: the command-line tool from PyPI.** The quickest start:
 
@@ -109,7 +118,15 @@ helm plugin install https://github.com/aboodcs/helm-valuetrace                  
 helm plugin update valuetrace                  # later, to get the newest version
 ```
 
-Check the install with `helm-valuetrace --version` and `valuetrace-tui --check`.
+Check the install:
+
+| You installed | Check with |
+| --- | --- |
+| Option 1, pip | `helm-valuetrace --version` |
+| Option 2, clone (with its virtualenv active) | `helm-valuetrace --version` and `valuetrace-tui --check` |
+| Option 3, pipx | `helm-valuetrace --version` and `vt --check` |
+| Option 4, Helm plugin | `helm valuetrace --version` and `vt --check` (or `helm valuetrace tui --check`) |
+
 You can also download the code as a ZIP from the green **Code** button on GitHub, unpack it, and
 follow option 2 from the unpacked folder.
 
@@ -322,14 +339,20 @@ yet. On Windows, use WSL.
 
 ## Troubleshooting
 
-| Symptom | Fix |
+| Message or symptom | Fix |
 | --- | --- |
-| `valuetrace-tui` says the engine is missing or incompatible | Install the engine first (`pip install .` in the repository root), then run `valuetrace-tui --check`. |
-| `valuetrace-tui` says it needs an interactive terminal | Run it in a real terminal, or use `--report`, `--usage` or `--where`. |
-| A chart "cannot be rendered" in `--usage` | Run `helm template CHART -f ...` yourself; if Helm fails, ValueTrace cannot render it either. |
-| The wrong Helm version is used | Set `HELM_BIN=/path/to/helm`, or pass `--helm-major-version 3` or `4`. |
-| `valuetrace-tui`: `Not a directory ... chart archives are not supported` | Unpack the `.tgz` and pass the folder, or use `helm-valuetrace`, which reads archives. |
-| Python is too old | Python 3.10 or newer is required. |
+| `valuetrace-tui` or `vt`: `ValueTrace engine not importable (ModuleNotFoundError: No module named 'helm_valuetrace')` | Install the engine in the same environment: `pip install helm-valuetrace`. For development, from a clone: `pip install -e . -e ./tui`. Then run `valuetrace-tui --check`. |
+| `vt: command not found` after the plugin install, which said `vt: ... is not on your PATH` | Add the folder as the install says (`echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.profile`, then open a new terminal), or use `helm valuetrace tui`. |
+| `vt` opens another program, such as VirusTotal's. The install said `vt: another program called vt is on your PATH (...), perhaps VirusTotal's` | ValueTrace left that program alone. Use `helm valuetrace tui`. |
+| `vt: the Helm ValueTrace plugin is not installed, so there is nothing to open.` | The plugin was removed with `helm plugin uninstall`. Install it again, or delete the shortcut with the `rm` command that `vt` prints. |
+| `valuetrace-tui: command not found` (or `vt`) after `pip install helm-valuetrace` | PyPI has only the command-line tool. Add the terminal app to the same environment with `pip install "valuetrace-tui @ git+https://github.com/aboodcs/helm-valuetrace.git#subdirectory=tui"`, or use install option 2, 3 or 4. |
+| `valuetrace-tui needs an interactive terminal (stdin and stdout must be a TTY).` | Run it in a real terminal, or use `--report`, `--usage` or `--where`, which print text. |
+| `Cannot map values: The chart could not be rendered: Error: ...` | Run `helm template CHART -f ...` yourself and fix the error it shows: ValueTrace renders with the same Helm. |
+| `Cannot map values: Helm is not installed, so values cannot be rendered.` | Install Helm 3 or 4, or point `HELM_BIN` at it. |
+| The wrong Helm version is used: `valuetrace-tui CHART --report` shows `Helm: v4.3.0` but you deploy with Helm 3, or `Error: Cannot determine configured Helm version` | Set `HELM_BIN=/path/to/helm`, or pass `--helm-major-version 3` or `4` (to `helm-valuetrace` and to the terminal app). |
+| `Cannot analyze: Not a directory: chart-1.0.0.tgz (chart archives are not supported in this preview)` | Unpack it (`tar xzf chart-1.0.0.tgz`) and pass the folder, or use `helm-valuetrace`, which reads archives. |
+| Helm 4: `Error: plugin source does not support verification. Use --verify=false to skip verification` | A Git source has no signature: add `--verify=false`. Helm 3 has no such flag. |
+| pip: `Ignored the following versions that require a different python version: ... Requires-Python >=3.10` | Python 3.10 or newer is required. Check with `python3 --version`. |
 
 More: [docs/engine-cli.md](https://github.com/aboodcs/helm-valuetrace/blob/main/docs/engine-cli.md#troubleshooting).
 

@@ -323,9 +323,15 @@ ValueTrace returns deterministic exit codes for CI/CD automation:
 
 ## Troubleshooting
 
+The [README troubleshooting table](https://github.com/aboodcs/helm-valuetrace#troubleshooting)
+covers the terminal app, `vt`, Helm versions and installing. Three that concern this engine:
+
 ### Python version is too old
 
-ValueTrace requires Python 3.10+. If `python3 --version` is 3.9 or older, install Python 3.10+ or run ValueTrace in a supported virtual environment.
+ValueTrace requires Python 3.10 or newer. On an older Python, pip says
+`Ignored the following versions that require a different python version: ... Requires-Python >=3.10`.
+Check with `python3 --version`, then install Python 3.10 or newer, or use a virtual environment
+that has it.
 
 ### Plugin installed but command is unavailable
 
@@ -336,11 +342,14 @@ helm plugin list
 helm valuetrace --version
 ```
 
-If missing, reinstall using `./install-local.sh`.
+If missing, reinstall using `./install-local.sh`. With Helm 4, a Git source needs
+`helm plugin install https://github.com/aboodcs/helm-valuetrace --verify=false`.
 
 ### Chart directory error
 
-ValueTrace requires a local chart directory or packaged archive containing `Chart.yaml`. Verify that the specified path points directly to the chart root.
+`Error: Chart.yaml not found in: PATH. Give the folder that contains Chart.yaml, or a packaged .tgz chart`
+(exit status 3). Give the chart's root folder, the one that contains `Chart.yaml`, or a packaged
+`.tgz` chart.
 
 ---
 
