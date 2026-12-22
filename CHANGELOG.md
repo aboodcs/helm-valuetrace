@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `pip install helm-valuetrace` no longer installs the Helm plugin's own files. Its `valuetrace`
+  launcher failed with `No module named 'helm_valuetrace'` outside an activated environment, and
+  `plugin.yaml`, `requirements.txt` and `scripts/` were left in the environment. Use the
+  `helm-valuetrace` command. The Helm plugin and the source archive are unchanged.
 - `helm valuetrace tui [CHART] [-f FILE]...` opens the terminal app from the Helm plugin. The
   plugin installs its own copy of the terminal app and its dependency (`requirements-tui.txt`).
   A chart folder named `tui` is still reachable as `./tui`.
