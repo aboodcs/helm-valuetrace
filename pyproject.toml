@@ -1,6 +1,6 @@
 [project]
 name = "helm-valuetrace"
-version = "0.3.0rc6.dev16"
+version = "0.3.0rc6.dev17"
 description = "Trace, validate, and compare values used by Helm charts"
 readme = "README.md"
 license = "MIT"
@@ -56,9 +56,6 @@ where = ["src"]
 helm_valuetrace = ["py.typed"]
 
 [tool.setuptools.data-files]
-"." = ["plugin.yaml", "requirements.txt"]
-"scripts" = ["scripts/install.sh"]
-"bin" = ["bin/valuetrace"]
 "share/helm-valuetrace/examples/investigation" = [
     "examples/investigation/before.yaml",
     "examples/investigation/after-selector.yaml",
