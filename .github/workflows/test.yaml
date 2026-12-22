@@ -98,7 +98,8 @@ jobs:
       - name: Terminal app suite, including the pseudo-terminal tests
         working-directory: tui
         run: HELM_BIN="$(command -v helm)" python -m pytest
-  # The install command from the README, run against the public repository.
+  # The README's install command, from GitHub, pinned to the commit being tested: without
+  # --version Helm takes the default branch, which may not have this commit's changes yet.
   plugin-from-github:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -124,9 +125,11 @@ jobs:
       - name: Install the plugin from GitHub
         env:
           FLAGS: ${{ matrix.flags }}
+          REPOSITORY: ${{ github.repository }}
+          COMMIT: ${{ github.sha }}
         run: |
           helm version --short
-          helm plugin install https://github.com/aboodcs/helm-valuetrace $FLAGS
+          helm plugin install "https://github.com/$REPOSITORY" --version "$COMMIT" $FLAGS
           helm plugin list
           helm plugin list | grep valuetrace
       - name: Use the plugin
@@ -137,9 +140,11 @@ jobs:
           helm valuetrace . -f prod.yaml --explain image.tag | tee /tmp/out.txt
           grep -q 'prod.yaml:4' /tmp/out.txt
           helm valuetrace tui --check
+          "$HOME/.local/bin/vt" --check
       - name: Update and remove the plugin
         run: |
           helm plugin update valuetrace
           helm valuetrace --version
           helm plugin uninstall valuetrace
           if helm plugin list | grep valuetrace; then exit 1; fi
+          if "$HOME/.local/bin/vt" --check; then exit 1; fi
