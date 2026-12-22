@@ -15,7 +15,7 @@
 [Try it in 60 seconds](#try-it-in-60-seconds) ·
 [Video tour](#video-tour) ·
 [Features](#features) ·
-[Compared with other tools](#compared-with-other-tools) ·
+[Which command?](#which-command-do-i-need) ·
 [Docs](#documentation) ·
 [FAQ](#faq)
 
@@ -254,17 +254,21 @@ one part of the values, for scripts and CI jobs.
 `render-check`, `impact`, `diagnose`, `whynot` and `autopsy` go deeper into rendered output and
 into what a values change does. See [docs/advanced.md](https://github.com/aboodcs/helm-valuetrace/blob/main/docs/advanced.md).
 
-## Compared with other tools
+## Which command do I need?
 
-Helm ValueTrace works on the **values**, before anything is deployed. It complements these
-well-known tools rather than replacing them:
+| I want to | Command |
+| --- | --- |
+| Find who set a value, and what it replaced | `helm-valuetrace CHART -f values-prod.yaml --explain image.tag` |
+| See only the values that were overridden | `helm-valuetrace CHART -f values-prod.yaml --only-overridden` |
+| Catch a typo such as `imaage` before deploying | `helm-valuetrace CHART -f values-prod.yaml --strict-unknown` |
+| Block `--set` overrides in CI | `helm-valuetrace CHART -f values-prod.yaml --deny-cli-overrides` |
+| Find values that change nothing in the chart | `vt CHART -f values-prod.yaml --usage` |
+| Stop the pipeline when there is a problem | `vt CHART -f values-prod.yaml --report --fail-on warning` |
+| Browse everything on one screen | `vt CHART -f values-prod.yaml` |
 
-| Tool | What it answers | How ValueTrace differs |
-| --- | --- | --- |
-| `helm template` / `helm get values` | The final rendered output or the final values | Shows **how** each value got there (file, line, what it replaced) and which ones change nothing |
-| [helm-diff](https://github.com/databus23/helm-diff) | What an upgrade would change in the rendered objects of a release in the cluster | Needs no cluster; explains the change at the level of values and their sources |
-| [helm-docs](https://github.com/norwoodj/helm-docs) | Documentation of a chart's `values.yaml` | Checks *your* values against the chart: unknown keys, typos, unused values, type changes |
-| [kubeconform](https://github.com/yannh/kubeconform) | Whether rendered manifests match the Kubernetes schemas | Finds mistakes that render into valid YAML anyway, such as `country: NO` becoming `false` |
+`--strict-unknown`, `--deny-cli-overrides` and `--fail-on` exit with status **2** when they
+find something, so a CI job stops there. The `vt` commands need the terminal app
+([install options](#install) 2, 3 or 4).
 
 ## Safety
 

@@ -14,6 +14,7 @@
   VirusTotal's command-line tool is also called `vt`: when any `vt` that is not ours is on PATH,
   the plugin does not create one and says so; the install still succeeds. When the folder is not
   on PATH, the install prints the line that adds it.
+- README: a "Which command do I need?" table replaces the comparison with other tools.
 - README: `pip install helm-valuetrace` is now install option 1, with a note that it installs
   only the `helm-valuetrace` command; the terminal app and `vt` come with the Helm plugin.
 - CI: the plugin-from-GitHub job installs the commit being tested (`--version <commit>`), not
