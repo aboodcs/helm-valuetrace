@@ -2,7 +2,8 @@
 
 The current version is a **preview** of V3: `0.3.0rc6.dev17` in Python and
 `0.3.0-rc.6.dev17` in the Helm plugin metadata. The terminal app has its own version,
-`0.2.0a3`. There is no tagged 0.3.0 release yet; keys, output and wording may still change.
+`0.2.0a3`. Every 0.3.0 version so far is a pre-release: keys, output and wording may still
+change before 1.0.
 
 | Surface | Identifier |
 | --- | --- |
@@ -14,7 +15,17 @@ The current version is a **preview** of V3: `0.3.0rc6.dev17` in Python and
 These package and plugin strings describe the same build in their own version grammars.
 V3 does not mean semantic version 3.0.0 or stable APIs. `helm-valuetrace --version`,
 `helm valuetrace --version` and `valuetrace-tui --version` print the installed versions.
-The previous release is `v0.2.0` (see the [changelog](../CHANGELOG.md)).
+
+## Releases
+
+| Version | Git tag | GitHub | PyPI |
+| --- | --- | --- | --- |
+| 0.3.0rc6.dev17 | `v0.3.0rc6.dev17` | pre-release, 2026-12-22 | yes |
+| 0.3.0rc6.dev16 | `v0.3.0rc6.dev16` | pre-release, 2026-12-22 | yes |
+| 0.3.0rc6.dev15 | `v0.3.0rc6.dev15` | pre-release, 2026-12-22 | no |
+
+Versions before 0.3.0rc6.dev15, including 0.2.0, were never tagged or published as releases.
+See the [changelog](../CHANGELOG.md).
 
 ## Historical pilot builds
 
