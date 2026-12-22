@@ -38,11 +38,11 @@ ROWS = {
     "--redact-pattern": (f"{REPORT} --redact-pattern tag*", 0, r"image\.tag +<?redacted", REPORT),
     "--redact-path": (f"{REPORT} --redact-path image.tag", 0, r"image\.tag +<?redacted", REPORT),
     "--no-redact": (f"{REPORT} --set db.password=CANARY --no-redact", 0, "CANARY", REPORT),
-    "--helm-major": (
-        f"{REPORT} -f TWO --helm-major 4",
+    "--helm-major-version": (
+        f"{REPORT} -f TWO --helm-major-version 4",
         0,
         "second",
-        f"{REPORT} -f TWO --helm-major 3",
+        f"{REPORT} -f TWO --helm-major-version 3",
     ),
     "--fail-on": (f"{REPORT} -f BAD --fail-on error", 2, "port", REPORT),
     "--usage": (USAGE, 0, "(?i)not seen|unused", None),
@@ -127,3 +127,16 @@ def test_wrong_options_say_the_fix_and_never_repeat_input(capsys, words, fix):
     """Status 1, not argparse's 2: 2 means that problems were found in the chart."""
     code, text = run(capsys, words)
     assert code == 1 and fix in text and "hunter2" not in text
+
+
+@pytest.mark.parametrize("spelling", ["--helm-major-version", "--helm-major"])
+@pytest.mark.parametrize("major", [3, 4])
+def test_helm_major_version_has_the_engines_name_and_keeps_the_old_one(spelling, major):
+    """The README documents --helm-major-version, the engine's name; --helm-major still works."""
+    args = cli.build_parser().parse_args([CHART, spelling, str(major)])
+    assert args.helm_major == major
+
+
+def test_helm_major_version_rejects_other_versions(capsys):
+    code, text = run(capsys, [CHART, "--report", "--helm-major-version", "5"])
+    assert code == 1 and "Use one of: 3, 4" in text

@@ -84,7 +84,13 @@ def build_parser() -> argparse.ArgumentParser:
         "--no-redact", action="store_true", help="show sensitive values (a warning stays visible)"
     )
     p.add_argument(
-        "--helm-major", type=int, choices=(3, 4), help="override Helm major version detection"
+        "--helm-major-version",
+        "--helm-major",
+        dest="helm_major",
+        type=int,
+        choices=(3, 4),
+        help="follow the rules of Helm 3 or 4 (same option as helm-valuetrace); "
+        "default: the version of HELM_BIN, else of helm on PATH",
     )
     p.add_argument("--analyze", action="store_true", help="analyze immediately when CHART is given")
     p.add_argument(

@@ -135,7 +135,7 @@ def build_diagnostics(analysis: Analysis) -> list[Diagnostic]:
                 analysis.helm.note or "Helm major version could not be determined.",
                 "Helm 3 and Helm 4 treat null defaults differently. Resolution assumed "
                 "Helm 3 semantics, the same as the command line. "
-                "Use --helm-major 3|4 or install helm to be explicit.",
+                "Use --helm-major-version 3|4 or install helm to be explicit.",
             )
         )
     if analysis.subcharts_all:
