@@ -89,7 +89,7 @@ CLI: list[Chapter] = [
                  "pip install . ./tui"])),
         Step("Let's check it. The engine prints its version, and the terminal app confirms that "
              "it found a compatible engine. We are ready.",
-             run="helm-valuetrace --version && valuetrace-tui --check"),
+             run="helm-valuetrace --version && vt --check"),
     ]),
     ("The demo chart", [
         Step("We start with the demo chart that comes with the tool: a small web shop. These are "
@@ -206,16 +206,16 @@ CLI: list[Chapter] = [
         Step("Now the second big question: which values does the chart never use? --usage "
              "renders the chart with your own helm template, and follows every value into the "
              "rendered Kubernetes objects.",
-             run="valuetrace-tui . -f prod.yaml --usage --no-session"),
+             run="vt . -f prod.yaml --usage --no-session"),
         Step("image.tag ends up in the Deployment's container image. replicaCount in "
              "spec.replicas. And three values are NOT SEEN: country, the imaage typo, and "
              "legacyFlag. Changing them changes nothing in the output.",
-             run="valuetrace-tui . -f prod.yaml --usage --no-session"),
+             run="vt . -f prod.yaml --usage --no-session"),
         Step("--where gives both answers for one value: who set it, and exactly which "
              "Kubernetes field it reaches.",
-             run="valuetrace-tui . -f prod.yaml --where image.tag --no-session"),
+             run="vt . -f prod.yaml --where image.tag --no-session"),
         Step("And --fail-on-unused turns dead values into a failing exit code.",
-             run="valuetrace-tui . -f prod.yaml --usage --fail-on-unused --no-session "
+             run="vt . -f prod.yaml --usage --fail-on-unused --no-session "
                  '> /dev/null; echo "exit code: $?"'),
     ]),
     ("What is wrong?", [
@@ -223,10 +223,10 @@ CLI: list[Chapter] = [
              "each problem in plain English, with a fix. country changes type, from a string to "
              "a boolean. imaage is unknown. And NO is read as false: quote it, if you meant the "
              "text.",
-             run="valuetrace-tui . -f prod.yaml --report --no-session"),
+             run="vt . -f prod.yaml --report --no-session"),
         Step("--fail-on warning exits with code two when a problem is found. It works in any "
              "CI system.",
-             run='valuetrace-tui . -f prod.yaml --report --fail-on warning --no-session '
+             run='vt . -f prod.yaml --report --fail-on warning --no-session '
                  '> /dev/null; echo "exit code: $?"'),
     ]),
     ("Compare two setups", [
@@ -248,7 +248,7 @@ CLI: list[Chapter] = [
              cwd=".", big=True),
         Step("The usage check renders the chart more than eighty times, testing groups of "
              "values, and it still finishes in seconds.",
-             run="valuetrace-tui cert-manager -f cert-manager-prod.yaml --usage --no-session "
+             run="vt cert-manager -f cert-manager-prod.yaml --usage --no-session "
                  "| tail -6", cwd=".", big=True),
     ]),
     ("As a Helm plugin", [
@@ -298,8 +298,8 @@ CLI: list[Chapter] = [
              card=("Try it today", ["github.com/aboodcs/helm-valuetrace",
                                     "Free and open source  ·  MIT license"], [
                  "helm-valuetrace CHART -f values.yaml",
-                 "valuetrace-tui CHART -f values.yaml --usage",
-                 "valuetrace-tui CHART -f values.yaml --report"])),
+                 "vt CHART -f values.yaml --usage",
+                 "vt CHART -f values.yaml --report"])),
     ]),
 ]  # fmt: skip
 
@@ -310,14 +310,14 @@ TUI: list[Chapter] = [
              "puts every answer on one screen: every value with its history, the unused values, "
              "the problems, and the files. Each one is a single key away. Let's take the full "
              "tour.",
-             card=("The terminal app", ["valuetrace-tui: every answer on one screen",
+             card=("The terminal app", ["vt: every answer on one screen",
                                         "Five views  ·  one key each"], [])),
     ]),
     ("Choose a chart", [
         Step("Start it with no arguments. Step one: choose your chart. Type the chart folder, "
              "or pick one that the app found near you. There is also a built-in demo chart "
              "that is safe to explore.",
-             launch="valuetrace-tui", cwd="."),
+             launch="vt", cwd="."),
         Step("We type the name of our chart folder, and press Enter.",
              keys=list("shop") + [ENTER], label="shop  Enter"),
     ]),
@@ -461,7 +461,7 @@ TUI: list[Chapter] = [
     ("Tricky merges", [
         Step("Remember the tricky case from the layered example? Here it is in the app: a "
              "development file, a file that resets the whole service, and one that restores it.",
-             launch="valuetrace-tui chart -f development.yaml -f reset.yaml -f restore.yaml "
+             launch="vt chart -f development.yaml -f reset.yaml -f restore.yaml "
                     "--analyze --no-session", cwd="layered"),
         Step("The history explains it at a glance. Development set LoadBalancer. reset.yaml "
              "replaced the whole service with a string. So the chart's ClusterIP came back, and "
@@ -472,7 +472,7 @@ TUI: list[Chapter] = [
     ("A real chart", [
         Step("On a real chart, cert-manager, with over two hundred values, the same screens "
              "open in a moment.",
-             launch="valuetrace-tui cert-manager -f cert-manager-prod.yaml --analyze "
+             launch="vt cert-manager -f cert-manager-prod.yaml --analyze "
                     "--no-session", cwd=".", big=True),
         Step("View two renders the chart dozens of times, and lists the values that change "
              "nothing in this setup.",
@@ -483,7 +483,7 @@ TUI: list[Chapter] = [
     ("Safety", [
         Step("Secrets are hidden everywhere. If you start the app with --no-redact, a REDACTION "
              "OFF warning stays on the screen the whole time, so you never share it by accident.",
-             launch="valuetrace-tui . -f prod.yaml --analyze --no-redact --no-session"),
+             launch="vt . -f prod.yaml --analyze --no-redact --no-session"),
         Step("The app remembers your last chart and the order of your files, never the values. "
              "--no-session turns that off, and --clear-session deletes it. Press q to quit.",
              keys=["q"], label="q"),
@@ -495,7 +495,7 @@ TUI: list[Chapter] = [
              "and open source. Try it on your own charts today.",
              card=("Try it today", ["github.com/aboodcs/helm-valuetrace",
                                     "Free and open source  ·  MIT license"], [
-                 "valuetrace-tui", "valuetrace-tui CHART -f values.yaml"])),
+                 "vt", "vt CHART -f values.yaml"])),
     ]),
 ]  # fmt: skip
 TOURS = {"cli": ("The command-line tour", CLI), "tui": ("The terminal-app tour", TUI)}
@@ -883,7 +883,7 @@ def build(tour: str, gif_from: list | None = None) -> Path:
         elif step.launch:
             if term:
                 term.close()
-            title = "valuetrace-tui"
+            title = "vt"
             for upto in range(0, len(step.launch) + 1, max(1, len(step.launch) // 16)):
                 visual.append((typed(step.launch, upto), 1 / FPS * 2))
             term = Terminal(step.launch.split(), folder(step.cwd))
