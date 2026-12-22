@@ -1,5 +1,9 @@
 # Install and uninstall this pilot
 
+> **History.** This page belongs to the rc1 pilot kit (`0.3.0rc1`), which was never released.
+> It is kept as a record and does not describe the current version: see the
+> [README](../../README.md).
+
 Run from the transferred bundle root. Use new directories; leave existing Python
 environments and global Helm plugins alone. The tested runtime profile is Linux
 x86_64, CPython 3.12.3, Helm 4.3.0. Python/venv and Helm must already be installed.

@@ -1,5 +1,9 @@
 # Start here — ValueTrace external pilot
 
+> **History.** This page belongs to the rc1 pilot kit (`0.3.0rc1`), which was never released.
+> It is kept as a record and does not describe the current version: see the
+> [README](../../README.md).
+
 For DevOps and Platform engineers debugging a **local Helm chart**: ValueTrace
 shows where values came from and what changed in rendered resources. It can flag
 two static risks, test a Boolean change, and reduce a reproducible warning.

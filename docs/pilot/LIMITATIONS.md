@@ -1,5 +1,9 @@
 # Supported scope and limitations
 
+> **History.** This page belongs to the rc1 pilot kit (`0.3.0rc1`), which was never released.
+> It is kept as a record and does not describe the current version: see the
+> [README](../../README.md).
+
 - Tested pilot: Linux x86_64, CPython 3.12.3, Helm 4.3.0. Other Python versions,
   Helm 3, platforms and architectures were not tested for this handoff. The
   package declares Python >=3.10; the bundled dependency wheels target 3.12/Linux.

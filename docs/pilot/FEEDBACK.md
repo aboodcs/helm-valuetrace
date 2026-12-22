@@ -1,5 +1,9 @@
 # Pilot feedback — one copy per engineer
 
+> **History.** This page belongs to the rc1 pilot kit (`0.3.0rc1`), which was never released.
+> It is kept as a record and does not describe the current version: see the
+> [README](../../README.md).
+
 Suggested cohort: 3–5 DevOps or Platform engineers. No external testing has yet
 been performed or claimed. Try the synthetic chart first, then optionally a
 supported local chart you are authorized to inspect. Do not upload company

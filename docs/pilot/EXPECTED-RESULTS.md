@@ -1,5 +1,9 @@
 # Expected results for the synthetic investigation
 
+> **History.** This page belongs to the rc1 pilot kit (`0.3.0rc1`), which was never released.
+> It is kept as a record and does not describe the current version: see the
+> [README](../../README.md).
+
 Run from `examples/investigation` after installing the bundle. The beginner guide
 and command guide contain the full commands. Add `--output json` to analyses for
 machine-readable, versioned evidence. Explanation also supports JSON.
