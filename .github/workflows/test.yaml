@@ -98,3 +98,48 @@ jobs:
       - name: Terminal app suite, including the pseudo-terminal tests
         working-directory: tui
         run: HELM_BIN="$(command -v helm)" python -m pytest
+  # The install command from the README, run against the public repository.
+  plugin-from-github:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { helm: 'v3.21.4', flags: '' }
+          - { helm: 'v4.3.0', flags: '--verify=false' }
+    steps:
+      - name: Install checksum-verified Helm
+        env:
+          HELM_VERSION: ${{ matrix.helm }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/helm"
+          cd "$RUNNER_TEMP/helm"
+          archive="helm-${HELM_VERSION}-linux-amd64.tar.gz"
+          curl --fail --location --retry 3 "https://get.helm.sh/$archive" -o "$archive"
+          curl --fail --location --retry 3 "https://get.helm.sh/$archive.sha256sum" -o "$archive.sha256sum"
+          sha256sum --check "$archive.sha256sum"
+          tar -xzf "$archive" linux-amd64/helm
+          echo "$RUNNER_TEMP/helm/linux-amd64" >> "$GITHUB_PATH"
+      - name: Install the plugin from GitHub
+        env:
+          FLAGS: ${{ matrix.flags }}
+        run: |
+          helm version --short
+          helm plugin install https://github.com/aboodcs/helm-valuetrace $FLAGS
+          helm plugin list
+          helm plugin list | grep valuetrace
+      - name: Use the plugin
+        run: |
+          cd "$(helm env HELM_PLUGINS)"
+          cd "$(dirname "$(find -L . -maxdepth 2 -name plugin.yaml | head -1)")"/tui/src/valuetrace_tui/demo/shop
+          helm valuetrace --version
+          helm valuetrace . -f prod.yaml --explain image.tag | tee /tmp/out.txt
+          grep -q 'prod.yaml:4' /tmp/out.txt
+          helm valuetrace tui --check
+      - name: Update and remove the plugin
+        run: |
+          helm plugin update valuetrace
+          helm valuetrace --version
+          helm plugin uninstall valuetrace
+          if helm plugin list | grep valuetrace; then exit 1; fi
