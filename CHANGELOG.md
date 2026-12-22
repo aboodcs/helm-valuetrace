@@ -2,10 +2,6 @@
 
 ## Unreleased
 
-- `pip install helm-valuetrace` no longer installs the Helm plugin's own files. Its `valuetrace`
-  launcher failed with `No module named 'helm_valuetrace'` outside an activated environment, and
-  `plugin.yaml`, `requirements.txt` and `scripts/` were left in the environment. Use the
-  `helm-valuetrace` command. The Helm plugin and the source archive are unchanged.
 - `vt`: a short command for the terminal app. The Helm plugin install puts it in
   `~/.local/bin` (or `$VALUETRACE_BIN_DIR`); it runs `helm valuetrace tui` with every argument,
   from any folder. It never replaces a `vt` that is not its own; `./uninstall-local.sh` removes
@@ -19,6 +15,27 @@
   only the `helm-valuetrace` command; the terminal app and `vt` come with the Helm plugin.
 - CI: the plugin-from-GitHub job installs the commit being tested (`--version <commit>`), not
   the default branch, and checks `vt` after install and after uninstall.
+
+## 0.3.0rc6.dev17 (2026-12-22)
+
+GitHub pre-release `v0.3.0rc6.dev17`; on PyPI.
+
+- `pip install helm-valuetrace` no longer installs the Helm plugin's own files. Its `valuetrace`
+  launcher failed with `No module named 'helm_valuetrace'` outside an activated environment, and
+  `plugin.yaml`, `requirements.txt` and `scripts/` were left in the environment. Use the
+  `helm-valuetrace` command. The Helm plugin and the source archive are unchanged.
+
+## 0.3.0rc6.dev16 (2026-12-22)
+
+GitHub pre-release `v0.3.0rc6.dev16`; the first version on PyPI. No changelog entry was written
+for it. Its commits added the Publish to PyPI workflow, Artifact Hub metadata, absolute image
+links in the README, and CI on every push to `main`.
+
+## 0.3.0rc6.dev15 (2026-12-22)
+
+GitHub pre-release `v0.3.0rc6.dev15` (commit `9499125`); not uploaded to PyPI. The three sections
+after this one are also part of it.
+
 - `helm valuetrace tui [CHART] [-f FILE]...` opens the terminal app from the Helm plugin. The
   plugin installs its own copy of the terminal app and its dependency (`requirements-tui.txt`).
   A chart folder named `tui` is still reachable as `./tui`.
@@ -43,9 +60,9 @@
   (it refuses to skip under GitHub Actions), and checks `helm valuetrace tui` after the
   plugin install.
 
-## Unreleased: merged lines
+## 0.3.0rc6.dev15: merged lines
 
-Not released yet: no tag. Two development lines were merged: the V3 engine (0.3.0rc6.dev15,
+Two development lines were merged: the V3 engine (0.3.0rc6.dev15,
 the base) and an earlier feature line, with the terminal app added on top. Every merge and fix
 is its own commit.
 
@@ -64,7 +81,7 @@ is its own commit.
   below), the global `path_text` escaping and the tests that need it, its installer and
   `bin/valuetrace` (they need a package build/index; the V3 engine's installer tests fail).
 - Safety gates (asserted in `tests/test_safety_gates.py`): no GitHub pull-request
-  integration ships (see Unreleased), no network listener is shipped.
+  integration ships (see 0.3.0rc6.dev15 above), no network listener is shipped.
 
 ### Fixed during the merge
 
@@ -102,7 +119,7 @@ Commit 6003efd; Helm 4.3.0 and 3.21.4; temporary Helm data/config/cache homes.
 These counts are of an internal tree. The public release does not contain 1338 of those
 engine tests: 24 test files (1244 tests) and 94 tests in shared files belonged to private
 pilot and GitHub App work that was never published. 411 tests were added later, and the PR
-integration tests were removed afterwards (see Unreleased for the current counts).
+integration tests were removed afterwards (see 0.3.0rc6.dev15 above).
 
 | Suite | Python 3.12.3 | Python 3.14.3 |
 |---|---|---|
@@ -121,7 +138,7 @@ integration tests were removed afterwards (see Unreleased for the current counts
 - `ruff` 0.16.8 (the CI version): clean. mypy: TUI clean; engine 153 errors, all present in
   the feature line or the V3 engine before the merge.
 
-## Unreleased (earlier staging step): engine + TUI in one repository
+## 0.3.0rc6.dev15: engine + TUI in one repository (earlier staging step)
 
 No engine behaviour changed in this step. The engine was still `helm-valuetrace` 0.2.0, commit `b498485`.
 
@@ -160,7 +177,7 @@ No engine behaviour changed in this step. The engine was still `helm-valuetrace`
 - Not verified: Python 3.10/3.11/3.13, macOS, `helm plugin install`, and the tests of the
   optional `tui/integration` patch.
 
-## 0.3.0rc6.dev15 (unapproved Task15B correctness candidate)
+## 0.3.0rc6.dev15: engine work before the release (unapproved Task15B correctness candidate)
 
 - Resolve VT15-001 at shared chart capture: apply bounded Helm directory ignore
   selection before both values/provenance resolution and rendering. Explicit
