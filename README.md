@@ -52,7 +52,8 @@ contacts a cluster. Secrets are hidden by default.
 ## Install
 
 You need **Python 3.10 or newer** on **Linux** (macOS should work but is not tested yet). **Helm 3 or 4** is needed only for the
-unused-values check (it runs `helm template`). Nothing is on PyPI yet; install from GitHub.
+unused-values check (it runs `helm template`). The command-line tool is on PyPI
+(`pip install helm-valuetrace`); the terminal app is not, so the options below install from GitHub.
 
 **Option 1: clone and install.** Recommended, because it includes the demo chart used below.
 

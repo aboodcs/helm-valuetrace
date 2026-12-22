@@ -1,13 +1,13 @@
 # Version identity
 
-The current version is a **preview** of V3: `0.3.0rc6.dev15` in Python and
-`0.3.0-rc.6.dev15` in the Helm plugin metadata. The terminal app has its own version,
+The current version is a **preview** of V3: `0.3.0rc6.dev16` in Python and
+`0.3.0-rc.6.dev16` in the Helm plugin metadata. The terminal app has its own version,
 `0.2.0a3`. There is no tagged 0.3.0 release yet; keys, output and wording may still change.
 
 | Surface | Identifier |
 | --- | --- |
-| Python metadata, module and console | `0.3.0rc6.dev15` (PEP 440) |
-| Helm plugin metadata | `0.3.0-rc.6.dev15` (SemVer) |
+| Python metadata, module and console | `0.3.0rc6.dev16` (PEP 440) |
+| Helm plugin metadata | `0.3.0-rc.6.dev16` (SemVer) |
 | Terminal app (`valuetrace-tui`) | `0.2.0a3` |
 | Product generation | V3 |
 
