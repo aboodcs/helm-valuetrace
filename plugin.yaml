@@ -1,5 +1,5 @@
 name: valuetrace
-version: 0.3.0-rc.6.dev17
+version: 0.3.0-rc.6.dev18
 usage: Trace, validate, and compare Helm values; `helm valuetrace tui` opens the terminal app
 description: Shows where final Helm values came from and detects configuration drift.
 ignoreFlags: false

@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+## 0.3.0rc6.dev18 (2026-12-22)
+
+- The terminal app (`valuetrace-tui`, `vt`, `helm valuetrace tui`) accepts
+  `--helm-major-version`, the same option name as `helm-valuetrace` and the README;
+  `--helm-major` still works.
+- When the engine is missing, the terminal app says `pip install helm-valuetrace`; the steps
+  for a checkout stay for development.
+- README: troubleshooting rows reproduced with the tool's exact messages (`vt`, the engine,
+  Helm 4 `--verify=false`, old Python and more), "Check the install" for each install
+  option, and exactly when Helm is needed.
+- Docs agree with the programs: keys (`Ctrl+Q` on the first screen), supported systems,
+  exit codes, the releases so far (`docs/versioning.md`), and this changelog now files
+  published changes under dev15, dev16 and dev17. `docs/pilot/` says it is a record.
+- `tests/test_docs_consistency.py` fails when versions differ between files, a link in the
+  docs is broken, or the docs show an option that a command does not accept.
 - `vt`: a short command for the terminal app. The Helm plugin install puts it in
   `~/.local/bin` (or `$VALUETRACE_BIN_DIR`); it runs `helm valuetrace tui` with every argument,
   from any folder. It never replaces a `vt` that is not its own; `./uninstall-local.sh` removes
