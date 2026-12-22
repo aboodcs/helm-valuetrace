@@ -20,3 +20,4 @@ case "$STATE" in
     echo 'Uninstalled ValueTrace.'
     ;;
 esac
+sh "$SOURCE_DIR/scripts/vt-launcher.sh" remove || :

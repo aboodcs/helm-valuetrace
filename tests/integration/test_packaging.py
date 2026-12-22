@@ -146,6 +146,7 @@ class TestPackagingArtifacts(unittest.TestCase):
                 "install-local.sh",
                 "uninstall-local.sh",
                 "scripts/install.sh",
+                "scripts/vt-launcher.sh",
                 "bin/valuetrace",
             ):
                 self.assertTrue(sdist.getmember(f"{prefix}/{relative}").mode & 0o111, relative)
@@ -203,6 +204,7 @@ class TestPackagingArtifacts(unittest.TestCase):
             "LICENSE",
             "bin/valuetrace",
             "scripts/install.sh",
+            "scripts/vt-launcher.sh",
             "scripts/install_state.py",
             "install-local.sh",
             "uninstall-local.sh",

@@ -27,6 +27,7 @@ dev = ["pytest>=8", "ruff>=0.4", "pyte>=0.8", "hypothesis>=6.100"]
 
 [project.scripts]
 valuetrace-tui = "valuetrace_tui.cli:main"
+vt = "valuetrace_tui.cli:main"
 
 [build-system]
 requires = ["setuptools>=77.0.3", "wheel"]
