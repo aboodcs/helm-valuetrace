@@ -19,7 +19,7 @@
 [Docs](#documentation) ·
 [FAQ](#faq)
 
-![A 30-second demo: where each value comes from, values the chart never uses, problems with fixes, the terminal app, and comparing two setups](docs/media/demo.gif)
+![A 30-second demo: where each value comes from, values the chart never uses, problems with fixes, the terminal app, and comparing two setups](https://raw.githubusercontent.com/aboodcs/helm-valuetrace/main/docs/media/demo.gif)
 
 </div>
 
@@ -44,7 +44,7 @@ Helm ValueTrace answers these three questions with one command. It merges the va
 like the Helm you have installed** (Helm 3 or Helm 4 rules), keeps the file and line of every
 assignment, and explains each problem in plain words.
 
-![How it works: your values files and flags go in; ValueTrace merges them like Helm, traces each assignment, checks for problems, tests what the chart uses, and hides secrets; out come the answers](docs/images/png/overview.png)
+![How it works: your values files and flags go in; ValueTrace merges them like Helm, traces each assignment, checks for problems, tests what the chart uses, and hides secrets; out come the answers](https://raw.githubusercontent.com/aboodcs/helm-valuetrace/main/docs/images/png/overview.png)
 
 It is **local and read-only**: it never changes your files, never reads your kubeconfig, and never
 contacts a cluster. Secrets are hidden by default.
@@ -118,10 +118,10 @@ demo chart, the examples and a real public chart. Every command and key press re
 
 | Tour | What it shows |
 | --- | --- |
-| **[The command line](docs/media/helm-valuetrace-cli-tour.mp4)** | Install, where values come from, layered files, every `--set` flag, Helm 3 vs Helm 4, CI policies, secrets, JSON, unused values, the report, `diff`, a real chart, the Helm plugin, and the advanced investigations |
-| **[The terminal app](docs/media/helm-valuetrace-tui-tour.mp4)** | Choosing a chart and files, the five views, filters, the tree, opening files, commands, comparing two setups, tricky merges, a real chart, and safety |
+| **[The command line](https://github.com/aboodcs/helm-valuetrace/blob/main/docs/media/helm-valuetrace-cli-tour.mp4)** | Install, where values come from, layered files, every `--set` flag, Helm 3 vs Helm 4, CI policies, secrets, JSON, unused values, the report, `diff`, a real chart, the Helm plugin, and the advanced investigations |
+| **[The terminal app](https://github.com/aboodcs/helm-valuetrace/blob/main/docs/media/helm-valuetrace-tui-tour.mp4)** | Choosing a chart and files, the five views, filters, the tree, opening files, commands, comparing two setups, tricky merges, a real chart, and safety |
 
-![The terminal app in action: the five views and the filter](docs/media/tui-preview.gif)
+![The terminal app in action: the five views and the filter](https://raw.githubusercontent.com/aboodcs/helm-valuetrace/main/docs/media/tui-preview.gif)
 
 ## Features
 
@@ -136,12 +136,12 @@ helm-valuetrace CHART -f values-prod.yaml --explain image.tag
 helm-valuetrace CHART -f values-prod.yaml --set replicaCount=7 --explain replicaCount
 ```
 
-![helm-valuetrace: every final value with the file and line that set it](docs/images/png/cli-trace.png)
+![helm-valuetrace: every final value with the file and line that set it](https://raw.githubusercontent.com/aboodcs/helm-valuetrace/main/docs/images/png/cli-trace.png)
 
 `--explain KEY` tells the full story of one value: every assignment in order, which ones were
 replaced, and the winner.
 
-![--explain: the chart default 1.25 is replaced by prod.yaml line 4](docs/images/png/cli-explain.png)
+![--explain: the chart default 1.25 is replaced by prod.yaml line 4](https://raw.githubusercontent.com/aboodcs/helm-valuetrace/main/docs/images/png/cli-explain.png)
 
 All of Helm's value flags work (`--set`, `--set-string`, `--set-json`, `--set-file`,
 `--set-literal`), including list indexes such as `list[1]=x` and escaped dots such as `a\.b=1`.
@@ -157,7 +157,7 @@ valuetrace-tui CHART -f values-prod.yaml --usage
 valuetrace-tui CHART -f values-prod.yaml --where image.tag
 ```
 
-![--usage: where each value ends up in the rendered objects, and the ones that are NOT SEEN](docs/images/png/usage.png)
+![--usage: where each value ends up in the rendered objects, and the ones that are NOT SEEN](https://raw.githubusercontent.com/aboodcs/helm-valuetrace/main/docs/images/png/usage.png)
 
 `--where KEY` answers both questions for one value: who sets it, and which Kubernetes field it
 ends up in.
@@ -173,7 +173,7 @@ valuetrace-tui CHART -f values-prod.yaml --report
 valuetrace-tui CHART -f values-prod.yaml --report --fail-on warning
 ```
 
-![--report: every value, who set it, and the problems with a plain explanation](docs/images/png/report.png)
+![--report: every value, who set it, and the problems with a plain explanation](https://raw.githubusercontent.com/aboodcs/helm-valuetrace/main/docs/images/png/report.png)
 
 **In CI**, `--fail-on warning` (or `error`) exits with status **2** when a problem is found, so the
 pipeline stops before a broken value reaches production.
@@ -195,12 +195,12 @@ Everything on one screen, driven by the keyboard. Run `valuetrace-tui CHART -f F
 `/` filters, `Enter` opens the file at the line that set the value, `Tab` moves to the details,
 `Esc` goes back, and `q` quits.
 
-![View 1, Values: every value on the left; on the right, the file and line that set the selected one, its history and where the chart uses it](docs/images/png/tui-values.png)
+![View 1, Values: every value on the left; on the right, the file and line that set the selected one, its history and where the chart uses it](https://raw.githubusercontent.com/aboodcs/helm-valuetrace/main/docs/images/png/tui-values.png)
 
 <table>
 <tr>
-<td><img src="docs/images/png/tui-unused.png" alt="View 2, Unused: the values that change nothing in the rendered chart"></td>
-<td><img src="docs/images/png/tui-problems.png" alt="View 3, Problems: each problem with why it matters and where it is"></td>
+<td><img src="https://raw.githubusercontent.com/aboodcs/helm-valuetrace/main/docs/images/png/tui-unused.png" alt="View 2, Unused: the values that change nothing in the rendered chart"></td>
+<td><img src="https://raw.githubusercontent.com/aboodcs/helm-valuetrace/main/docs/images/png/tui-problems.png" alt="View 3, Problems: each problem with why it matters and where it is"></td>
 </tr>
 <tr>
 <td align="center"><b>2 Unused</b></td>
@@ -217,7 +217,7 @@ before and after a pull request), with the winning source on each side.
 helm-valuetrace diff --before-chart CHART --after-chart CHART --after-values values-prod.yaml
 ```
 
-![diff: each changed key with its value and source before and after](docs/images/png/cli-diff.png)
+![diff: each changed key with its value and source before and after](https://raw.githubusercontent.com/aboodcs/helm-valuetrace/main/docs/images/png/cli-diff.png)
 
 ### 6. For scripts and other tools
 
@@ -232,7 +232,7 @@ one part of the values, for scripts and CI jobs.
 ### Advanced
 
 `render-check`, `impact`, `diagnose`, `whynot` and `autopsy` go deeper into rendered output and
-into what a values change does. See [docs/advanced.md](docs/advanced.md).
+into what a values change does. See [docs/advanced.md](https://github.com/aboodcs/helm-valuetrace/blob/main/docs/advanced.md).
 
 ## Compared with other tools
 
@@ -260,21 +260,21 @@ well-known tools rather than replacing them:
   `helm template`, which executes the chart's templates (functions such as `getHostByName` can
   make DNS lookups).
 
-Details: [SECURITY.md](SECURITY.md) and [docs/THREAT-MODEL.md](docs/THREAT-MODEL.md).
+Details: [SECURITY.md](https://github.com/aboodcs/helm-valuetrace/blob/main/SECURITY.md) and [docs/THREAT-MODEL.md](https://github.com/aboodcs/helm-valuetrace/blob/main/docs/THREAT-MODEL.md).
 
 ## Documentation
 
 | Topic | Page |
 | --- | --- |
-| Where a value comes from | [docs/guide/where-values-come-from.md](docs/guide/where-values-come-from.md) |
-| Unused values | [docs/guide/unused-values.md](docs/guide/unused-values.md) |
-| Problems and CI | [docs/guide/problems.md](docs/guide/problems.md) |
-| The terminal app | [docs/guide/terminal-app.md](docs/guide/terminal-app.md) |
-| Comparing two setups | [docs/guide/compare.md](docs/guide/compare.md) |
-| Every command, option and key | [docs/FEATURES.md](docs/FEATURES.md) |
-| Helm plugin and engine reference | [docs/engine-cli.md](docs/engine-cli.md) |
-| Advanced commands | [docs/advanced.md](docs/advanced.md) |
-| Where everything is in this repository | [docs/LAYOUT.md](docs/LAYOUT.md) |
+| Where a value comes from | [docs/guide/where-values-come-from.md](https://github.com/aboodcs/helm-valuetrace/blob/main/docs/guide/where-values-come-from.md) |
+| Unused values | [docs/guide/unused-values.md](https://github.com/aboodcs/helm-valuetrace/blob/main/docs/guide/unused-values.md) |
+| Problems and CI | [docs/guide/problems.md](https://github.com/aboodcs/helm-valuetrace/blob/main/docs/guide/problems.md) |
+| The terminal app | [docs/guide/terminal-app.md](https://github.com/aboodcs/helm-valuetrace/blob/main/docs/guide/terminal-app.md) |
+| Comparing two setups | [docs/guide/compare.md](https://github.com/aboodcs/helm-valuetrace/blob/main/docs/guide/compare.md) |
+| Every command, option and key | [docs/FEATURES.md](https://github.com/aboodcs/helm-valuetrace/blob/main/docs/FEATURES.md) |
+| Helm plugin and engine reference | [docs/engine-cli.md](https://github.com/aboodcs/helm-valuetrace/blob/main/docs/engine-cli.md) |
+| Advanced commands | [docs/advanced.md](https://github.com/aboodcs/helm-valuetrace/blob/main/docs/advanced.md) |
+| Where everything is in this repository | [docs/LAYOUT.md](https://github.com/aboodcs/helm-valuetrace/blob/main/docs/LAYOUT.md) |
 
 ## FAQ
 
@@ -307,11 +307,11 @@ yet. On Windows, use WSL.
 | `valuetrace-tui`: `Not a directory ... chart archives are not supported` | Unpack the `.tgz` and pass the folder, or use `helm-valuetrace`, which reads archives. |
 | Python is too old | Python 3.10 or newer is required. |
 
-More: [docs/engine-cli.md](docs/engine-cli.md#troubleshooting).
+More: [docs/engine-cli.md](https://github.com/aboodcs/helm-valuetrace/blob/main/docs/engine-cli.md#troubleshooting).
 
 ## Contributing
 
-Bug reports and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for the
+Bug reports and pull requests are welcome. See [CONTRIBUTING.md](https://github.com/aboodcs/helm-valuetrace/blob/main/CONTRIBUTING.md) for the
 development setup. In short:
 
 ```bash
@@ -323,9 +323,9 @@ ruff check . && ruff format --check .
 
 The pictures and the videos are made from the real programs by `scripts/make_screenshots.py`,
 `scripts/make_media.py`, `scripts/make_tours.py` and `scripts/make_demo_gif.py`. Release notes are in
-[CHANGELOG.md](CHANGELOG.md).
+[CHANGELOG.md](https://github.com/aboodcs/helm-valuetrace/blob/main/CHANGELOG.md).
 
 ## License
 
-[MIT](LICENSE). Made by Abdulrehman Abulaban. If Helm ValueTrace saved you an hour of
+[MIT](https://github.com/aboodcs/helm-valuetrace/blob/main/LICENSE). Made by Abdulrehman Abulaban. If Helm ValueTrace saved you an hour of
 debugging, a star on GitHub helps other people find it.
