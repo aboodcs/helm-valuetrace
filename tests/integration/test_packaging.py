@@ -3,7 +3,7 @@ Integration tests for packaging, wheel/sdist artifacts, and clean installation (
 
 Verifies:
 1. python -m build succeeds and generates wheel + sdist
-2. Wheel contains all package modules and plugin runtime assets
+2. Wheel contains all package modules and none of the Helm plugin's own files
 3. Sdist contains all source files and metadata
 4. Clean wheel installation into a virtualenv works
 5. Clean sdist installation into a virtualenv works
@@ -184,13 +184,12 @@ class TestPackagingArtifacts(unittest.TestCase):
         for mod in required_modules:
             self.assertIn(mod, names, f"Missing {mod} in wheel")
 
-        data_files = [
-            f"helm_valuetrace-{__version__}.data/data/plugin.yaml",
-            f"helm_valuetrace-{__version__}.data/data/scripts/install.sh",
-            f"helm_valuetrace-{__version__}.data/data/bin/valuetrace",
+        # The Helm plugin files work only next to the source tree, so pip must not install them.
+        data = f"helm_valuetrace-{__version__}.data/data/"
+        outside_share = [
+            n for n in names if n.startswith(data) and not n.startswith(data + "share/")
         ]
-        for df in data_files:
-            self.assertIn(df, names, f"Missing {df} in wheel")
+        self.assertEqual(outside_share, [])
 
     def test_sdist_contains_required_source_files(self) -> None:
         with tarfile.open(self.sdist_path, "r:gz") as tar:
