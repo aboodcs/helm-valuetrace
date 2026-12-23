@@ -64,6 +64,9 @@
   `PATH is a folder; -f needs a values file`.
 
 ### Changed behaviour
+- **`helm-valuetrace[tui]` extra (D6).** It installs the terminal app (`valuetrace-tui`, with
+  `vt`). The app's package now has full PyPI metadata (authors, licence file, links,
+  classifiers) and README links that work on PyPI. It is not published yet.
 - **Shorter `diff` text (C4).** Two lines a key (what changed, and where it came from on each
   side) instead of five with internal flags. `--verbose` prints the old full record. JSON and
   YAML are unchanged.

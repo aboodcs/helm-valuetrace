@@ -1,6 +1,6 @@
 # ValueTrace TUI (preview)
 
-A terminal app for [Helm ValueTrace](../README.md). It answers three questions about a Helm
+A terminal app for [Helm ValueTrace](https://github.com/aboodcs/helm-valuetrace/blob/main/README.md). It answers three questions about a Helm
 setup: **which file and line set this value, what is unused, and what is wrong.** It only
 reads: it never changes your files and never contacts a cluster.
 
@@ -55,7 +55,7 @@ A key does the same in every view:
 
 On the first screen, where you type a chart's path, `q` is a letter: press `Ctrl+Q` to quit
 there. Some views have one or two keys more, shown in the bottom bar. All of them are in
-[docs/FEATURES.md](../docs/FEATURES.md). `:compare` puts your setup next to another one, for
+[docs/FEATURES.md](https://github.com/aboodcs/helm-valuetrace/blob/main/docs/FEATURES.md). `:compare` puts your setup next to another one, for
 example the chart's defaults.
 
 ### The word in the STATE column
@@ -151,7 +151,7 @@ those values can only be "not sure". By default Helm's own defaults apply (relea
 
 `-f` reads files as Helm does: `-f a.yaml,b.yaml` is two files, and `-f -` reads standard
 input (shown as `<stdin>`, with `--report`, `--usage` or `--where` only). See
-[Values files](../docs/engine-cli.md#values-files).
+[Values files](https://github.com/aboodcs/helm-valuetrace/blob/main/docs/engine-cli.md#values-files).
 
 `--report`, `--usage` and `--where` print and exit; use one at a time. `--fail-on` works only
 with `--report`, and `--fail-on-unused` only with `--usage`; any other combination stops with
