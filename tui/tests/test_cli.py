@@ -240,3 +240,14 @@ def test_report_lists_keys_removed_by_null(tmp_path, capsys):
         line.split()[:1] == ["db"] and line.endswith("o.yaml:1") for line in out.splitlines()
     )
     assert "1 values, 1 removed by null, 0 problem(s)" in out
+
+
+def test_report_names_a_values_folder(tmp_path, capsys):
+    # C9: vt -f DIRECTORY said "Unsafe or changing local input".
+    chart = tmp_path / "c"
+    (chart / "templates").mkdir(parents=True)
+    (chart / "Chart.yaml").write_text("apiVersion: v2\nname: c\nversion: 1.0.0\n")
+    assert cli.main([str(chart), "-f", str(chart / "templates"), "--report"]) == 1
+    err = capsys.readouterr().err
+    assert "templates is a folder; -f needs a values file" in err
+    assert "Unsafe" not in err

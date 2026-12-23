@@ -445,6 +445,10 @@ def run_analysis(
     """Resolve values with the real engine. Raises ``AnalysisError`` on bad input."""
     redaction = redaction or RedactionPolicy()
     helm = helm or HelmInfo(None, None, None, "not checked")
+    for path in request.values_files:
+        if path.is_dir():
+            # C9: the safe-input check said "Unsafe or changing local input".
+            raise AnalysisError(f"{path} is a folder; -f needs a values file", "input")
     try:
         # Helm 3 reads only the first YAML document of a values file, Helm 4 all.
         # Without a known Helm every rule is that of Helm 3.

@@ -312,3 +312,16 @@ class CliTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_values_folder_is_named_as_a_folder(tmp_path, capsys):
+    # C9: -f DIRECTORY said "Unsafe or changing local input".
+    from helm_valuetrace.cli import main
+
+    chart = tmp_path / "c"
+    (chart / "templates").mkdir(parents=True)
+    (chart / "Chart.yaml").write_text("apiVersion: v2\nname: c\nversion: 1.0.0\n")
+    assert main([str(chart), "-f", str(chart / "templates")]) == 1
+    err = capsys.readouterr().err
+    assert f"{chart / 'templates'} is a folder; -f needs a values file" in err
+    assert "Unsafe" not in err

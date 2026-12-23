@@ -994,6 +994,8 @@ def _captured_chart_inputs(
         # exists() follows links: a dangling link is a missing values file too.
         if not path.exists():
             raise ValueTraceError(f"Values file not found: {path}. Check the path after -f")
+        if path.is_dir():
+            raise ValueTraceError(f"{path} is a folder; -f needs a values file")
         if not os.access(path, os.R_OK):
             raise ValueTraceError(f"Cannot read {path}: permission denied. Try: chmod u+r {path}")
     stack = ExitStack()

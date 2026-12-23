@@ -31,6 +31,8 @@
 - **`--explain` repeated a location (C5).** A flow map on one line (`image: {tag: "1", repository: x}`)
   printed `values.yaml:1` twice under "Final winner". Each location is printed once; JSON still
   lists both values, told apart by column.
+- **`-f` given a folder (C9).** It said "Unsafe or changing local input". Both programs now say
+  `PATH is a folder; -f needs a values file`.
 
 ### Changed behaviour
 
