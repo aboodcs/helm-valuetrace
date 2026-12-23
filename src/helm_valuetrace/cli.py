@@ -865,9 +865,9 @@ def _resolve_captured_values(
     overrides = []
     for value_path, selected in zip(args.values, captured_values or args.values, strict=True):
         resolved = selected if captured_values is not None else selected.resolve()
-        values, lines, _cols = load_values_file(resolved, display_path=value_path)
+        values, lines, cols = load_values_file(resolved, display_path=value_path)
         label = source_labels.get(value_path, str(value_path)) if source_labels else str(value_path)
-        overrides.append((values, label, lines))
+        overrides.append((values, label, lines, cols))
     denied_sources = _find_denied_sources(
         args.values if policy_source_paths is None else policy_source_paths, args.deny_source
     )

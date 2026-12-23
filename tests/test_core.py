@@ -453,3 +453,30 @@ class TraceValuesTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_values_file_columns_reach_the_history(tmp_path):
+    # B17: columns of -f files were loaded and dropped, so "column" was always null.
+    import contextlib
+    import io
+    import json
+
+    from helm_valuetrace.cli import main
+
+    chart = tmp_path / "c"
+    chart.mkdir()
+    (chart / "Chart.yaml").write_text("apiVersion: v2\nname: c\nversion: 1.0.0\n")
+    (chart / "values.yaml").write_text("a: 1\n")
+    (tmp_path / "o.yaml").write_text("a:   2\n")
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        assert main([str(chart), "-f", str(tmp_path / "o.yaml"), "-o", "json"]) == 0
+    row = json.loads(out.getvalue())["values"][0]
+    assert row["contributors"][0]["column"] == 6
+    assert [a["column"] for a in row["assignments"]] == [4, 6]
+
+
+def test_three_part_override_tuples_still_work():
+    result = trace_values({"a": 1}, "values.yaml", {("a",): 1}, [({"a": 2}, "o.yaml", {("a",): 1})])
+    assert result.values == {"a": 2}
+    assert result.history[("a",)][-1].column is None

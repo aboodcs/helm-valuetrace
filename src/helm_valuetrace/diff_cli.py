@@ -19,8 +19,8 @@ from .core import _path_exists
 from .diff import compare_traces
 from .exceptions import ChartError, ValueTraceError
 from .models import TraceResult
-from .output.safety import terminal_safe
 from .output.diff import render_diff
+from .output.safety import terminal_safe
 from .parsers.set_parser import _parse_key_path
 
 SET_FAMILIES = ("set", "set-string", "set-file", "set-json", "set-literal")

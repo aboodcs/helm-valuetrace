@@ -611,12 +611,13 @@ def parse_set_arguments(raw_arguments: Iterable[str]) -> list[tuple[PathKey, Any
 
 
 def _merge_user_layers(
-    overrides: Iterable[tuple[dict[str, Any], str, dict[PathKey, int]]],
+    overrides: Iterable[tuple[Any, ...]],
     entries: Iterable[tuple[PathKey, Any]],
 ) -> dict[str, Any]:
     """Merge ``-f`` files and ``--set*`` entries without recording any history."""
     merged: dict[str, Any] = {}
-    for values, source, _lines in overrides:
+    for override in overrides:
+        values, source = override[0], override[1]
         _apply_mapping(merged, values, source, SourceType.VALUES_FILE, {}, {}, {})
     for path, value in entries:
         _set_nested(merged, path, copy.deepcopy(value))
@@ -677,7 +678,7 @@ def trace_values(
     default_values: dict[str, Any],
     default_source: str,
     default_lines: dict[PathKey, int],
-    overrides: Iterable[tuple[dict[str, Any], str, dict[PathKey, int]]],
+    overrides: Iterable[tuple[Any, ...]],
     set_arguments: Iterable[str] = (),
     reference_values: dict[str, Any] | None = None,
     reference_source: str | None = None,
@@ -693,7 +694,8 @@ def trace_values(
         default_values:     Values from the chart's values.yaml.
         default_source:     Human-readable label for the defaults file.
         default_lines:      Line-number map for the defaults file.
-        overrides:          Sequence of (values_dict, source_label, lines_dict) tuples.
+        overrides:          Sequence of (values_dict, source_label, lines_dict) tuples,
+                            or (values_dict, source_label, lines_dict, columns_dict).
         set_arguments:      Raw --set strings (comma-separated key=value pairs).
         reference_values:   Optional structure used for missing-key detection.
         reference_source:   Human-readable label for the reference file.
@@ -798,7 +800,11 @@ def trace_values(
 
     history.begin_overrides()
 
-    for override_values, source, line_numbers in overrides:
+    for override in overrides:
+        # (values, source, lines) or (values, source, lines, columns): columns are optional
+        # so that callers written for three-part tuples keep working.
+        override_values, source, line_numbers = override[0], override[1], override[2]
+        column_numbers = override[3] if len(override) > 3 else {}
         for override_path in flatten_values(override_values):
             if not _is_known_path(override_path, known, flexible):
                 unknown_entries.append((override_path, source))
@@ -808,7 +814,7 @@ def trace_values(
             source,
             SourceType.VALUES_FILE,
             line_numbers,
-            {},
+            column_numbers,
             history,
         )
 

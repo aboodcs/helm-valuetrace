@@ -24,6 +24,8 @@
   "configuration input is invalid (details omitted)". It now says
   `BEFORE: values file not found: nope.yaml (--before-values)`, or that the path is a folder.
   File contents are still never printed.
+- **Columns for `-f` files (B17).** `column` was always `null` for values files in JSON and
+  YAML; it now gives the column, as it did for the chart's `values.yaml`.
 
 ### Changed behaviour
 

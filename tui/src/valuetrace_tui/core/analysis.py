@@ -484,8 +484,8 @@ def _run(request: AnalysisRequest, redaction: RedactionPolicy, helm: HelmInfo) -
     stamps: list[FileStamp | None] = []
     for value_path, label in zip(request.values_files, labels, strict=True):
         stamps.append(_stamp(value_path.resolve()))
-        values, lines, _cols = eng.load_values_file(value_path.resolve())
-        overrides.append((values, label, lines))
+        values, lines, cols = eng.load_values_file(value_path.resolve())
+        overrides.append((values, label, lines, cols))
 
     denied = eng.find_denied_sources(list(request.values_files), list(request.deny_source))
 
