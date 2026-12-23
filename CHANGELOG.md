@@ -57,6 +57,9 @@
   `PATH is a folder; -f needs a values file`.
 
 ### Changed behaviour
+- **Shorter `diff` text (C4).** Two lines a key (what changed, and where it came from on each
+  side) instead of five with internal flags. `--verbose` prints the old full record. JSON and
+  YAML are unchanged.
 - **`diff` compares values by default (B7).** Two files with different names and equal values
   reported every key as changed, and `--fail-on-changes` failed. A key whose value is the same
   is now no change; `--include-source-changes` brings back source-only changes, which then count

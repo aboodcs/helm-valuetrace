@@ -52,7 +52,9 @@ def json_report(before, after, *options, major="3", code=0):
 
 @pytest.mark.parametrize("output", ["table", "json", "yaml"])
 def test_output_formats_show_values_types_dimensions_summary_and_provenance(charts, output):
-    status, stdout, stderr = invoke(*charts, "-o", output)
+    # C4: the full text record is --verbose; the default text is checked below.
+    verbose = ("--verbose",) if output == "table" else ()
+    status, stdout, stderr = invoke(*charts, "-o", output, *verbose)
     assert status == 0 and stderr == ""
     if output == "table":
         assert "replicas | MODIFIED | 1 (integer) | 3 (integer)" in stdout
@@ -121,7 +123,7 @@ def test_source_only_changes_are_displayed_and_gate_exit(charts, output):
     )
     assert status == 5 and stderr == ""
     if output == "table":
-        assert "WINNING_SOURCE_CHANGED, CONTRIBUTING_SOURCES_CHANGED" in stdout
+        assert "replicas  1  (same value, set elsewhere)" in stdout
     else:
         report = json.loads(stdout) if output == "json" else yaml.safe_load(stdout)
         entry = report["changes"][0]
@@ -672,3 +674,39 @@ def test_diff_names_the_missing_path_and_side(tmp_path, capsys, option, target, 
     assert code == 1
     assert message.format(path=path) in err
     assert "do-not-print" not in err
+
+
+def test_text_output_is_two_lines_a_key_and_verbose_is_the_full_record(tmp_path, capsys):
+    # C4: five lines a key, three of them internal flags.
+    from helm_valuetrace.cli import main
+
+    chart = tmp_path / "c"
+    (chart / "templates").mkdir(parents=True)
+    (chart / "Chart.yaml").write_text("apiVersion: v2\nname: c\nversion: 1.0.0\n")
+    (chart / "values.yaml").write_text("port: 80\nname: web\nold: 1\n")
+    (tmp_path / "a.yaml").write_text("port: '80'\nnew: x\nold: null\n")
+    argv = ["diff", "--before-chart", str(chart), "--after-chart", str(chart)]
+    argv += ["--after-values", str(tmp_path / "a.yaml"), "--helm-major-version", "4"]
+    assert main(argv) == 0
+    lines = capsys.readouterr().out.splitlines()
+    assert lines[0] == "HELM VALUETRACE DIFF (Helm 4 rules)"
+    body = lines[1 : lines.index("")]
+    assert len(body) == 2 * 3
+    assert body[0].split() == ["+", "new", '"x"']
+    assert body[1].strip().endswith("/a.yaml:2")
+    assert body[2].split()[:2] == ["-", "old"]
+    assert body[4].split() == [
+        "~",
+        "port",
+        "80",
+        "->",
+        '"80"',
+        "(type:",
+        "integer",
+        "->",
+        "string)",
+    ]
+    assert "provenance_complete" not in "\n".join(lines)
+    assert main([*argv, "--verbose"]) == 0
+    verbose = capsys.readouterr().out
+    assert "KEY | CHANGES" in verbose and "provenance_complete=true" in verbose

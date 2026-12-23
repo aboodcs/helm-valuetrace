@@ -130,6 +130,12 @@ def build_parser() -> argparse.ArgumentParser:
         help="Output format: table, json or yaml (default: table)",
     )
     parser.add_argument(
+        "-v",
+        "--verbose",
+        action="store_true",
+        help="Text output: every source, contributor and flag for each key (five lines a key)",
+    )
+    parser.add_argument(
         "--fail-on-changes",
         action="store_true",
         help="Return 5 when selected changes exist; real failures take precedence",
@@ -308,7 +314,7 @@ def run(args: argparse.Namespace) -> int:
         }
     )
     document["diagnostics"] = {"before": old_diagnostics, "after": new_diagnostics}
-    render_diff(document, args.output)
+    render_diff(document, args.output, verbose=args.verbose)
     for side, counts in document["diagnostics"].items():
         if any(
             counts[key]

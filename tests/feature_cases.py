@@ -159,8 +159,8 @@ def _trace() -> list[Case]:
 def _diff() -> list[Case]:
     base = "--before-chart app --after-chart app"
     rows = [
-        Case("diff", "--before-chart", base, shows="0 changed paths"),
-        Case("diff", "--after-chart", base, shows="0 changed paths"),
+        Case("diff", "--before-chart", base, shows="0 changed:"),
+        Case("diff", "--after-chart", base, shows="0 changed:"),
     ]
 
     def row(option: str, args: str, shows: str, code: int = 0, without: str = base, wcode: int = 0):
@@ -181,7 +181,7 @@ def _diff() -> list[Case]:
         row(
             f"--{side}-helm-major-version",
             f"--{side}-helm-major-version 3 --{other}-helm-major-version 4",
-            f"{side.upper()}=3",
+            "Helm 3 -> 4 rules" if side == "before" else "Helm 4 -> 3 rules",
             without=f"{base} --helm-major-version 4",
         )
         row(
@@ -200,20 +200,22 @@ def _diff() -> list[Case]:
     row(
         "--helm-major-version",
         "--helm-major-version 4",
-        "BEFORE=4 AFTER=4",
+        r"\(Helm 4 rules\)",
         without=f"{base} --helm-major-version 3",
     )
     both = "--after-set port=1 --after-set name=x"
-    row("--path", f"{both} --path port", "1 changed path", without=f"{base} {both}")
+    row("--path", f"{both} --path port", "1 changed:", without=f"{base} {both}")
     row("--redact-path", f"{both} --redact-path name", "redacted", without=f"{base} {both}")
     row("--redact-pattern", f"{both} --redact-pattern na*", "redacted", without=f"{base} {both}")
     row("--output", "-o json", r"\A\s*\{")
+    # C4: the default is two lines a key; --verbose is the full record.
+    row("--verbose", f"{both} --verbose", "provenance_complete=true", without=f"{base} {both}")
     row("--fail-on-changes", f"{both} --fail-on-changes", "2 changed", 5, f"{base} {both} -o json")
     # B7: port=80 equals the default, so only its source changes; shown only with the option.
     row(
         "--include-source-changes",
         "--after-set port=80 --include-source-changes --fail-on-changes",
-        "WINNING_SOURCE_CHANGED",
+        "same value, set elsewhere",
         5,
         f"{base} --after-set port=80 --fail-on-changes",
     )
