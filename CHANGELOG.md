@@ -71,6 +71,8 @@
   terminal app (`vt`, `valuetrace-tui`) with the command line, so there is no separate
   `valuetrace-tui` package. It also brings in Textual. In an environment with the old
   `valuetrace-tui` package from a clone, run `pip uninstall valuetrace-tui` first.
+- **Video tours on the release page (D7).** The README links to the two videos attached to the
+  GitHub release. The command-line tour was recorded again with this version.
 - **Shorter `diff` text (C4).** Two lines a key (what changed, and where it came from on each
   side) instead of five with internal flags. `--verbose` prints the old full record. JSON and
   YAML are unchanged.

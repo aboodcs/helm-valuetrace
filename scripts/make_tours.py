@@ -113,8 +113,8 @@ CLI: list[Chapter] = [
              "and line that set it, and how many times it was assigned.",
              run="helm-valuetrace . -f prod.yaml"),
         Step("replicaCount is five, from prod.yaml line two. The database password is hidden "
-             "automatically. And at the top, the first catch: an unknown key, imaage.pullPolicy. "
-             "A typo that Helm would have ignored forever.",
+             "automatically. And below the table, the first catch: an unknown key, "
+             "imaage.pullPolicy. A typo that Helm would have ignored forever.",
              run="helm-valuetrace . -f prod.yaml"),
         Step("Want the full story of one value? Add --explain and the key. You get every "
              "assignment in order: the chart default 1.25, replaced by prod.yaml line four. The "
