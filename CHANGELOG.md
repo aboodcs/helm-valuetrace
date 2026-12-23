@@ -3,6 +3,9 @@
 ## Unreleased
 
 ### Fixed
+- **`vt chart.tgz` (B13).** The terminal app refused chart archives, which the engine reads. It now
+  unpacks them with the engine's bounded loader and keeps the folder until it exits; no session
+  is saved for an archive.
 - **YAML traps in lists and chart defaults (B11).** `- NO`, `[NO, yes]` and `enabled: no` inside a
   list item were not reported, nor were traps in the chart's own `values.yaml`. They are now; in
   chart defaults they are notes, not warnings, so `--fail-on warning` does not start failing on

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
 import sys
 from pathlib import Path
 
@@ -370,14 +371,32 @@ def _main(argv: list[str] | None = None) -> int:
     if problem:
         print(f"Error: {problem}", file=sys.stderr)
         return 1
-    from .core.helm import detect_helm
-    from .core.session import SessionStore, default_session_path
-    from .ui.app import LaunchOptions, ValueTraceApp
-
     sets: list[SetOption] = []
     for kind in ("set", "set-string", "set-file", "set-json", "set-literal"):
         sets.extend(SetOption(kind, raw) for raw in getattr(args, kind.replace("-", "_")))
     chart_arg = args.chart or _find_chart_here()
+    with contextlib.ExitStack() as stack:
+        if chart_arg is not None and engine_api.is_chart_archive(Path(chart_arg)):
+            # B13: unpack with the engine's bounded loader; the folder lives until we return.
+            try:
+                chart_arg = stack.enter_context(
+                    engine_api.TgzChartLoader(Path(chart_arg).resolve())
+                )
+            except (engine_api.ValueTraceError, engine_api.ChartError, OSError) as exc:
+                print(
+                    engine_api.terminal_safe(f"Cannot open the chart archive: {exc}"),
+                    file=sys.stderr,
+                )
+                return 1
+            args.no_session = True  # the unpacked path changes every run
+        return _launch(args, chart_arg, sets)
+
+
+def _launch(args: argparse.Namespace, chart_arg: Path | None, sets: list[SetOption]) -> int:
+    from .core.helm import detect_helm
+    from .core.session import SessionStore, default_session_path
+    from .ui.app import LaunchOptions, ValueTraceApp
+
     options = LaunchOptions(
         chart=normalize_path(chart_arg) if chart_arg else None,
         files=tuple(normalize_path(f) for f in args.values),

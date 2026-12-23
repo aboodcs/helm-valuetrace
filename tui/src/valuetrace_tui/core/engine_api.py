@@ -53,6 +53,7 @@ try:  # pragma: no cover - exercised implicitly by every test
         is_referenced,
         referenced_keys,
     )
+    from helm_valuetrace.cli import _is_archive_path as is_chart_archive
     from helm_valuetrace.cli_errors import SafeArgumentParser
     from helm_valuetrace.core import (
         final_assignment,
@@ -73,6 +74,7 @@ try:  # pragma: no cover - exercised implicitly by every test
     )
     from helm_valuetrace.output.explain import format_explain
     from helm_valuetrace.output.safety import escaped_path, terminal_safe
+    from helm_valuetrace.parsers.chart_loader import TgzChartLoader
     from helm_valuetrace.parsers.set_parser import parse_all_set_arguments
     from helm_valuetrace.parsers.yaml_loader import collect_rounded_numbers, helm3_values_documents
     from helm_valuetrace.rendering.contracts import UnsafeChartLink
@@ -100,6 +102,8 @@ REQUIRED_FEATURES: tuple[tuple[str, str], ...] = (
     ("helm_valuetrace.core", "final_assignment"),
     ("helm_valuetrace.core", "removed_by_null"),
     ("helm_valuetrace.values_args", "ValuesFiles"),
+    ("helm_valuetrace.parsers.chart_loader", "TgzChartLoader"),
+    ("helm_valuetrace.cli", "_is_archive_path"),
     ("helm_valuetrace.analysis.templates", "referenced_keys"),
     ("helm_valuetrace.analysis.templates", "is_referenced"),
     ("helm_valuetrace.rendering.inputs", "chart_file"),

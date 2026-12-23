@@ -185,7 +185,7 @@ def validate_chart(path: Path) -> ChartInfo:
         raise AnalysisError(f"Path does not exist: {chart}", "input")
     if not chart.is_dir():
         raise AnalysisError(
-            f"Not a directory: {chart} (chart archives are not supported in this preview)",
+            f"Not a directory: {chart} (open a chart archive from the command line: vt CHART.tgz)",
             "input",
         )
     chart_yaml = _chart_file(chart, "Chart.yaml")

@@ -54,5 +54,5 @@ After: five views, the same two frames everywhere:
   `--where` instead.
 - **Looking for the old keys.** `u` (unused) is now view `2`, the problems are view `3`, and
   the old command names (`:diag`, `:deps`, `:summary`) still work.
-- **A packaged `.tgz` chart.** The app opens chart folders; unpack it first. The
-  `helm-valuetrace` command reads `.tgz` files.
+- **A packaged `.tgz` chart.** Give it on the command line (`vt chart-1.0.0.tgz`); the
+  chart picker inside the app lists folders only. Sessions are not saved for an archive.

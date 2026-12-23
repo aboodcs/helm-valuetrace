@@ -186,7 +186,8 @@ launched in a real pseudo-terminal. Helm-dependent tests are skipped when no `he
 
 ## Known limits
 
-* Chart directories only. The engine also reads packaged `.tgz` charts; this app does not.
+* Packaged `.tgz` charts are opened from the command line (`vt chart.tgz`); the chart picker
+  lists folders only, and no session is saved for an archive.
 * Subcharts must already be in `charts/`. Nothing is downloaded.
 * It does not edit values, read remote or OCI charts, or run on Windows.
 * An analysis cannot be stopped halfway.

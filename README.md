@@ -335,9 +335,9 @@ kube-prometheus-stack.
 **Which Helm rules does it use?** The rules of the `helm` on your `PATH`. Choose another binary with
 `HELM_BIN=/path/to/helm`, or force the rules with `--helm-major-version 3` or `4`.
 
-**Can it read a chart archive (`.tgz`)?** `helm-valuetrace` reads it directly
-(`helm-valuetrace chart-1.0.0.tgz -f prod.yaml`). The terminal app (`valuetrace-tui`) needs the
-folder in this preview: unpack it first (`tar xzf chart.tgz`).
+**Can it read a chart archive (`.tgz`)?** Yes, both: `helm-valuetrace chart-1.0.0.tgz -f
+prod.yaml` and `vt chart-1.0.0.tgz -f prod.yaml`. The archive is unpacked, with size and path
+checks, into a private temporary folder that is removed when the command ends.
 
 **Does it work on macOS or Windows?** It is tested on Linux. macOS should work but is not tested
 yet. On Windows, use WSL.
@@ -355,7 +355,6 @@ yet. On Windows, use WSL.
 | `Cannot map values: The chart could not be rendered: Error: ...` | Run `helm template CHART -f ...` yourself and fix the error it shows: ValueTrace renders with the same Helm. |
 | `Cannot map values: Helm is not installed, so values cannot be rendered.` | Install Helm 3 or 4, or point `HELM_BIN` at it. |
 | The wrong Helm version is used: `valuetrace-tui CHART --report` shows `Helm: v4.3.0` but you deploy with Helm 3, or `Error: Cannot determine configured Helm version` | Set `HELM_BIN=/path/to/helm`, or pass `--helm-major-version 3` or `4` (to `helm-valuetrace` and to the terminal app). |
-| `Cannot analyze: Not a directory: chart-1.0.0.tgz (chart archives are not supported in this preview)` | Unpack it (`tar xzf chart-1.0.0.tgz`) and pass the folder, or use `helm-valuetrace`, which reads archives. |
 | Helm 4: `Error: plugin source does not support verification. Use --verify=false to skip verification` | A Git source has no signature: add `--verify=false`. Helm 3 has no such flag. |
 | pip: `Ignored the following versions that require a different python version: ... Requires-Python >=3.10` | Python 3.10 or newer is required. Check with `python3 --version`. |
 

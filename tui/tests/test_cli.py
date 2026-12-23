@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
 
@@ -251,3 +252,45 @@ def test_report_names_a_values_folder(tmp_path, capsys):
     err = capsys.readouterr().err
     assert "templates is a folder; -f needs a values file" in err
     assert "Unsafe" not in err
+
+
+def _packaged_demo(tmp_path):
+    import shutil
+    import tarfile
+
+    source = Path(__file__).resolve().parents[1] / "src/valuetrace_tui/demo/shop"
+    shutil.copytree(source, tmp_path / "shop")
+    archive = tmp_path / "shop-1.0.0.tgz"
+    with tarfile.open(archive, "w:gz") as tar:
+        tar.add(tmp_path / "shop", arcname="shop")
+    return archive
+
+
+def test_report_reads_a_chart_archive(tmp_path, capsys):
+    # B13: vt chart.tgz said "chart archives are not supported".
+    archive = _packaged_demo(tmp_path)
+    assert cli.main([str(archive), "-f", str(tmp_path / "shop/prod.yaml"), "--report"]) == 0
+    out = capsys.readouterr().out
+    assert out.startswith("Chart: shop 1.0.0")
+    assert "prod.yaml:4" in out
+
+
+def test_archive_stays_unpacked_while_the_app_runs(tmp_path, monkeypatch):
+    archive = _packaged_demo(tmp_path)
+    seen = {}
+
+    def fake_launch(args, chart_arg, sets):
+        seen["chart"] = Path(chart_arg)
+        seen["exists"] = (Path(chart_arg) / "Chart.yaml").is_file()
+        seen["no_session"] = args.no_session
+        return 0
+
+    monkeypatch.setattr(cli, "_launch", fake_launch)
+    assert cli.main([str(archive)]) == 0
+    assert seen["exists"] and seen["no_session"]
+    assert not seen["chart"].exists()  # removed when vt returns
+
+
+def test_missing_archive_is_named(tmp_path, capsys):
+    assert cli.main([str(tmp_path / "nope.tgz"), "--report"]) == 1
+    assert "Chart archive not found" in capsys.readouterr().err
