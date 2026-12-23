@@ -34,6 +34,7 @@ from .core import (
 from .models import DeniedSource, PathKey, SourceType
 from .output.safety import contributor_rows, escaped_path, terminal_safe
 from .parsers.set_parser import parse_all_set_arguments
+from .values_args import ValuesFiles, values_label
 
 
 def add_value_source_arguments(parser: argparse.ArgumentParser, *, reference: bool = True) -> None:
@@ -41,11 +42,13 @@ def add_value_source_arguments(parser: argparse.ArgumentParser, *, reference: bo
     value_sources.add_argument(
         "-f",
         "--values",
-        action="append",
+        action=ValuesFiles,
         default=[],
-        type=Path,
         metavar="FILE",
-        help="Merge an override YAML file; repeat the option to add more files",
+        help=(
+            "Merge an override YAML file; repeat the option or separate files with commas, "
+            "as in Helm. - reads standard input"
+        ),
     )
     value_sources.add_argument(
         "--set",
@@ -865,8 +868,9 @@ def _resolve_captured_values(
     overrides = []
     for value_path, selected in zip(args.values, captured_values or args.values, strict=True):
         resolved = selected if captured_values is not None else selected.resolve()
-        values, lines, cols = load_values_file(resolved, display_path=value_path)
-        label = source_labels.get(value_path, str(value_path)) if source_labels else str(value_path)
+        shown = values_label(value_path)
+        values, lines, cols = load_values_file(resolved, display_path=Path(shown))
+        label = source_labels.get(value_path, shown) if source_labels else shown
         overrides.append((values, label, lines, cols))
     denied_sources = _find_denied_sources(
         args.values if policy_source_paths is None else policy_source_paths, args.deny_source

@@ -467,7 +467,7 @@ def expand_json_object(target: Any, entry: JsonObjectSet) -> list[SetParseResult
 
 HELM3_JSON_OBJECT = (
     "--set-json '{...}' (a whole JSON object) works only with Helm 4; "
-    "Helm 3 accepts KEY=JSON only, such as a={\"b\":2}"
+    'Helm 3 accepts KEY=JSON only, such as a={"b":2}'
 )
 
 

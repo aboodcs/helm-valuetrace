@@ -138,6 +138,10 @@ Notes (for example "this file replaced that value") are hidden until you press `
 
 `--helm-major` is accepted as a shorter name for `--helm-major-version`.
 
+`-f` reads files as Helm does: `-f a.yaml,b.yaml` is two files, and `-f -` reads standard
+input (shown as `<stdin>`, with `--report`, `--usage` or `--where` only). See
+[Values files](../docs/engine-cli.md#values-files).
+
 `--report`, `--usage` and `--where` print and exit; use one at a time. `--fail-on` works only
 with `--report`, and `--fail-on-unused` only with `--usage`; any other combination stops with
 exit status 1 and says which option needs which.

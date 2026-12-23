@@ -28,11 +28,11 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument(
         "-f",
         "--values",
-        action="append",
+        action=engine_api.ValuesFiles,
         default=[],
-        type=Path,
         metavar="FILE",
-        help="values file; repeat for several, in order",
+        help="values file; repeat for several, in order, or separate them with commas. "
+        "- reads standard input (with --report, --usage or --where)",
     )
     set_kinds = {
         "set": "override one value",
@@ -404,6 +404,13 @@ def _main(argv: list[str] | None = None) -> int:
         return _usage(options, args.fail_on_unused)
     if args.where:
         return _where(options, args.where)
+    if any(engine_api.values_label(f) != str(f) for f in args.values):
+        print(
+            "-f - (standard input) works with --report, --usage or --where; "
+            "the interactive app needs the terminal on standard input.",
+            file=sys.stderr,
+        )
+        return 1
     if not (sys.stdin.isatty() and sys.stdout.isatty()):
         print(
             "valuetrace-tui needs an interactive terminal (stdin and stdout must be a TTY).",

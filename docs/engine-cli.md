@@ -207,6 +207,21 @@ Final winner:
 
 ---
 
+## Values files
+
+`-f FILE` works as in Helm 3 and 4, in the main command, `diff` (`--before-values`,
+`--after-values`) and the terminal app:
+
+- Repeat it, or separate files with commas: `-f base.yaml,prod.yaml`.
+- A file name with a comma goes in double quotes: `-f '"eu,west.yaml"'`. Helm reads each
+  `-f` as one CSV line, so `-f x,y.yaml` is two files, `x` and `y.yaml`.
+- `-f -` reads standard input, shown as `<stdin>` (for example `<stdin>:3`). Standard input
+  can be read once, so `-` may appear only once; Helm accepts a second `-` and reads nothing.
+  When `-` is the first file of a comma list, use the long form, `--values=-,prod.yaml`:
+  `-f -,prod.yaml` is taken for an option.
+- In the terminal app, `-f -` works with `--report`, `--usage` and `--where`; the interactive
+  app needs the terminal on standard input.
+
 ## CLI Overrides
 
 ValueTrace models Helm's command-line override options:

@@ -22,6 +22,7 @@ from .models import TraceResult
 from .output.diff import render_diff
 from .output.safety import terminal_safe
 from .parsers.set_parser import _parse_key_path
+from .values_args import ValuesFiles, values_label
 
 SET_FAMILIES = ("set", "set-string", "set-file", "set-json", "set-literal")
 
@@ -54,11 +55,10 @@ def build_parser() -> argparse.ArgumentParser:
         )
         group.add_argument(
             f"--{side}-values",
-            action="append",
+            action=ValuesFiles,
             default=[],
-            type=Path,
             metavar="FILE",
-            help="Ordered values file; repeatable",
+            help="Ordered values file; repeatable, or comma-separated; - reads standard input",
         )
         for family in SET_FAMILIES:
             group.add_argument(
@@ -181,6 +181,9 @@ def _source_labels(files: list[Path], chart: Path, source_root: Path | None) -> 
         try:
             relative = path.resolve().relative_to(root)
         except ValueError:
+            if values_label(path) != str(path):
+                labels[path] = values_label(path)  # <stdin>
+                continue
             if source_root is not None:
                 raise ValueTraceError("Values file lies outside its source root") from None
             labels[path] = str(path)

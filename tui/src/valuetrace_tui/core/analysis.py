@@ -422,7 +422,7 @@ def _unique_labels(files: tuple[Path, ...]) -> list[str]:
     seen: dict[str, int] = {}
     labels = []
     for file in files:
-        base = str(file)
+        base = eng.values_label(file)
         seen[base] = seen.get(base, 0) + 1
         labels.append(base if seen[base] == 1 else f"{base} [{seen[base]}]")
     return labels
@@ -585,11 +585,13 @@ def _run(request: AnalysisRequest, redaction: RedactionPolicy, helm: HelmInfo) -
         )
     )
     for value_path, label, stamp in zip(request.values_files, labels, stamps, strict=True):
-        suffix = label[len(str(value_path)) :]
+        shown = eng.values_label(value_path)
+        suffix = label[len(shown) :]
+        name = shown if shown != str(value_path) else short_path(value_path, chart)
         layers.append(
             Layer(
                 label,
-                short_path(value_path, chart) + suffix,
+                name + suffix,
                 "values-file",
                 "values-file",
                 value_path.resolve(),

@@ -35,6 +35,10 @@
   `PATH is a folder; -f needs a values file`.
 
 ### Changed behaviour
+- **`-f a.yaml,b.yaml` and `-f -` (B3).** Both work as in Helm, in the main command, `diff` and
+  the terminal app: commas separate files (quotes keep a comma in a name, as Helm's CSV
+  reading does), and `-` reads standard input, shown as `<stdin>`. A second `-` is refused,
+  because it would be empty. A file named with a comma must now be quoted, as in Helm.
 - **`--set-json '{...}'` under Helm 4 (B2).** A whole JSON object was always refused. With Helm 4
   (detected, or `--helm-major-version 4`) it is now merged as Helm 4 merges it, in the main
   command, `diff` and the terminal app; tests compare thirteen cases with real Helm 4. Helm 3
