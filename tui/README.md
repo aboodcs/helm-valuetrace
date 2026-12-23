@@ -37,8 +37,7 @@ details of the selected row on the right, and the keys at the bottom.
 | `2` | Unused | values that change nothing in the rendered chart |
 | `3` | Problems | schema errors, unknown keys, type changes, YAML traps |
 | `4` | Sources | every file and option in order, with secrets hidden; subcharts and whether they are on |
-| `5` | Help | every key on one page |
-| `5` | Help | all keys and words |
+| `5` | Help | every key and word on one page |
 
 A key does the same in every view:
 
