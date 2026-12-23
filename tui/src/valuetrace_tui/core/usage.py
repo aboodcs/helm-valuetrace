@@ -366,6 +366,45 @@ def _b64_text(s: str) -> str | None:
 class _Doc:
     resource: str
     fields: list[tuple[str, Any]]
+    source: str = ""  # the template, from Helm's "# Source:" line
+    kind: str = "?"
+
+
+# C7: a resource named from a value is named by a marker in the probe renders, and a cut
+# marker ("Deployment/VTZ00") cannot be turned back into the value. Such a name is replaced
+# by the name of the same document (same template, kind and position) in the render with
+# the real values.
+_REAL_NAMES: contextvars.ContextVar[dict[tuple[str, str, int], str] | None] = (
+    contextvars.ContextVar("vt_real_names", default=None)
+)
+_MARKED_NAME = re.compile(r"vtz|710\d{3}", re.IGNORECASE)
+_SOURCE_LINE = re.compile(r"^# Source: (.+)$", re.MULTILINE)
+
+
+def _positions(docs: list[_Doc]) -> list[tuple[str, str, int]]:
+    seen: Counter[tuple[str, str]] = Counter()
+    keys = []
+    for doc in docs:
+        keys.append((doc.source, doc.kind, seen[(doc.source, doc.kind)]))
+        seen[(doc.source, doc.kind)] += 1
+    return keys
+
+
+def _real_names(docs: list[_Doc]) -> dict[tuple[str, str, int], str]:
+    return {key: doc.resource for key, doc in zip(_positions(docs), docs, strict=True)}
+
+
+def _named_as_rendered(docs: list[_Doc]) -> list[_Doc]:
+    names = _REAL_NAMES.get()
+    if names is None:
+        return docs
+    out = []
+    for key, doc in zip(_positions(docs), docs, strict=True):
+        if _MARKED_NAME.search(doc.resource.partition("/")[2]):
+            real = names.get(key, f"{doc.kind}/(name set by a value)")
+            doc = _Doc(real, doc.fields, doc.source, doc.kind)
+        out.append(doc)
+    return out
 
 
 class _ManifestLoader(yaml.SafeLoader):
@@ -380,14 +419,16 @@ def _read_document(chunk: str) -> _Doc:
         obj = yaml.load(chunk, _ManifestLoader)  # nosec B506: a SafeLoader
     except (yaml.YAMLError, RecursionError):  # a chart can render nesting too deep to read
         obj = None
+    found = _SOURCE_LINE.search(chunk)
+    source = found.group(1).strip() if found else ""
     if isinstance(obj, dict):
         meta = obj.get("metadata") if isinstance(obj.get("metadata"), dict) else {}
         kind = str(obj.get("kind", "?"))
         name = str((meta or {}).get("name", "?"))
-        return _Doc(f"{kind}/{name}", list(_walk_fields(obj)))
+        return _Doc(f"{kind}/{name}", list(_walk_fields(obj)), source, kind)
     # not parseable: keep line-level text so nothing is silently lost
     lines = [(f"line {i + 1}", t) for i, t in enumerate(chunk.splitlines())]
-    return _Doc("(unparsed document)", lines)
+    return _Doc("(unparsed document)", lines, source)
 
 
 def _parse(manifest: str, known: dict[str, _Doc] | None = None) -> list[_Doc]:
@@ -403,7 +444,7 @@ def _parse(manifest: str, known: dict[str, _Doc] | None = None) -> list[_Doc]:
             if chunk not in known:
                 known[chunk] = _read_document(chunk)
             docs.append(known[chunk])
-    return docs
+    return _named_as_rendered(docs)
 
 
 def _clean(text: str) -> str:
@@ -761,6 +802,7 @@ def build_usage(a: Analysis, max_flips: int = MAX_FLIPS) -> UsageReport:
     if not helm:
         return UsageReport(False, "Helm is not installed, so values cannot be rendered.")
     report = UsageReport(True)
+    _REAL_NAMES.set(None)  # never the names of an earlier chart
     known: dict[str, _Doc] = {}  # holds rendered text, so it must not outlive this call
     _EXTRA_FLAGS.set(_capability_flags(a.chart.path))
     probe = _Probe()
@@ -774,7 +816,9 @@ def build_usage(a: Analysis, max_flips: int = MAX_FLIPS) -> UsageReport:
         _write_values(vfile, a.result.values)
         real_out, _err = _render(helm, a.chart.path, vfile, work)
         report.renders += 1
-        real_kinds = _kinds(_parse(real_out, known)) if real_out is not None else Counter()
+        real_docs = _parse(real_out, known) if real_out is not None else []
+        real_kinds = _kinds(real_docs)
+        _REAL_NAMES.set(_real_names(real_docs))
 
         base_out, err, probe, marked = _render_base(helm, a, work, report, probe, marked)
         base_docs = _parse(base_out, known) if base_out is not None else []

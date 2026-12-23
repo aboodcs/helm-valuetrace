@@ -3,6 +3,9 @@
 ## Unreleased
 
 ### Fixed
+- **Real resource names in the Unused view (C7).** A resource named from a value showed the
+  probe marker (`Deployment/VTZ00`, `ConfigMap/{value}`); it now shows the name Helm renders with
+  your values. Compared or shortened values were already "not sure", never NOT SEEN (A4).
 - **`--helm-major-version` is optional for `impact`, `diagnose`, `whynot` and `autopsy` (C6).**
   They read it from the Helm program that renders, like the main command does.
 - **Full key names in the table (C3).** The table cut key names at 46 characters; it never cuts
