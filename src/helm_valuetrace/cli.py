@@ -530,6 +530,27 @@ def _detect_helm_major_version(explicit: str | None = None) -> int | None:
         return None
 
 
+def helm_major_for_program(explicit: int | None, executable: str) -> int:
+    """The Helm rules for a command that runs *executable* itself (C6).
+
+    --helm-major-version wins; else the major version of the program that will render, so
+    the two always agree. A bare name is looked up on PATH, and only an absolute result is
+    used (a relative PATH entry could pick up a file named helm from a downloaded chart).
+    """
+    if explicit is not None:
+        return explicit
+    program = executable if os.sep in executable else shutil.which(executable)
+    if not program or (os.sep not in executable and not Path(program).is_absolute()):
+        raise ValueTraceError(
+            "Helm was not found. Install it, pass --helm-executable FILE, "
+            "or choose the rules with --helm-major-version 3 or 4."
+        )
+    try:
+        return _helm_major(program)
+    except ValueTraceError as exc:
+        raise ValueTraceError(f"{exc}. Choose with --helm-major-version 3 or 4.") from None
+
+
 def _helm_major(helm_bin: str) -> int:
     """Ask one helm program for its major version; it contacts no cluster."""
     try:

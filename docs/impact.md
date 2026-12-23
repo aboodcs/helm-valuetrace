@@ -17,6 +17,10 @@ PYTHONPATH=src python3 -m helm_valuetrace.cli impact tests/fixtures/impact \
   --after-values tests/fixtures/impact/after.yaml --helm-major-version 4
 ```
 
+`--helm-major-version` is optional: without it, the rules follow the Helm program that
+renders (`--helm-executable`, else `HELM_BIN`, else `helm` on PATH). The same holds for
+`diagnose`, `whynot` and `autopsy`.
+
 An omitted side uses chart defaults. Files are ordered and repeatable on each
 side. Common `-f`/inline overrides are intentionally unsupported: specify the
 complete ordered file configuration independently for each side.

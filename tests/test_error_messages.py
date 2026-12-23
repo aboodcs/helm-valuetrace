@@ -25,8 +25,9 @@ SECRET = "hunter2-SECRET"
         ([CHART, "-f", "missing.yaml"], 1, "Check the path after -f"),
         ([CHART, "--explain", "image.tga"], 1, "Did you mean 'image.tag'?"),
         ([CHART, "--path", "imag"], 1, "Did you mean 'image'?"),
-        (["impact", CHART], 1, "arguments are required: --helm-major-version"),
-        (["diagnose", CHART], 1, "arguments are required: --helm-major-version"),
+        # C6: the option is optional now; without a usable Helm the error names it.
+        (["impact", CHART, "--helm-executable", "/nonexistent/helm"], 1, "--helm-major-version"),
+        (["diagnose", CHART, "--helm-executable", "/nonexistent/helm"], 1, "--helm-major-version"),
         (["whynot", CHART, "--helm-major-version", "4"], 1, "--expect-kind"),
         (["autopsy", CHART, "--helm-major-version", "4"], 1, "--rule"),
         (["diff", "--before-chart", CHART], 1, "arguments are required: --after-chart"),

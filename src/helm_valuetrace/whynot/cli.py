@@ -3,7 +3,11 @@
 from dataclasses import replace
 from pathlib import Path
 
-from helm_valuetrace.cli import add_value_source_arguments, parse_cli_args
+from helm_valuetrace.cli import (
+    add_value_source_arguments,
+    helm_major_for_program,
+    parse_cli_args,
+)
 from helm_valuetrace.cli_errors import SafeArgumentParser
 from helm_valuetrace.rendering.cli import add_render_context_arguments, render_request
 from helm_valuetrace.rendering.contracts import HelmOverride
@@ -32,8 +36,8 @@ def build_whynot_parser() -> SafeArgumentParser:
         "--helm-major-version",
         type=int,
         choices=(3, 4),
-        required=True,
-        help="Helm rules to follow; must match the Helm program that renders",
+        help="Helm rules to follow (default: the version of the Helm program that renders, "
+        "--helm-executable)",
     )
     parser.add_argument(
         "--expect-kind",
@@ -92,7 +96,7 @@ def run_whynot(argv: list[str]) -> int:
     )
     request = WhyNotRequest(
         replace(render_request(args), values_files=tuple(args.values), overrides=overrides),
-        args.helm_major_version,
+        helm_major_for_program(args.helm_major_version, args.helm_executable),
         GoalSpec(args.expect_kind, args.expect_name),
         tuple(tuple(path.split(".")) for path in args.candidate),
         args.samples,

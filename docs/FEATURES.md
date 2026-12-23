@@ -126,7 +126,7 @@ for the terminal UI, in `tui/tests/test_every_flag.py`.
 | `CHART` | Chart folder (the one with Chart.yaml) | `test_option[impact chart]` | works |
 | `--before-values` | Values file of the old configuration; repeatable, later files win | `test_option[impact --before-values]` | works |
 | `--after-values` | Values file of the new configuration; repeatable, later files win | `test_option[impact --after-values]` | works |
-| `--helm-major-version 3\|4` | Helm rules to follow; must match the Helm program that renders | `test_option[impact --helm-major-version]` | works |
+| `--helm-major-version 3\|4` | Helm rules to follow (default: the version of the Helm program that renders, --helm-executable) | `test_option[impact --helm-major-version]` | works |
 | `--local-dependencies` | Validate one-level unpacked local application subcharts, exact versions, aliases, flat globals and simple Boolean conditions; no dependency downloads | `test_option[impact --local-dependencies]` | works |
 | `--samples` | Samples per side, 2-10 (default: 3) | `test_option[impact --samples]` | works |
 | `--release-name` | Release name given to Helm (default: valuetrace-check) | `test_option[impact --release-name]` | works |
@@ -147,7 +147,7 @@ for the terminal UI, in `tui/tests/test_every_flag.py`.
 | `CHART` | Chart folder (the one with Chart.yaml) | `test_option[diagnose chart]` | works |
 | `--before-values` | Values file of the old configuration; repeatable, later files win | `test_option[diagnose --before-values]` | works |
 | `--after-values` | Values file of the new configuration; repeatable, later files win | `test_option[diagnose --after-values]` | works |
-| `--helm-major-version 3\|4` | Helm rules to follow; must match the Helm program that renders | `test_option[diagnose --helm-major-version]` | works |
+| `--helm-major-version 3\|4` | Helm rules to follow (default: the version of the Helm program that renders, --helm-executable) | `test_option[diagnose --helm-major-version]` | works |
 | `--local-dependencies` | Validate one-level unpacked local application subcharts, exact versions, aliases, flat globals and simple Boolean conditions; no dependency downloads | `test_option[diagnose --local-dependencies]` | works |
 | `--samples` | Samples per side, 2-10 (default: 3) | `test_option[diagnose --samples]` | works |
 | `--release-name` | Release name given to Helm (default: valuetrace-check) | `test_option[diagnose --release-name]` | works |
@@ -181,7 +181,7 @@ for the terminal UI, in `tui/tests/test_every_flag.py`.
 | `--is-upgrade` | Render as an upgrade instead of an install | `test_option[whynot --is-upgrade]` | works |
 | `--timeout` | Time limit for one Helm run (default: 20) | `test_option[whynot --timeout]` | works |
 | `--max-output-bytes` | Largest accepted Helm output (default: 8388608) | `test_option[whynot --max-output-bytes]` | works |
-| `--helm-major-version 3\|4` | Helm rules to follow; must match the Helm program that renders | `test_option[whynot --helm-major-version]` | works |
+| `--helm-major-version 3\|4` | Helm rules to follow (default: the version of the Helm program that renders, --helm-executable) | `test_option[whynot --helm-major-version]` | works |
 | `--expect-kind` | Kubernetes kind that should appear, for example Ingress | `test_option[whynot --expect-kind]` | works |
 | `--expect-name` | Also require this resource name | `test_option[whynot --expect-name]` | works |
 | `--candidate` | Restrict to an existing eligible Boolean mapping path; repeatable | `test_option[whynot --candidate]` | works |
@@ -199,7 +199,7 @@ for the terminal UI, in `tui/tests/test_every_flag.py`.
 | `CHART` | Chart folder (the one with Chart.yaml) | `test_option[autopsy chart]` | works |
 | `--before-values` | Values file of the old configuration; repeatable, later files win | `test_option[autopsy --before-values]` | works |
 | `--after-values` | Values file of the new configuration; repeatable, later files win | `test_option[autopsy --after-values]` | works |
-| `--helm-major-version 3\|4` | Helm rules to follow; must match the Helm program that renders | `test_option[autopsy --helm-major-version]` | works |
+| `--helm-major-version 3\|4` | Helm rules to follow (default: the version of the Helm program that renders, --helm-executable) | `test_option[autopsy --helm-major-version]` | works |
 | `--samples` | Samples per side, 2-5 (default: 3) | `test_option[autopsy --samples]` | works |
 | `--release-name` | Release name given to Helm (default: valuetrace-check) | `test_option[autopsy --release-name]` | works |
 | `-n, --namespace` | Namespace given to Helm (default: default; as a Helm plugin, the namespace Helm was given, HELM_NAMESPACE) | `test_option[autopsy --namespace]` | works |

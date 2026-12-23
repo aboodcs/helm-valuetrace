@@ -53,8 +53,8 @@ def build_impact_parser(command: str = "impact"):
         "--helm-major-version",
         type=int,
         choices=(3, 4),
-        required=True,
-        help="Helm rules to follow; must match the Helm program that renders",
+        help="Helm rules to follow (default: the version of the Helm program that renders, "
+        "--helm-executable)",
     )
     if command in {"impact", "diagnose"}:
         parser.add_argument(
@@ -81,9 +81,11 @@ def build_impact_parser(command: str = "impact"):
 
 
 def impact_request_from_args(args) -> ImpactRequest:
+    from helm_valuetrace.cli import helm_major_for_program
+
     return ImpactRequest(
         render=render_request(args),
-        helm_major_version=args.helm_major_version,
+        helm_major_version=helm_major_for_program(args.helm_major_version, args.helm_executable),
         before_values=tuple(args.before_values),
         after_values=tuple(args.after_values),
         samples=args.samples,
