@@ -1,11 +1,12 @@
 name: CI
 # Runs on every push to main, on pull requests (also from forks: read-only, no secrets),
-# and by hand from the Actions tab.
+# by hand from the Actions tab, and from publish.yml before anything is published.
 on:
   push:
     branches: [main]
   pull_request:
   workflow_dispatch:
+  workflow_call:
 permissions:
   contents: read
 jobs:

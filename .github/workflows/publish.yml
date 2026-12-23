@@ -1,5 +1,6 @@
 name: Publish to PyPI
-# Runs when a GitHub release (pre-releases included) is published.
+# Runs when a GitHub release (pre-releases included) is published, and publishes only
+# after the full test workflow has passed on the released commit.
 # Uses PyPI trusted publishing, so no password or API token is stored.
 on:
   release:
@@ -9,6 +10,11 @@ permissions:
   contents: read
 
 jobs:
+  # The whole CI workflow (both suites on every Python and Helm, both Helm versions in one
+  # job, the plugin install from GitHub) must pass before anything is published.
+  tests:
+    uses: ./.github/workflows/test.yaml
+
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -43,7 +49,7 @@ jobs:
           if-no-files-found: error
 
   publish:
-    needs: build
+    needs: [tests, build]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment:

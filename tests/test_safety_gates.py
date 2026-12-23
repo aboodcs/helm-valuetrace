@@ -137,3 +137,12 @@ def test_ci_runs_on_pull_requests_read_only():
         s["env"] for s in plugin["steps"] if s.get("name") == "Install the plugin from GitHub"
     )
     assert "github.event.pull_request.head.sha" in env["COMMIT"]  # the PR's own commit
+
+
+def test_publishing_waits_for_the_full_test_workflow():
+    # D2: nothing reaches PyPI unless the whole CI workflow passed on that commit.
+    publish, _ = _workflow("publish.yml")
+    _, triggers = _workflow("test.yaml")
+    assert "workflow_call" in triggers
+    assert publish["jobs"]["tests"]["uses"] == "./.github/workflows/test.yaml"
+    assert set(publish["jobs"]["publish"]["needs"]) == {"tests", "build"}
