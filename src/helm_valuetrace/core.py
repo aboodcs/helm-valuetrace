@@ -861,6 +861,9 @@ def trace_values(
     _resolve_winners(history, merged, user_values, exact_origins)
 
     known_text = sorted(path_text(path) for path in known)
+    # E6: "imaage.pullPolicy" is not close to any whole known name; its first part is
+    # close to the section "image", so that section is suggested.
+    sections = sorted({str(path[0]) for path in known if path})
     unknown: list[UnknownValue] = []
     seen: set[tuple[PathKey, str]] = set()
     for unknown_path, source in unknown_entries:
@@ -870,6 +873,9 @@ def trace_values(
             continue
         seen.add(identity)
         match = difflib.get_close_matches(key, known_text, n=1, cutoff=0.62)
+        first = str(unknown_path[0]) if unknown_path else ""
+        if not match and len(unknown_path) > 1 and first not in sections:
+            match = difflib.get_close_matches(first, sections, n=1, cutoff=0.62)
         unknown.append(
             UnknownValue(
                 key=key,

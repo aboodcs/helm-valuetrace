@@ -20,3 +20,23 @@ def test_final_winner_lists_each_location_once(tmp_path, capsys):
     assert main([str(chart), "--explain", "image", "-o", "json"]) == 0
     columns = [c["column"] for c in json.loads(capsys.readouterr().out)["contributors"]]
     assert columns == [14, 31]  # JSON still has both values, told apart by column
+
+
+def test_unknown_key_with_a_misspelt_section_gets_the_section(tmp_path, capsys):
+    # E6: "imaage.pullPolicy" matched no whole name, so it had no suggestion.
+    import json
+
+    from helm_valuetrace.cli import main
+
+    chart = tmp_path / "c"
+    (chart / "templates").mkdir(parents=True)
+    (chart / "Chart.yaml").write_text("apiVersion: v2\nname: c\nversion: 1.0.0\n")
+    (chart / "values.yaml").write_text(
+        "image:\n  repository: nginx\n  tag: '1'\nservice:\n  port: 80\n"
+    )
+    (tmp_path / "u.yaml").write_text(
+        "imaage:\n  pullPolicy: Always\nzzz:\n  a: 1\nimage:\n  tga: x\n"
+    )
+    assert main([str(chart), "-f", str(tmp_path / "u.yaml"), "-o", "json"]) == 0
+    found = {u["key"]: u["suggestion"] for u in json.loads(capsys.readouterr().out)["unknown"]}
+    assert found == {"imaage.pullPolicy": "image", "zzz.a": None, "image.tga": "image.tag"}
