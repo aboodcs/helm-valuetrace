@@ -87,7 +87,11 @@ def format_explain(
         )
     if doc["final_source"]:
         lines.extend(["", "Contributing sources:" if mixed else "Final winner:"])
-        lines.extend("  " + terminal_safe(c["source"]) for c in contributors)
+        # Two values on one line ({tag: 1, repository: x}) are one location here (C5);
+        # JSON keeps both entries, which differ by column.
+        lines.extend(
+            "  " + terminal_safe(src) for src in dict.fromkeys(c["source"] for c in contributors)
+        )
         if not contributors:
             lines.append("  " + terminal_safe(doc["final_source"]))
     if doc["generated"]:

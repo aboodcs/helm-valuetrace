@@ -28,6 +28,9 @@
   YAML; it now gives the column, as it did for the chart's `values.yaml`.
 - **ASCII-only terminals (C2).** With `PYTHONIOENCODING=ascii` or a C locale, a value such as
   `café` crashed both programs. Characters the terminal cannot show are now escaped (`caf\xe9`).
+- **`--explain` repeated a location (C5).** A flow map on one line (`image: {tag: "1", repository: x}`)
+  printed `values.yaml:1` twice under "Final winner". Each location is printed once; JSON still
+  lists both values, told apart by column.
 
 ### Changed behaviour
 
