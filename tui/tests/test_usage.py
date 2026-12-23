@@ -136,7 +136,7 @@ def test_selector_values_and_capability_gated_resources(selector_analysis):
 
 def test_chart_that_rejects_huge_numbers_is_retried_without_them(selector_analysis):
     report = usage.build_usage(selector_analysis)
-    assert any("numbers were not tested" in n for n in report.notes)
+    assert any("were not tested: 1 number(s)" in n for n in report.notes)
     assert _by_name(report)["replicas"] == usage.NOT_PROBED
 
 
@@ -280,3 +280,104 @@ def test_fields_are_listed_in_document_order_at_any_depth():
     assert fields[0] == ("first", 1)
     assert fields[1][0].startswith("deep.a[0].a[0]") and fields[1][1] == "leaf"
     assert fields[2:] == [("last[0]", 2), ("last[1].x", 3)]
+
+
+NESTED = Path(__file__).parent / "fixtures" / "nested-switch-chart"
+
+
+@pytest.fixture
+def nested_report(helm_info):
+    request = AnalysisRequest(NESTED, (), (), None, (), False)
+    a = run_analysis(request, RedactionPolicy(True, (), ()), helm_info)
+    return a, usage.build_usage(a)
+
+
+def test_switch_inside_an_off_switch_is_tested_with_its_parent_on(nested_report):
+    # A4: ing.tls.enabled changes nothing while ing.enabled is false.
+    _a, report = nested_report
+    verdict = _by_name(report)
+    assert verdict["ing.tls.enabled"] == usage.CONDITIONAL
+    assert report.when[("ing", "tls", "enabled")] == "only when ing.enabled = true"
+    assert verdict["ing.tls.secret"] == usage.CONDITIONAL
+    assert verdict["legacyFlag"] == usage.UNUSED  # really dead stays NOT SEEN
+
+
+def test_values_written_in_a_template_are_not_sure_rather_than_not_seen(nested_report):
+    # A4 and C7: compared (eq .Values.mode "simple") and shortened (trunc 5) values.
+    _a, report = nested_report
+    verdict = _by_name(report)
+    assert verdict["mode"] == usage.UNSURE
+    assert verdict["name"] == usage.UNSURE
+    assert report.why[("mode",)] == "not seen, but a template refers to it directly"
+
+
+def test_every_value_has_exactly_one_verdict_and_a_reason_when_untested(nested_report):
+    # A5: empty maps and lists are probed; untested values are named with the reason.
+    a, report = nested_report
+    verdict = _by_name(report)
+    assert verdict["resources"] == usage.USED
+    assert verdict["extraArgs"] == usage.USED
+    assert verdict["ratio"] == usage.NOT_PROBED
+    assert report.why[("ratio",)] == "decimal number: cannot carry a marker"
+    names = {path_text(p) for p in a.leaf_paths}
+    assert names == set(verdict)
+    counted = sum(
+        report.count(v)
+        for v in (usage.USED, usage.CONDITIONAL, usage.UNUSED, usage.UNSURE, usage.NOT_PROBED)
+    )
+    assert counted == len(report.verdict) == len(names)
+
+
+def test_usage_output_lists_untested_values_and_adds_up(capsys):
+    code = cli.main([str(NESTED), "--usage", "--fail-on-unused"])
+    out = capsys.readouterr().out
+    assert "not tested   ratio" in out and "decimal number" in out
+    assert "not sure     mode" in out
+    assert (
+        "10 values: 3 used, 3 only under a condition, 1 not seen, 2 not sure, 1 not tested" in out
+    )
+    assert code == 2  # legacyFlag is NOT SEEN; "not sure" never fails the run
+
+
+def test_fail_on_unused_ignores_not_sure(tmp_path, capsys):
+    chart = tmp_path / "c"
+    (chart / "templates").mkdir(parents=True)
+    (chart / "Chart.yaml").write_text("apiVersion: v2\nname: c\nversion: 1.0.0\n")
+    (chart / "values.yaml").write_text("mode: simple\n")
+    (chart / "templates" / "cm.yaml").write_text(
+        "apiVersion: v1\nkind: ConfigMap\nmetadata: {name: x}\n"
+        'data: {s: {{ eq .Values.mode "simple" | quote }}}\n'
+    )
+    assert cli.main([str(chart), "--usage", "--fail-on-unused"]) == 0
+    assert "not sure     mode" in capsys.readouterr().out
+
+
+def test_numbers_the_chart_refuses_are_named_with_a_note(tmp_path, capsys):
+    chart = tmp_path / "c"
+    (chart / "templates").mkdir(parents=True)
+    (chart / "Chart.yaml").write_text("apiVersion: v2\nname: c\nversion: 1.0.0\n")
+    (chart / "values.yaml").write_text("replicas: 3\nlabels: {}\n")
+    (chart / "templates" / "cm.yaml").write_text(
+        '{{ if gt (int .Values.replicas) 100 }}{{ fail "too many" }}{{ end }}\n'
+        '{{ range $k, $v := .Values.labels }}{{ fail "no labels" }}{{ end }}\n'
+        "apiVersion: v1\nkind: ConfigMap\nmetadata: {name: x}\n"
+        "data: {r: {{ .Values.replicas | quote }}}\n"
+    )
+    cli.main([str(chart), "--usage"])
+    out = capsys.readouterr().out
+    assert "not tested   replicas" in out and "not tested   labels" in out
+    assert (
+        "Note: The chart did not accept the probe values, so these were not tested: "
+        "1 number(s), 1 empty map(s) or list(s)." in out
+    )
+
+
+def test_unused_view_counts_untested_values():
+    async def scenario():
+        opts = make_options(files=(), chart=NESTED)
+        async with main_screen(opts) as (app, pilot):
+            await press(pilot, "2")
+            text = await wait_for_text(app, pilot, "not tested")
+            assert "1 not tested" in unwrapped(text)
+
+    run(scenario)

@@ -16,7 +16,18 @@ valuetrace-tui . -f prod.yaml --usage --fail-on-unused  # exit status 2 if one i
 
 How it works: the chart is rendered with `helm template`, each value replaced by a unique
 marker, and the markers are looked for in the output. On/off switches are flipped one by one
-(the first 60). In the terminal app this is view 2, Unused.
+(the first 60); a switch inside a switch that is off is flipped again with its parents on.
+In the terminal app this is view 2, Unused.
+
+Each value gets one verdict, and the counts add up:
+
+| Verdict | Meaning | `--fail-on-unused` |
+| --- | --- | --- |
+| used | the marker reached a rendered field | no |
+| conditional | it reaches a field only when a switch is flipped | no |
+| NOT SEEN | no rendered field changed, and no template names it | **yes** |
+| not sure | not seen, but a template names it directly, or a test render failed | no |
+| not tested | null, empty text or a decimal; or a number or empty map the chart refused | no |
 
 ## Common mistakes
 

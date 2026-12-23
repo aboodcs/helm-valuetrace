@@ -241,14 +241,17 @@ def _usage(options, fail_unused: bool) -> int:
         elif verdict == use.UNUSED:
             print(f"  NOT SEEN     {name:<34} no rendered field changed with this value")
         elif verdict == use.UNSURE:
-            print(f"  not sure     {name:<34} not seen, but some switch tests could not run")
+            reason = rep.why.get(path, "not seen, but some switch tests could not run")
+            print(f"  not sure     {name:<34} {reason}")
+        elif verdict == use.NOT_PROBED:
+            print(f"  not tested   {name:<34} {rep.why.get(path, 'not tested')}")
     skipped = rep.count(use.NOT_PROBED)
     unused = rep.count(use.UNUSED)
     unsure = rep.count(use.UNSURE)
-    extra = f", {unsure} not seen but unsure" if unsure else ""
     print(
-        f"\n{rep.count(use.USED)} used, {rep.count(use.CONDITIONAL)} only under a condition, "
-        f"{unused} not seen{extra}, {skipped} not tested ({rep.renders} renders)."
+        f"\n{len(rep.verdict)} values: {rep.count(use.USED)} used, "
+        f"{rep.count(use.CONDITIONAL)} only under a condition, {unused} not seen, "
+        f"{unsure} not sure, {skipped} not tested ({rep.renders} renders)."
     )
     for note in rep.notes:
         print(f"Note: {note}")
@@ -284,13 +287,17 @@ def _where(options, key: str) -> int:
             continue
         uses = rep.uses.get(path, [])
         verdict = rep.of(path)
+        if path not in rep.verdict:  # a list: its items were probed one by one
+            inner = [p for p in rep.verdict if p[: len(path)] == path and len(p) > len(path)]
+            uses = [u for p in sorted(inner, key=path_text) for u in rep.uses.get(p, [])]
+            verdict = use.USED if uses else rep.of(inner[0]) if inner else verdict
         if not uses:
             msg = (
                 "not seen in the rendered output (see --usage for what that means)"
                 if verdict == use.UNUSED
-                else "not seen, but some switch tests could not run (see --usage notes)"
+                else f"not sure: {rep.why.get(path, 'some switch tests could not run')}"
                 if verdict == use.UNSURE
-                else "not tested (empty, null or decimal value)"
+                else f"not tested: {rep.why.get(path, 'not reached by the probe')}"
             )
             print(f"  used in: {msg}")
         for u in uses[:12]:

@@ -21,6 +21,7 @@ from ..core.diff import SYMBOL, DiffEntry, DiffResult, comparison_presets, diff_
 from ..core.engine_api import PathKey, load_values_file, path_text
 from ..core.source import SourceView, load_source
 from ..core.trace import TraceEvent, build_ladder
+from ..core.usage import NOT_PROBED
 from . import keys as keymap
 from .listing import Column, Details, ItemList
 from .text import DIM, ERR, KEY, OK, REDACT, WARN, clip_left, colored, lines, safe, shown_value
@@ -189,6 +190,9 @@ class ValuesView(View):
     def find_rows(self) -> list[plain.Row]:
         return plain.rows(self.analysis, self.mode, self.text, limit=ROW_LIMIT + 1)
 
+    def title_note(self) -> str:
+        return ""
+
     def refill(self) -> None:
         if self.tree_mode:
             self._tree_title()
@@ -206,6 +210,7 @@ class ValuesView(View):
             title += f", {self.mode}"
         if self.text:
             title += f', "{safe(self.text)}"'
+        title += self.title_note()
         self.title(title + (" (/ to narrow)" if capped else ""))
         if self.rows:
             self.describe(self.rows[0].path)
@@ -456,7 +461,19 @@ class UnusedView(ValuesView):
             return f"Cannot tell what is unused: {safe(usage.reason)}", WARN
         if self.text:
             return "Nothing matches. Press Esc to clear the filter.", ""
+        untested = usage.count(NOT_PROBED)
+        if untested:
+            return (
+                f"Every tested value reaches the rendered chart. {untested} value(s) could "
+                "not be tested; vt --usage lists them with the reason.",
+                WARN,
+            )
         return "Every tested value reaches the rendered chart.", OK
+
+    def title_note(self) -> str:
+        usage = self.main.usage
+        untested = usage.count(NOT_PROBED) if usage is not None and usage.ok else 0
+        return f", {untested} not tested" if untested else ""
 
     def usage_ready(self) -> None:
         self.refill()

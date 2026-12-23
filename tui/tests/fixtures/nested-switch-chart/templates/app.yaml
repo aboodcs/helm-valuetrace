@@ -1,0 +1,22 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-{{ .Values.name | trunc 5 }}
+data:
+  isSimple: {{ eq .Values.mode "simple" | quote }}
+  resources: {{ toJson .Values.resources | quote }}
+  args: {{ toJson .Values.extraArgs | quote }}
+{{- if .Values.ing.enabled }}
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: web
+spec:
+  rules:
+    - host: {{ .Values.ing.host }}
+  {{- if .Values.ing.tls.enabled }}
+  tls:
+    - secretName: {{ .Values.ing.tls.secret }}
+  {{- end }}
+{{- end }}

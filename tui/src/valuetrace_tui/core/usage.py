@@ -46,6 +46,7 @@ SENTINEL_RE = re.compile(r"vtz(\d{5})z", re.IGNORECASE)
 INT_BASE = 710_000_000
 MAX_LEAVES = 20_000
 MAX_FLIPS = 60
+NESTED_BUDGET = 40  # renders spent flipping a switch with its parent switches on
 MAX_SELECTORS = 8
 SELECTOR_BUDGET = 80  # renders spent looking for selector values
 RENDER_TIMEOUT = 60
@@ -89,6 +90,7 @@ class UsageReport:
     renders: int = 0
     notes: list[str] = field(default_factory=list)
     incomplete: bool = False  # some switch tests failed or were skipped: "not seen" is weaker
+    why: dict[PathKey, str] = field(default_factory=dict)  # not probed / not sure: the reason
 
     def of(self, path: PathKey) -> str:
         return self.verdict.get(path, NOT_PROBED)
@@ -97,19 +99,41 @@ class UsageReport:
         return sum(1 for v in self.verdict.values() if v == verdict)
 
 
-class _Probe:
-    """Numbered leaves: ``leaves[n] = (path, original)``."""
+NUMBERS_REFUSED = "number: the chart did not accept probe numbers"
+EMPTY_REFUSED = "empty map or list: the chart did not accept a probe entry in it"
 
-    def __init__(self, probe_ints: bool = True) -> None:
+
+class _Probe:
+    """Numbered leaves: ``leaves[n] = (path, original)``.
+
+    Every value gets one place: a marker (``leaves``), a switch to flip (``bools``) or
+    ``skipped`` with the reason in ``why``. Empty maps and lists get one marked entry,
+    so ``resources: {}`` shows up where the chart writes it.
+    """
+
+    def __init__(self, probe_ints: bool = True, probe_empty: bool = True) -> None:
         self.probe_ints = probe_ints
+        self.probe_empty = probe_empty
         self.leaves: list[tuple[PathKey, Any]] = []
         self.bools: list[PathKey] = []
         self.skipped: list[PathKey] = []
+        self.why: dict[PathKey, str] = {}
 
     def build(self, values: Any) -> Any:
         return self._walk(values, ())
 
+    def _skip(self, path: PathKey, node: Any, reason: str) -> Any:
+        self.skipped.append(path)
+        self.why[path] = reason
+        return node
+
     def _walk(self, node: Any, path: PathKey) -> Any:
+        if isinstance(node, (dict, list)) and not node and path:
+            if not self.probe_empty:
+                return self._skip(path, node, EMPTY_REFUSED)
+            n = len(self.leaves)
+            self.leaves.append((path, node))
+            return {f"vtz{n:05d}z": f"VTZ{n:05d}Z"} if isinstance(node, dict) else [f"VTZ{n:05d}Z"]
         if isinstance(node, dict):
             return {k: self._walk(v, (*path, k)) for k, v in node.items()}
         if isinstance(node, list):
@@ -122,14 +146,21 @@ class _Probe:
             self.leaves.append((path, node))
             return f"VTZ{n:05d}Z"
         if isinstance(node, int) and not self.probe_ints:
-            self.skipped.append(path)
-            return node
+            return self._skip(path, node, NUMBERS_REFUSED)
         if isinstance(node, int):
             n = len(self.leaves)
             self.leaves.append((path, node))
             return INT_BASE + n
-        self.skipped.append(path)  # null, "", floats
-        return node
+        if node is None:
+            return self._skip(path, node, "null: nothing to mark")
+        if isinstance(node, str):
+            return self._skip(path, node, "empty text: nothing to mark")
+        return self._skip(path, node, "decimal number: cannot carry a marker")
+
+    @property
+    def values(self) -> list[PathKey]:
+        """Every value, each once."""
+        return [*(p for p, _v in self.leaves), *self.bools, *self.skipped]
 
 
 _EXTRA_FLAGS: contextvars.ContextVar[tuple[str, ...]] = contextvars.ContextVar(
@@ -506,6 +537,7 @@ def _flip_effects(
         if out is None:
             report.incomplete = True
             report.verdict[bpath] = NOT_PROBED
+            report.why[bpath] = f"switch: Helm could not render it flipped ({_clean(_err)})"
             if len(report.notes) < 6:
                 report.notes.append(f"Could not test switch {label}: {_clean(_err)}")
             continue
@@ -549,24 +581,142 @@ def _all_on_pass(
     return _scan(_parse(out, known))
 
 
+def _parents_off(a: Analysis, probe: _Probe, bpath: PathKey) -> list[PathKey]:
+    """Switches that are off in a map above ``bpath`` (``ing.enabled`` for
+    ``ing.tls.enabled``). Switches at the top level are not counted as parents."""
+    parent = bpath[:-1]
+    return [
+        b
+        for b in probe.bools
+        if b != bpath
+        and 0 < len(b) - 1 < len(parent)
+        and parent[: len(b) - 1] == b[:-1]
+        and a.raw_at(b) is False
+    ]
+
+
+def _nested_flips(
+    helm: str,
+    a: Analysis,
+    marked: Any,
+    probe: _Probe,
+    work: Path,
+    report: UsageReport,
+    known: dict[str, _Doc],
+    budget: int = NESTED_BUDGET,
+) -> tuple[dict[int, list[Use]], dict[int, str]]:
+    """Flip each switch that changed nothing again, now with its parent switches on.
+
+    ``ing.tls.enabled`` changes nothing while ``ing.enabled`` is false; with the parent on
+    it does. Returns markers seen only this way, with their condition.
+    """
+    seen: dict[int, list[Use]] = {}
+    when: dict[int, str] = {}
+    todo = [
+        (b, parents)
+        for b in probe.bools
+        if report.verdict.get(b) == UNUSED and (parents := _parents_off(a, probe, b))
+    ]
+    bases: dict[tuple[PathKey, ...], dict[str, str] | None] = {}
+
+    def render(values: Any, name: str) -> list[_Doc] | None:
+        vfile = work / name
+        _write_values(vfile, values)
+        try:
+            out, _err = _render(helm, a.chart.path, vfile, work)
+        finally:
+            vfile.unlink()
+        report.renders += 1
+        return _parse(out, known) if out is not None else None
+
+    tested = 0
+    for index, (bpath, parents) in enumerate(todo):
+        key = tuple(parents)
+        if budget < (1 if key in bases else 2):
+            break
+        tested += 1
+        with_parents = copy.deepcopy(marked)
+        for parent in parents:
+            _set_at(with_parents, parent, True)
+        if key not in bases:
+            budget -= 1
+            docs = render(with_parents, f"parents-{index}.yaml")
+            bases[key] = _doc_fingerprints(docs) if docs is not None else None
+        base_fp = bases[key]
+        if base_fp is None:
+            continue
+        flipped = copy.deepcopy(with_parents)
+        _set_at(flipped, bpath, not a.raw_at(bpath))
+        budget -= 1
+        docs = render(flipped, f"nested-{index}.yaml")
+        if docs is None:
+            continue
+        fp = _doc_fingerprints(docs)
+        changed = sorted({r for r in set(fp) | set(base_fp) if fp.get(r) != base_fp.get(r)})
+        if not changed:
+            continue
+        label = ".".join(str(s) for s in bpath)
+        names = " and ".join(".".join(str(s) for s in p) for p in parents)
+        state = str(not a.raw_at(bpath)).lower()
+        report.uses[bpath] = [Use(r, f"when {label} = {state}", HOW_FLIP) for r in changed]
+        report.verdict[bpath] = CONDITIONAL
+        report.when[bpath] = f"only when {names} = true"
+        for n, uses in _scan(docs).items():
+            if n not in when:
+                when[n] = f"{label}={state} and {names}=true"
+                seen[n] = uses
+    if tested < len(todo):
+        report.incomplete = True
+        report.notes.append(
+            f"{len(todo)} switch(es) inside other switches; the render budget of "
+            f"{NESTED_BUDGET} ran out before all were tested with their parents on."
+        )
+    return seen, when
+
+
+def _template_references(a: Analysis) -> set[str]:
+    """``.Values`` paths written literally in the chart's templates (and its subcharts')."""
+    from .engine_api import find_value_references
+
+    found: set[str] = set()
+    with contextlib.suppress(Exception):
+        found.update(find_value_references(a.chart.path))
+    for sub in a.subcharts_enabled:
+        prefix = ".".join(str(s) for s in sub.path_prefix)
+        with contextlib.suppress(Exception):
+            found.update(f"{prefix}.{key}" for key in find_value_references(Path(sub.chart_dir)))
+    return found
+
+
 def _render_base(
     helm: str, a: Analysis, work: Path, report: UsageReport, probe: _Probe, marked: Any
 ) -> tuple[str | None, str, _Probe, Any]:
     """Render with all probes; if numbers break the chart, retry without them."""
     vfile = work / "probe.yaml"
     _write_values(vfile, marked)
-    has_ints = any(isinstance(v, int) for _p, v in probe.leaves)
+    has_ints = any(isinstance(v, int) and not isinstance(v, bool) for _p, v in probe.leaves)
+    has_empty = any(isinstance(v, (dict, list)) for _p, v in probe.leaves)
     out, err = _render(helm, a.chart.path, vfile, work, INT_PROBE_TIMEOUT if has_ints else 60)
     report.renders += 1
-    if out is None and has_ints:
-        probe = _Probe(probe_ints=False)
+    if out is None and (has_ints or has_empty):
+        probe = _Probe(probe_ints=False, probe_empty=False)
         marked = probe.build(copy.deepcopy(a.result.values))
         _write_values(vfile, marked)
         out, err2 = _render(helm, a.chart.path, vfile, work)
         report.renders += 1
         if out is not None:
+            kinds = [
+                f"{sum(1 for p in probe.skipped if probe.why[p] == reason)} {name}"
+                for reason, name in (
+                    (NUMBERS_REFUSED, "number(s)"),
+                    (EMPTY_REFUSED, "empty map(s) or list(s)"),
+                )
+                if any(probe.why[p] == reason for p in probe.skipped)
+            ]
             report.notes.append(
-                "The chart did not accept large probe numbers, so numbers were not tested."
+                "The chart did not accept the probe values, so these were not tested: "
+                + ", ".join(kinds)
+                + "."
             )
         err = err2 or err
     return out, err, probe, marked
@@ -635,6 +785,7 @@ def build_usage(a: Analysis, max_flips: int = MAX_FLIPS) -> UsageReport:
             helm, a, marked, probe, _doc_fingerprints(base_docs), work, report, known, max_flips
         )
         all_on = _all_on_pass(helm, a, marked, probe, work, report, known)
+        nested_seen, nested_when = _nested_flips(helm, a, marked, probe, work, report, known)
 
     for n, (path, _orig) in enumerate(probe.leaves):
         if n in selectors:
@@ -647,15 +798,41 @@ def build_usage(a: Analysis, max_flips: int = MAX_FLIPS) -> UsageReport:
             report.uses[path] = flip_seen[n]
             report.verdict[path] = CONDITIONAL
             report.when[path] = f"only when {flip_when[n]}"
+        elif n in nested_when:
+            report.uses[path] = nested_seen[n]
+            report.verdict[path] = CONDITIONAL
+            report.when[path] = f"only when {nested_when[n]}"
         elif n in all_on:
             report.uses[path] = all_on[n]
             report.verdict[path] = CONDITIONAL
             report.when[path] = "only when several switches are on together"
         else:
             report.verdict[path] = UNSURE if report.incomplete else UNUSED
-    for path in (*probe.skipped, *probe.bools):
-        report.verdict.setdefault(path, NOT_PROBED)
+    for path in probe.skipped:
+        report.verdict[path] = NOT_PROBED
+        report.why[path] = probe.why[path]
+    for path in probe.bools:
+        if path not in report.verdict:
+            report.verdict[path] = NOT_PROBED
+            report.why[path] = f"switch: more than {max_flips} switches, not flipped one by one"
+    # Not seen, but a template names it directly: it may be used in a way that hides the
+    # marker (compared, shortened, hashed). Never claim "not used" for those.
+    references = _template_references(a)
+    for path, verdict in list(report.verdict.items()):
+        if verdict == UNUSED and _reference_text(path) in references:
+            report.verdict[path] = UNSURE
+            report.why[path] = "not seen, but a template refers to it directly"
+        elif report.verdict[path] == UNSURE and path not in report.why:
+            report.why[path] = "not seen, but some switch tests could not run"
     return report
+
+
+def _reference_text(path: PathKey) -> str:
+    """The text the template scanner records for ``.Values.<path>``."""
+    out = ""
+    for segment in path:
+        out += f"[{segment}]" if isinstance(segment, int) else ("." if out else "") + str(segment)
+    return out
 
 
 def get_usage(a: Analysis) -> UsageReport:

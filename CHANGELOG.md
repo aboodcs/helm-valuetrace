@@ -12,6 +12,13 @@
   loop protection) and `allOf`/`anyOf`/`oneOf` are followed; a remote `$ref` is never fetched.
   **CI that passed before can now fail with `--strict-unknown`** when values use keys the schema
   does not list; add them to the schema or fix the typo.
+- **`--usage` (A4, A5).** A switch inside a switch that is off is flipped again with its parent
+  switches on, so `ing.tls.enabled` is `conditional` instead of NOT SEEN. A value that was not
+  seen but is written as `.Values.path` in a template is "not sure", which `--fail-on-unused`
+  does not count. Empty maps and lists are probed. Every value gets exactly one verdict; the
+  summary gives the total, and "not tested" values are listed with the reason. The note about
+  numbers (and empty maps) the chart refused is always printed. View 2 shows how many values
+  were not tested.
 
 ### Security
 

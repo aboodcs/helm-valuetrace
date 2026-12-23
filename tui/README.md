@@ -93,13 +93,19 @@ What it proves: a value that is found really reaches that field. What it does no
 **not seen** only means the marker never reached the output; the chart may hide the value
 (for example in a hash) or use it only under a condition. Switches (`enabled: true/false`) are
 flipped one at a time (first 60), so values that appear only when a switch is on are reported
-as `conditional`. Empty, null and decimal values are not tested. Values are never printed by
-this feature, secrets included, and nothing contacts a cluster.
+as `conditional`. A switch inside a switch that is off (`ing.tls.enabled` while `ing.enabled`
+is false) is flipped again with its parent switches on. Empty maps and lists get one marked
+entry; null, empty text and decimal values cannot carry a marker. Every value gets exactly one
+verdict, and the counts add up to the number of values. Values are never printed by this
+feature, secrets included, and nothing contacts a cluster.
 
 Good to know:
 
-- **Not sure** means a probe failed (the chart refused a test value or a switch), so the tool
-  does not claim the value is unused. Look at the note printed under the result.
+- **Not sure** means the value was not seen, but the tool does not claim it is unused: a
+  template refers to it directly (`eq .Values.mode "simple"`, `.Values.name | trunc 5`), or a
+  probe failed (the chart refused a test value or a switch). The reason is printed next to it.
+  `--fail-on-unused` counts NOT SEEN only, never "not sure".
+- **Not tested** values are listed by name with the reason, and view 2 shows how many there are.
 - Values that the chart compares with a word (for example `kind: Deployment`) are kept real,
   otherwise the whole resource would vanish from the test render.
 - Resources that need a cluster API (`.Capabilities.APIVersions.Has`) are rendered as if the

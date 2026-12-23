@@ -1,0 +1,4 @@
+apiVersion: v2
+name: nested-switch
+version: 1.0.0
+description: Switches inside switches, compared and shortened values, empty maps (A4, A5)

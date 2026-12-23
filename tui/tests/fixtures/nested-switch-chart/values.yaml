@@ -1,0 +1,13 @@
+ing:
+  enabled: false
+  host: a.example
+  tls:
+    enabled: false
+    secret: tls-secret
+mode: simple
+name: averylongname
+resources: {}
+extraArgs: []
+nothing: null
+ratio: 1.5
+legacyFlag: true

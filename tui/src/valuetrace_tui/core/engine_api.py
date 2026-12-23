@@ -48,6 +48,7 @@ try:  # pragma: no cover - exercised implicitly by every test
         redact_value,
         with_context,
     )
+    from helm_valuetrace.analysis.templates import find_value_references
     from helm_valuetrace.cli_errors import SafeArgumentParser
     from helm_valuetrace.core import (
         final_assignment,
@@ -97,6 +98,7 @@ REQUIRED_FEATURES: tuple[tuple[str, str], ...] = (
     ("helm_valuetrace.analysis.secrets", "looks_like_secret"),
     ("helm_valuetrace.analysis.secrets", "is_secret_name"),
     ("helm_valuetrace.analysis.schema", "load_schema"),
+    ("helm_valuetrace.analysis.templates", "find_value_references"),
     ("helm_valuetrace.analysis.schema", "validate_values"),
     ("helm_valuetrace.parsers.set_parser", "parse_all_set_arguments"),
     ("helm_valuetrace.parsers.yaml_loader", "helm3_values_documents"),
