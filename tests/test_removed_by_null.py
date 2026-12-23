@@ -39,7 +39,10 @@ def test_table_lists_removed_keys_with_file_and_line(chart, capsys):
     assert any(line.split() == ["keep", "--set[1]"] for line in lines)
     assert "3 removed by null" in out
     assert "db.host" not in out  # only the top-most removed key
-    assert "chartNull" not in out  # a null in the chart's own defaults removes nothing
+    # A null in the chart's own defaults removes nothing the user set. (Helm 3 keeps it as
+    # a value row; Helm 4 drops it.) It is never listed as removed.
+    removed_section = out.split("REMOVED BY NULL", 1)[1].split("\n\n", 1)[0]
+    assert "chartNull" not in removed_section
 
 
 @pytest.mark.parametrize("output", ["json", "yaml"])
