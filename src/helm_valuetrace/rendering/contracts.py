@@ -255,5 +255,13 @@ class UnsafeChartLink(RenderFailure):
         self.detail = f"{link} {reason}"
 
 
+class UnsafeChartFile(RenderFailure):
+    """A file in the chart that is not read (a pipe, socket or device); names it and why."""
+
+    def __init__(self, path: str, reason: str):
+        super().__init__("UNSUPPORTED_INPUT_FILE")
+        self.detail = f"{path} {reason}"
+
+
 def safe_limitation(message: str) -> str:
     return message if message in RENDER_LIMITATIONS else "Additional adapter limitations withheld."

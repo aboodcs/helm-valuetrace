@@ -1027,7 +1027,7 @@ def _captured_chart_inputs(
     args: argparse.Namespace, chart: Path, *, archive: bool = False
 ) -> Iterator[tuple[Path, tuple[Path, ...]]]:
     """Capture the chart and the values files with size limits (a snapshot), as a context."""
-    from .rendering.contracts import ExecutionLimits, RenderFailure
+    from .rendering.contracts import ExecutionLimits, RenderFailure, UnsafeChartLink
     from .rendering.inputs import capture_inputs
     from .subcharts import LocalDependencyError
 
@@ -1066,7 +1066,9 @@ def _captured_chart_inputs(
             # validated dependency mode and chart metadata use chart errors.
             detail = getattr(error, "detail", None)
             if detail:
-                raise ValueTraceError(f"Link not followed: {detail}") from None
+                link = isinstance(error, UnsafeChartLink)
+                kind = "Link not followed" if link else "File not read"
+                raise ValueTraceError(f"{kind}: {detail}") from None
             raise ValueTraceError(str(error) + ": unsafe local chart input") from None
         raise ChartError(
             str(error) + ": require bounded regular chart inputs and valid Helm ignore "

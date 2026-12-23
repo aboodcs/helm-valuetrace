@@ -66,9 +66,11 @@ def dangling(chart: Path) -> None:
 
 
 def special_file(chart: Path) -> None:
+    # Folders are read in name order, so the link (p.yaml) is met before the pipe it
+    # points to (z-pipe); the pipe itself is named in test_special_file_in_the_chart_is_named.
     (chart / "values.yaml").write_text("a: 1\n")
-    os.mkfifo(chart / "shared" / "pipe")
-    (chart / "templates" / "p.yaml").symlink_to("../shared/pipe")
+    os.mkfifo(chart / "templates" / "z-pipe")
+    (chart / "templates" / "p.yaml").symlink_to("z-pipe")
 
 
 def values_leave(chart: Path) -> None:
@@ -116,6 +118,28 @@ def test_unsafe_links_are_refused_and_named(tmp_path, capsys, layout, message):
     assert "a: 2" not in err  # nothing from outside is read or shown
 
 
+def test_special_file_in_the_chart_is_named(tmp_path, capsys):
+    # A pipe that is not a link is refused too, and named, not with a bare error code.
+    chart = make_chart(tmp_path)
+    (chart / "values.yaml").write_text("a: 1\n")
+    os.mkfifo(chart / "shared" / "pipe")
+    assert main([str(chart)]) == 1
+    err = capsys.readouterr().err
+    assert "File not read: shared/pipe is a special file" in err, err
+
+
+def test_the_same_entry_is_refused_whatever_the_folder_order(tmp_path, capsys):
+    # A pipe in shared/ and a link to it in templates/: the scan reads folders in name
+    # order, so every machine names shared/pipe first, whatever order its file system uses.
+    chart = make_chart(tmp_path)
+    (chart / "values.yaml").write_text("a: 1\n")
+    os.mkfifo(chart / "shared" / "pipe")
+    (chart / "templates" / "p.yaml").symlink_to("../shared/pipe")
+    assert main([str(chart)]) == 1
+    err = capsys.readouterr().err
+    assert "File not read: shared/pipe is a special file" in err, err
+
+
 def test_second_link_is_named_when_it_leaves(tmp_path, capsys):
     # The scan reaches "hop" or "templates/x.yaml" first; either way the one named leaves.
     chart = make_chart(tmp_path)
@@ -137,3 +161,22 @@ def test_render_check_follows_inside_links_and_explains_refusals(tmp_path, capsy
     out = capsys.readouterr().out
     assert "UNSUPPORTED_INPUT_SYMLINK" in out
     assert "points outside the chart folder" in out and "names the link" in out
+
+
+def test_a_folder_larger_than_the_file_budget_is_refused(tmp_path):
+    # Entries are sorted before the scan; a folder is read into memory only up to the budget.
+    from helm_valuetrace.rendering.contracts import ExecutionLimits, RenderFailure
+    from helm_valuetrace.rendering.inputs import capture_inputs
+
+    chart = make_chart(tmp_path)
+    for n in range(8):
+        (chart / "shared" / f"f{n}.yaml").write_text("{}\n")
+    with (
+        pytest.raises(RenderFailure) as caught,
+        capture_inputs(chart, ((),), ExecutionLimits(max_files=5)),
+    ):
+        pass
+    assert str(caught.value) == "INPUT_FILE_LIMIT"
+    with capture_inputs(chart, ((),), ExecutionLimits(max_files=64)) as captured:
+        names = sorted(p.name for p in (captured.chart / "shared").iterdir())
+    assert names == ["base.yaml", "cm.yaml"] + [f"f{n}.yaml" for n in range(8)]

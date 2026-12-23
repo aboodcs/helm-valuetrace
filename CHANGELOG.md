@@ -89,7 +89,14 @@
   trace, `render-check` and the other render commands, and the terminal app. Links that leave
   the chart (also through a second link), loops, links to special files and folder links to a
   folder that contains them are still refused; the message names the link and the reason
-  (`Link not followed: templates/x.yaml points outside the chart folder`).
+  (`Link not followed: templates/x.yaml points outside the chart folder`). A pipe, socket or
+  device in the chart is named too (`File not read: shared/pipe is a special file ...`), where
+  it only said `UNSUPPORTED_INPUT_FILE: unsafe local chart input`. Each folder is read in name
+  order, so the first refused entry, and its message, is the same on every file system (it
+  used to depend on the order the file system lists a folder in). A folder with more entries
+  than the whole file budget (4096 by default) is refused with `INPUT_FILE_LIMIT` before it is
+  sorted; before, such a folder passed only if enough of its entries were links that
+  `.helmignore` skips.
 - **`-f a.yaml,b.yaml` and `-f -` (B3).** Both work as in Helm, in the main command, `diff` and
   the terminal app: commas separate files (quotes keep a comma in a name, as Helm's CSV
   reading does), and `-` reads standard input, shown as `<stdin>`. A second `-` is refused,

@@ -13,7 +13,13 @@ from pathlib import Path
 
 from helm_valuetrace.fileio import InputLimitError, InputReadError, open_local, read_descriptor
 
-from .contracts import ExecutionLimits, RenderFailure, UnsafeChartLink, validate_execution_limits
+from .contracts import (
+    ExecutionLimits,
+    RenderFailure,
+    UnsafeChartFile,
+    UnsafeChartLink,
+    validate_execution_limits,
+)
 
 
 def checked_link_target(root: str, parts: tuple[str, ...]) -> str:
@@ -150,7 +156,16 @@ class InputSnapshot:
             # excludes its own control file. Helm will exclude it again on load.
             (destination / ".helmignore").write_bytes(control)
             (destination / ".helmignore").chmod(0o600)
-        with os.scandir(fd) as entries:
+        with os.scandir(fd) as listing:
+            # Read in name order, so the first refused entry (and its message) is the same on
+            # every file system. A folder with more entries than the whole budget is refused
+            # before it is sorted, so the list kept in memory stays bounded.
+            entries = []
+            for entry in listing:
+                if len(entries) >= self.limits.max_files:
+                    raise RenderFailure("INPUT_FILE_LIMIT")
+                entries.append(entry)
+            entries.sort(key=lambda entry: entry.name)
             for entry in entries:
                 parts = (*prefix, entry.name)
                 if not entry.is_symlink():
@@ -201,7 +216,8 @@ class InputSnapshot:
             info = os.fstat(link_target)
         is_directory = stat.S_ISDIR(info.st_mode)
         if not is_directory and not stat.S_ISREG(info.st_mode):
-            raise RenderFailure("UNSUPPORTED_INPUT_FILE")
+            reason = "is a special file (a pipe, socket or device), not a file or folder"
+            raise UnsafeChartFile("/".join(parts), reason)
         if len(parts) == 1 and rules is not None and name == ".helmignore":
             if control is None:
                 raise RenderFailure("INPUT_CHANGED_DURING_SNAPSHOT")
