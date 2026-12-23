@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import re
 import sys
 from pathlib import Path
 
@@ -11,6 +12,22 @@ from . import __version__
 from .core import engine_api
 from .core.config import RedactionPolicy, SetOption, normalize_path
 from .core.discover import has_chart
+
+# The same rules as the engine's render commands (rendering/helm_cli.py), so a value can
+# never start with "-" and be read by Helm as another flag.
+_RELEASE = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,51}[a-z0-9])?")
+_NAMESPACE = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?")
+_KUBE_VERSION = re.compile(r"v?[0-9]+\.[0-9]+\.[0-9]+")
+_API = re.compile(r"[A-Za-z0-9.][A-Za-z0-9./-]{0,199}")
+
+
+def _checked(pattern: re.Pattern[str], expected: str):
+    def check(text: str) -> str:
+        if not pattern.fullmatch(text):
+            raise argparse.ArgumentTypeError(f"{text!r} is not valid ({expected})")
+        return text
+
+    return check
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -92,6 +109,36 @@ def build_parser() -> argparse.ArgumentParser:
         choices=(3, 4),
         help="follow the rules of Helm 3 or 4 (same option as helm-valuetrace); "
         "default: the version of HELM_BIN, else of helm on PATH",
+    )
+    render = p.add_argument_group(
+        "what Helm is told when values are rendered (--usage, --where, the Unused view)"
+    )
+    render.add_argument(
+        "--release-name",
+        type=_checked(_RELEASE, "lowercase letters, digits and '-', at most 53"),
+        metavar="NAME",
+        help="release name (default: vt-probe)",
+    )
+    render.add_argument(
+        "-n",
+        "--namespace",
+        type=_checked(_NAMESPACE, "lowercase letters, digits and '-', at most 63"),
+        metavar="NAME",
+        help="namespace (default: Helm's, HELM_NAMESPACE or default)",
+    )
+    render.add_argument(
+        "--kube-version",
+        type=_checked(_KUBE_VERSION, "like 1.30.0"),
+        metavar="VERSION",
+        help="Kubernetes version the chart sees (default: Helm's)",
+    )
+    render.add_argument(
+        "--api-versions",
+        action="append",
+        default=[],
+        type=_checked(_API, "like monitoring.coreos.com/v1"),
+        metavar="API",
+        help="extra Kubernetes API the chart sees (.Capabilities.APIVersions); repeatable",
     )
     p.add_argument("--analyze", action="store_true", help="analyze immediately when CHART is given")
     p.add_argument(
@@ -375,6 +422,16 @@ def _main(argv: list[str] | None = None) -> int:
     for kind in ("set", "set-string", "set-file", "set-json", "set-literal"):
         sets.extend(SetOption(kind, raw) for raw in getattr(args, kind.replace("-", "_")))
     chart_arg = args.chart or _find_chart_here()
+    from .core.usage import RenderContext, set_render_context
+
+    set_render_context(
+        RenderContext(
+            release_name=args.release_name or "vt-probe",
+            namespace=args.namespace,
+            kube_version=args.kube_version,
+            api_versions=tuple(args.api_versions),
+        )
+    )
     with contextlib.ExitStack() as stack:
         if chart_arg is not None and engine_api.is_chart_archive(Path(chart_arg)):
             # B13: unpack with the engine's bounded loader; the folder lives until we return.

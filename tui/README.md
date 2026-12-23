@@ -137,10 +137,17 @@ Notes (for example "this file replaced that value") are hidden until you press `
     valuetrace-tui [CHART] [-f FILE]... [--set|--set-string|--set-file|--set-json|--set-literal K=V]...
         [--reference-values FILE] [--deny-source PATTERN] [--deny-cli-overrides]
         [--redact-pattern GLOB] [--redact-path PATH] [--no-redact] [--helm-major-version 3|4]
+        [--release-name NAME] [-n NAMESPACE] [--kube-version VERSION] [--api-versions API]...
         [--analyze] [--report [--fail-on error|warning]] [--usage [--fail-on-unused]]
         [--where KEY] [--no-session] [--clear-session] [--check] [--version]
 
 `--helm-major` is accepted as a shorter name for `--helm-major-version`.
+
+`--release-name`, `-n/--namespace`, `--kube-version` and `--api-versions` are what Helm is
+told when values are rendered for `--usage`, `--where` and the Unused view. Use them when a
+template depends on `.Release.Name`, `.Release.Namespace` or `.Capabilities`; without them
+those values can only be "not sure". By default Helm's own defaults apply (release name
+`vt-probe`). They are checked like the engine's: `--kube-version 1.30.0`, lowercase names.
 
 `-f` reads files as Helm does: `-f a.yaml,b.yaml` is two files, and `-f -` reads standard
 input (shown as `<stdin>`, with `--report`, `--usage` or `--where` only). See

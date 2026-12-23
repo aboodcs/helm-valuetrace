@@ -166,6 +166,38 @@ class _Probe:
 _EXTRA_FLAGS: contextvars.ContextVar[tuple[str, ...]] = contextvars.ContextVar(
     "vt_usage_flags", default=()
 )
+
+
+@dataclass(frozen=True)
+class RenderContext:
+    """What Helm is told about the release and cluster when values are rendered (B15).
+
+    The defaults leave Helm's own defaults alone. Values are checked like the engine's
+    render commands check them and passed as ``--flag=value``, so none can become a flag.
+    """
+
+    release_name: str = "vt-probe"
+    namespace: str | None = None
+    kube_version: str | None = None
+    api_versions: tuple[str, ...] = ()
+
+    def flags(self) -> tuple[str, ...]:
+        out = [f"--namespace={self.namespace}"] if self.namespace else []
+        if self.kube_version:
+            out.append(f"--kube-version={self.kube_version}")
+        out.extend(f"--api-versions={api}" for api in self.api_versions)
+        return tuple(out)
+
+
+_CONTEXT = RenderContext()
+
+
+def set_render_context(context: RenderContext) -> None:
+    """Set once at start-up, for every rendering of this process (all views and threads)."""
+    global _CONTEXT
+    _CONTEXT = context
+
+
 _API_HAS = re.compile(r'APIVersions\.Has\s+"([^"\s]+)"')
 
 
@@ -267,10 +299,11 @@ def _render(
                 [
                     helm,
                     "template",
-                    "vt-probe",
+                    _CONTEXT.release_name,
                     str(chart),
                     "-f",
                     str(values_file),
+                    *_CONTEXT.flags(),
                     *_EXTRA_FLAGS.get(),
                     *flags,
                 ],

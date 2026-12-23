@@ -3,6 +3,9 @@
 ## Unreleased
 
 ### Fixed
+- **Render context for `vt` (B15).** `vt` takes `--release-name`, `-n/--namespace`,
+  `--kube-version` and `--api-versions` for `--usage`, `--where` and the Unused view, so values
+  behind `.Release.Namespace` or `.Capabilities` checks can be found.
 - **Status texts (B14).** `render-check` no longer tells you to run `render-check` (nor `impact` to
   run `impact`, `diagnose` to run `diagnose`); it points at its own sample lines instead. The
   manifest and resource codes (`UNSUPPORTED_RESOURCE_SCOPE`, `DUPLICATE_RESOURCE_IDENTITY`, ...)

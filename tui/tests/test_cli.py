@@ -294,3 +294,87 @@ def test_archive_stays_unpacked_while_the_app_runs(tmp_path, monkeypatch):
 def test_missing_archive_is_named(tmp_path, capsys):
     assert cli.main([str(tmp_path / "nope.tgz"), "--report"]) == 1
     assert "Chart archive not found" in capsys.readouterr().err
+
+
+_CONTEXT_TEMPLATE = """\
+{{- if eq .Release.Namespace "prod" }}
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: ns}
+data: {v: {{ .Values.nsValue | quote }}}
+{{- end }}
+{{- if semverCompare "<1.20.0" .Capabilities.KubeVersion.Version }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: kube}
+data: {v: {{ .Values.kubeValue | quote }}}
+{{- end }}
+{{- $api := "example.com/v9" }}
+{{- if .Capabilities.APIVersions.Has $api }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: api}
+data: {v: {{ .Values.apiValue | quote }}}
+{{- end }}
+{{- if eq .Release.Name "shop" }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: rel}
+data: {v: {{ .Values.relValue | quote }}}
+{{- end }}
+"""
+
+
+@pytest.fixture
+def context_chart(tmp_path):
+    chart = tmp_path / "c"
+    (chart / "templates").mkdir(parents=True)
+    (chart / "Chart.yaml").write_text("apiVersion: v2\nname: c\nversion: 1.0.0\n")
+    (chart / "values.yaml").write_text("nsValue: a\nkubeValue: b\napiValue: c\nrelValue: d\n")
+    (chart / "templates" / "cm.yaml").write_text(_CONTEXT_TEMPLATE)
+    return chart
+
+
+def _used(out: str) -> set[str]:
+    return {line.split()[1] for line in out.splitlines() if line.strip().startswith("used ")}
+
+
+def test_render_context_options_reach_helm(context_chart, capsys, monkeypatch):
+    # B15: without them these four values could only be "not sure".
+    from valuetrace_tui.core import usage
+
+    monkeypatch.setattr(usage, "_CONTEXT", usage.RenderContext())
+    assert cli.main([str(context_chart), "--usage"]) == 0
+    assert _used(capsys.readouterr().out) == set()
+    argv = [str(context_chart), "--usage", "-n", "prod", "--kube-version", "1.19.0"]
+    argv += ["--api-versions", "example.com/v9", "--release-name", "shop"]
+    assert cli.main(argv) == 0
+    assert _used(capsys.readouterr().out) == {"nsValue", "kubeValue", "apiValue", "relValue"}
+    assert cli.main([str(context_chart), "--where", "nsValue", "-n", "prod"]) == 0
+    assert "ConfigMap/ns" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    "argv",
+    [
+        ["--release-name=--post-renderer=x"],
+        ["--release-name", "Shop"],
+        ["--namespace=-x"],
+        ["--kube-version", "latest"],
+        ["--api-versions=-x"],
+    ],
+)
+def test_render_context_values_that_could_be_flags_are_refused(context_chart, argv, capsys):
+    assert cli.main([str(context_chart), "--usage", *argv]) == 1
+    assert "invalid value" in capsys.readouterr().err
+
+
+def test_render_context_flags_are_single_arguments():
+    from valuetrace_tui.core.usage import RenderContext
+
+    flags = RenderContext("r", "prod", "1.30.0", ("a/v1",)).flags()
+    assert flags == ("--namespace=prod", "--kube-version=1.30.0", "--api-versions=a/v1")
+    assert RenderContext().flags() == ()
