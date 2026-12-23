@@ -54,9 +54,6 @@ build-backend = "setuptools.build_meta"
 [tool.setuptools.packages.find]
 where = ["src"]
 
-[tool.setuptools.package-data]
-helm_valuetrace = ["py.typed"]
-
 [tool.setuptools.data-files]
 "share/helm-valuetrace/examples/investigation" = [
     "examples/investigation/before.yaml",

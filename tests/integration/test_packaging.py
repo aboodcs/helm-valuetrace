@@ -110,7 +110,6 @@ class TestPackagingArtifacts(unittest.TestCase):
         """The working tree, including uncommitted engines, is the product input."""
         source = REPO_ROOT / "src"
         modules = sorted((source / "helm_valuetrace").rglob("*.py"))
-        modules.append(source / "helm_valuetrace" / "py.typed")
         with zipfile.ZipFile(self.whl_path) as wheel, tarfile.open(self.sdist_path) as sdist:
             prefix = sdist.getnames()[0].split("/")[0]
             for module in modules:
@@ -164,13 +163,21 @@ class TestPackagingArtifacts(unittest.TestCase):
             self.assertNotIn(path.suffix, {".pyc", ".log", ".tmp", ".bak"}, name)
             self.assertFalse(path.name.startswith("task") and "verification" in path.name, name)
 
+    def test_no_typing_marker_while_mypy_reports_errors(self) -> None:
+        # D8: py.typed tells type checkers the annotations are complete; they are not yet
+        # (mypy reports errors in the engine). Add it back with mypy in CI.
+        with zipfile.ZipFile(self.whl_path) as wheel, tarfile.open(self.sdist_path) as sdist:
+            self.assertFalse([n for n in wheel.namelist() if n.endswith("py.typed")])
+            self.assertFalse(
+                [n for n in sdist.getnames() if n.endswith("helm_valuetrace/py.typed")]
+            )
+
     def test_wheel_contains_required_package_modules(self) -> None:
         with zipfile.ZipFile(self.whl_path) as z:
             names = set(z.namelist())
 
         required_modules = [
             "helm_valuetrace/__init__.py",
-            "helm_valuetrace/py.typed",
             "helm_valuetrace/cli.py",
             "helm_valuetrace/core.py",
             "helm_valuetrace/models.py",
@@ -212,7 +219,6 @@ class TestPackagingArtifacts(unittest.TestCase):
             "install-local.sh",
             "uninstall-local.sh",
             "src/helm_valuetrace/__init__.py",
-            "src/helm_valuetrace/py.typed",
             "src/helm_valuetrace/parsers/set_parser.py",
             "src/helm_valuetrace/parsers/chart_loader.py",
             "src/helm_valuetrace/analysis/schema.py",

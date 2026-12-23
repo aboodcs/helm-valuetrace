@@ -64,6 +64,9 @@
   `PATH is a folder; -f needs a values file`.
 
 ### Changed behaviour
+- **No `py.typed` in the engine package (D8).** It told type checkers that the engine's
+  annotations are complete, but mypy reports about 130 errors. It comes back when mypy passes
+  and runs in CI.
 - **`helm-valuetrace[tui]` extra (D6).** It installs the terminal app (`valuetrace-tui`, with
   `vt`). The app's package now has full PyPI metadata (authors, licence file, links,
   classifiers) and README links that work on PyPI. It is not published yet.
