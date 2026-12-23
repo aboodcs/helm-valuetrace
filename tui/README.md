@@ -138,6 +138,10 @@ Notes (for example "this file replaced that value") are hidden until you press `
 
 `--helm-major` is accepted as a shorter name for `--helm-major-version`.
 
+`--report`, `--usage` and `--where` print and exit; use one at a time. `--fail-on` works only
+with `--report`, and `--fail-on-unused` only with `--usage`; any other combination stops with
+exit status 1 and says which option needs which.
+
 `--set*` semantics, application order and null handling are the engine's own, not
 re-implemented here. The engine applies flag groups in Helm's fixed order
 (`--set-json`, `--set`, `--set-string`, `--set-file`, `--set-literal`); the files screen

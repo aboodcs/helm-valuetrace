@@ -19,6 +19,10 @@
   summary gives the total, and "not tested" values are listed with the reason. The note about
   numbers (and empty maps) the chart refused is always printed. View 2 shows how many values
   were not tested.
+- **Options that were ignored are refused (B9).** `vt` stops with exit status 1 and a message on
+  `--usage --fail-on`, `--report --fail-on-unused`, `--fail-on` or `--fail-on-unused` alone, and
+  on any two of `--report`, `--usage` and `--where`. Before, one option was silently ignored, so
+  a CI step could pass without checking what it asked for.
 
 ### Security
 

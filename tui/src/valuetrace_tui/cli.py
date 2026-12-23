@@ -309,6 +309,26 @@ def _where(options, key: str) -> int:
     return 0
 
 
+def _option_conflict(args) -> str | None:
+    """Options that would be ignored without a word: refuse them instead."""
+    chosen = [
+        name
+        for name, on in (
+            ("--report", args.report),
+            ("--usage", args.usage),
+            ("--where", args.where),
+        )
+        if on
+    ]
+    if len(chosen) > 1:
+        return f"{' and '.join(chosen)} cannot be used together; choose one."
+    if args.fail_on and not args.report:
+        return "--fail-on needs --report (it sets the problem level that fails the report)."
+    if args.fail_on_unused and not args.usage:
+        return "--fail-on-unused needs --usage (it fails when --usage finds a NOT SEEN value)."
+    return None
+
+
 def main(argv: list[str] | None = None) -> int:
     status = engine_api.check_engine()
     try:
@@ -330,6 +350,10 @@ def main(argv: list[str] | None = None) -> int:
         return 0 if status.ok else 1
     if not status.ok:
         print(status.message, file=sys.stderr)
+        return 1
+    problem = _option_conflict(args)
+    if problem:
+        print(f"Error: {problem}", file=sys.stderr)
         return 1
     from .core.helm import detect_helm
     from .core.session import SessionStore, default_session_path

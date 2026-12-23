@@ -179,3 +179,24 @@ def test_report_never_cuts_a_name_or_the_line_number(tmp_path, capsys):
     row = next(line for line in out.splitlines() if f"{key}.inner" in line)
     assert "values-override.yaml:3 " in row and row.rstrip().endswith("changed")
     assert "x…" in next(line for line in out.splitlines() if line.startswith("  text "))
+
+
+@pytest.mark.parametrize(
+    ("argv", "message"),
+    [
+        (["--usage", "--fail-on", "warning"], "--fail-on needs --report"),
+        (["--fail-on", "error"], "--fail-on needs --report"),
+        (["--report", "--fail-on-unused"], "--fail-on-unused needs --usage"),
+        (["--fail-on-unused"], "--fail-on-unused needs --usage"),
+        (["--report", "--usage"], "--report and --usage cannot be used together"),
+        (["--report", "--where", "x"], "--report and --where cannot be used together"),
+        (["--usage", "--where", "x"], "--usage and --where cannot be used together"),
+    ],
+)
+def test_options_that_would_be_ignored_are_refused(argv, message, capsys):
+    # B9: each of these used to run with one option silently ignored.
+    from helpers import DEMO
+
+    assert cli.main([str(DEMO / "chart"), *argv]) == 1
+    captured = capsys.readouterr()
+    assert message in captured.err and captured.out == ""
