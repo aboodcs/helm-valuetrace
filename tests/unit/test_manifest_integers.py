@@ -8,7 +8,6 @@ from dataclasses import replace
 import pytest
 import yaml
 
-from helm_valuetrace.exceptions import ValueTraceError
 from helm_valuetrace.parsers.yaml_loader import load_values_file
 from helm_valuetrace.rendering import HelmCliRenderer, RenderRequest
 from helm_valuetrace.rendering.contracts import ExecutionLimits, RenderFailure, RenderStatus
@@ -110,11 +109,13 @@ def test_finite_large_floats_remain_consistent_across_repeated_adapter_capture()
     assert validated_resource_copy(first, "default", limits) == first
 
 
-def test_helm_values_precision_policy_is_unchanged(tmp_path):
+def test_helm_values_precision_follows_helm(tmp_path):
+    # B4: values above 2**53 were refused; Helm rounds them to float64, and so does the
+    # loader now (tests/test_large_integers.py compares with real Helm). Manifests keep
+    # their own exact-integer rules, tested above.
     values = tmp_path / "values.yaml"
     values.write_text(f"priority: {2**53 + 1}\n")
-    with pytest.raises(ValueTraceError, match="exact float64"):
-        load_values_file(values)
+    assert load_values_file(values)[0] == {"priority": float(2**53)}
 
 
 @pytest.mark.parametrize(
