@@ -96,3 +96,21 @@ def find_value_references(chart_dir: Path) -> dict[str, list[str]]:
         key: sorted({template for template, _line in locations})
         for key, locations in find_value_reference_locations(chart_dir).items()
     }
+
+
+def referenced_keys(chart_dir: Path) -> set[str]:
+    """Keys the chart's templates name directly: ``.Values.a.b`` gives ``a.b``.
+
+    ``.Values`` used as a whole (passed to a helper, ``toYaml .Values``) names no key
+    and is not included. A chart too large to scan gives an empty set.
+    """
+    try:
+        found = find_value_references(chart_dir)
+    except (InputLimitError, OSError):
+        return set()
+    return {key.rstrip(".") for key in found if key.strip(".")}
+
+
+def is_referenced(key: str, referenced: set[str]) -> bool:
+    """True when a template names *key*, or a section that contains it (B6)."""
+    return any(key == ref or key.startswith((ref + ".", ref + "[")) for ref in referenced)

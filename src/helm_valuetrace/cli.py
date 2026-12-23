@@ -964,6 +964,12 @@ def _resolve_captured_values(
                     else _schema_permits_key(chart_schema, u.key)
                 )
             ]
+    if result.unknown and args.reference_values is None:
+        # B6: a key a template names directly is used, whatever values.yaml lists.
+        from .analysis.templates import is_referenced, referenced_keys
+
+        referenced = referenced_keys(chart)
+        result.unknown = [u for u in result.unknown if not is_referenced(u.key, referenced)]
 
     from dataclasses import replace
 

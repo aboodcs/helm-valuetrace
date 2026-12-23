@@ -556,6 +556,10 @@ def _run(request: AnalysisRequest, redaction: RedactionPolicy, helm: HelmInfo) -
                 for u in result.unknown
                 if not eng.schema_permits_key(schema, u.key, getattr(u, "path", None))
             ]
+    if result.unknown and request.reference_values is None:
+        # B6: the engine's rule; a key a template names directly is not unknown.
+        referenced = eng.referenced_keys(chart)
+        result.unknown = [u for u in result.unknown if not eng.is_referenced(u.key, referenced)]
     for subchart in subcharts_enabled:
         child_schema = eng.load_schema(subchart.chart_dir)
         child_values = lookup(result.values, subchart.path_prefix)

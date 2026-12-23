@@ -241,7 +241,7 @@ ValueTrace models Helm's command-line override options:
 
 Enforce configuration correctness and block dangerous patterns in CI:
 
-- **`--strict-unknown`**: Exits with code `2` if values files declare keys absent from the chart defaults that the schema does not explicitly allow (`properties`, `patternProperties`, or `additionalProperties` that is `true` or a schema). Suggests corrections for typos (e.g. `image.repostory` &rarr; `image.repository`).
+- **`--strict-unknown`**: Exits with code `2` if values files declare keys absent from the chart defaults that the schema does not explicitly allow (`properties`, `patternProperties`, or `additionalProperties` that is `true` or a schema). A key that a template names directly (`.Values.extra.foo`), or that sits inside a section a template names (`.Values.podLabels`), is known too; `.Values` used as a whole (`toYaml .Values`) names no key. Suggests corrections for typos (e.g. `image.repostory` &rarr; `image.repository`).
 - **`--strict-schema`**: Exits with code `2` if values fail `values.schema.json` validation (default: warn only).
 - **`--reference-values FILE`**: Compare against a canonical key structure without merging its values (use `--strict-reference` to exit `2` on discrepancies).
 - **`--deny-source PATTERN`**: Exits with code `2` if a `-f` file matches a name or glob pattern (e.g. `'*local-debug*'`).

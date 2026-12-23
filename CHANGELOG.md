@@ -35,6 +35,10 @@
   `PATH is a folder; -f needs a values file`.
 
 ### Changed behaviour
+- **Keys the templates use are not unknown (B6).** `--strict-unknown` failed on many public
+  charts' own CI values, because a key used in templates was missing from `values.yaml`. A key a
+  template names directly, or one inside a section a template names, now counts as known, in
+  both programs. `.Values` used as a whole does not count.
 - **Pilot documents no longer installed (D5).** The wheel installed `docs/pilot/*` and
   `docs/pilot-compatibility.md` under `share/helm-valuetrace/docs`; they describe a pilot kit
   that was never released. They stay in the repository.

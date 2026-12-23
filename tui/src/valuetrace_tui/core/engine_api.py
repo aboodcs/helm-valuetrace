@@ -48,7 +48,11 @@ try:  # pragma: no cover - exercised implicitly by every test
         redact_value,
         with_context,
     )
-    from helm_valuetrace.analysis.templates import find_value_references
+    from helm_valuetrace.analysis.templates import (
+        find_value_references,
+        is_referenced,
+        referenced_keys,
+    )
     from helm_valuetrace.cli_errors import SafeArgumentParser
     from helm_valuetrace.core import (
         final_assignment,
@@ -96,6 +100,8 @@ REQUIRED_FEATURES: tuple[tuple[str, str], ...] = (
     ("helm_valuetrace.core", "final_assignment"),
     ("helm_valuetrace.core", "removed_by_null"),
     ("helm_valuetrace.values_args", "ValuesFiles"),
+    ("helm_valuetrace.analysis.templates", "referenced_keys"),
+    ("helm_valuetrace.analysis.templates", "is_referenced"),
     ("helm_valuetrace.rendering.inputs", "chart_file"),
     ("helm_valuetrace.rendering.contracts", "UnsafeChartLink"),
     ("helm_valuetrace.values_args", "values_label"),
