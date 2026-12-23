@@ -422,13 +422,16 @@ def test_invalid_arguments_and_paths_return_1_without_echoing_secrets(charts, op
 @pytest.mark.parametrize("side", ["before", "after"])
 def test_missing_or_malformed_values_have_safe_side_diagnostics(charts, side):
     file = charts[0] / "CANARY_FILENAME.yaml"
-    for malformed in (False, True):
-        if malformed:
-            file.write_text("password: [CANARY_CONTENT\n")
-        code, stdout, stderr = invoke(*charts, f"--{side}-values", str(file))
-        assert code == 1 and stdout == ""
-        assert side.upper() in stderr
-        assert "CANARY_FILENAME" not in stderr and "CANARY_CONTENT" not in stderr
+    # B8: a missing file is named with its side; its path is not a secret.
+    code, stdout, stderr = invoke(*charts, f"--{side}-values", str(file))
+    assert code == 1 and stdout == ""
+    assert f"{side.upper()}: values file not found: {file}" in stderr
+    # A malformed file: its content (which can hold secrets) is never printed.
+    file.write_text("password: [CANARY_CONTENT\n")
+    code, stdout, stderr = invoke(*charts, f"--{side}-values", str(file))
+    assert code == 1 and stdout == ""
+    assert side.upper() in stderr
+    assert "CANARY_CONTENT" not in stderr
 
 
 @pytest.mark.parametrize("side", ["before", "after"])
@@ -615,3 +618,39 @@ def test_legacy_trace_explain_and_chart_named_diff_remain_available(charts, monk
     assert code == 0 and "values" in json.loads(stdout)
     report = json_report(before, named)
     assert report["metadata"]["command"] == "diff"
+
+
+@pytest.mark.parametrize(
+    ("option", "target", "message"),
+    [
+        ("--before-values", "nope.yaml", "BEFORE: values file not found: {path} (--before-values)"),
+        ("--after-values", "nope.yaml", "AFTER: values file not found: {path} (--after-values)"),
+        (
+            "--after-values",
+            "folder",
+            "AFTER: --after-values {path} is a folder; give a values file",
+        ),
+        (
+            "--before-reference-values",
+            "nope.yaml",
+            "BEFORE: values file not found: {path} (--before-reference-values)",
+        ),
+    ],
+)
+def test_diff_names_the_missing_path_and_side(tmp_path, capsys, option, target, message):
+    # B8: the message said only "configuration input is invalid (details omitted)".
+    from helm_valuetrace.cli import main
+
+    chart = tmp_path / "c"
+    chart.mkdir()
+    (chart / "Chart.yaml").write_text("apiVersion: v2\nname: c\nversion: 1.0.0\n")
+    (chart / "values.yaml").write_text("secretish: do-not-print\n")
+    (tmp_path / "folder").mkdir()
+    path = tmp_path / target
+    code = main(
+        ["diff", "--before-chart", str(chart), "--after-chart", str(chart), option, str(path)]
+    )
+    err = capsys.readouterr().err
+    assert code == 1
+    assert message.format(path=path) in err
+    assert "do-not-print" not in err

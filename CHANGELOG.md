@@ -20,6 +20,10 @@
   The table has a "REMOVED BY NULL" section with the file and line, JSON and YAML have a new
   `removed_by_null` list (existing fields unchanged), and `vt --report` lists them. Nulls in
   the chart's own `values.yaml` are not listed.
+- **`diff` names a missing values file (B8).** `--before-values nope.yaml` said only
+  "configuration input is invalid (details omitted)". It now says
+  `BEFORE: values file not found: nope.yaml (--before-values)`, or that the path is a folder.
+  File contents are still never printed.
 
 ### Changed behaviour
 

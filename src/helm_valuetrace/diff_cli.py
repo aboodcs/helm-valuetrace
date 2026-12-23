@@ -19,6 +19,7 @@ from .core import _path_exists
 from .diff import compare_traces
 from .exceptions import ChartError, ValueTraceError
 from .models import TraceResult
+from .output.safety import terminal_safe
 from .output.diff import render_diff
 from .parsers.set_parser import _parse_key_path
 
@@ -190,9 +191,23 @@ def _source_labels(files: list[Path], chart: Path, source_root: Path | None) -> 
     return labels
 
 
+def _check_side_paths(args: argparse.Namespace, side: str) -> None:
+    """Name a missing file or folder: a path is not a secret, unlike file contents (B8)."""
+    label = side.upper()
+    for option in ("values", "reference_values"):
+        found = getattr(args, side + "_" + option)
+        for path in found if isinstance(found, list) else [found] if found else []:
+            flag = f"--{side}-{option.replace('_', '-')}"
+            if path.is_dir():
+                raise ValueTraceError(f"{label}: {flag} {path} is a folder; give a values file")
+            if not path.is_file():
+                raise ValueTraceError(f"{label}: values file not found: {path} ({flag})")
+
+
 def _resolve_side(
     args: argparse.Namespace, side: str, major: int
 ) -> tuple[TraceResult, dict[str, Any]]:
+    _check_side_paths(args, side)
     try:
         adapted = _side_arguments(args, side)
         # Merge: Line B's snapshot capture reports a missing values file as a chart
@@ -306,10 +321,10 @@ def main(argv: list[str]) -> int:
             parser.error("unrecognized arguments")
         return run(args)
     except ChartError as exc:
-        print("Error: " + str(exc), file=sys.stderr)
+        print(terminal_safe("Error: " + str(exc)), file=sys.stderr)
         return 3
     except ValueTraceError as exc:
-        print("Error: " + str(exc), file=sys.stderr)
+        print(terminal_safe("Error: " + str(exc)), file=sys.stderr)
         return 1
     except BrokenPipeError:
         raise  # the reader stopped early; the entry point ends quietly
