@@ -610,16 +610,32 @@ def parse_set_arguments(raw_arguments: Iterable[str]) -> list[tuple[PathKey, Any
     return parsed
 
 
+def _set_entries(target: dict[str, Any], entries: Iterable[Any]) -> Iterator[Any]:
+    """Yield ``--set*`` entries; a whole JSON object (Helm 4) is expanded when reached.
+
+    The expansion reads *target* as the earlier entries left it, so the caller must
+    apply each entry before asking for the next one.
+    """
+    from .parsers.set_parser import JsonObjectSet, expand_json_object
+
+    for entry in entries:
+        if isinstance(entry, JsonObjectSet):
+            yield from expand_json_object(target, entry)
+        else:
+            yield entry
+
+
 def _merge_user_layers(
     overrides: Iterable[tuple[Any, ...]],
-    entries: Iterable[tuple[PathKey, Any]],
+    entries: Iterable[Any],
 ) -> dict[str, Any]:
     """Merge ``-f`` files and ``--set*`` entries without recording any history."""
     merged: dict[str, Any] = {}
     for override in overrides:
         values, source = override[0], override[1]
         _apply_mapping(merged, values, source, SourceType.VALUES_FILE, {}, {}, {})
-    for path, value in entries:
+    for entry in _set_entries(merged, entries):
+        path, value = (entry.path, entry.value) if hasattr(entry, "path") else entry
         _set_nested(merged, path, copy.deepcopy(value))
     return merged
 
@@ -759,8 +775,7 @@ def trace_values(
         default_values,
         _merge_user_layers(
             overrides,
-            [(path, value) for path, value, _ in set_entries]
-            + [(entry.path, entry.value) for entry in extra_set_entries or []],
+            [(path, value) for path, value, _ in set_entries] + list(extra_set_entries or []),
         ),
         subcharts or (),
         helm4=(helm_major_version or 0) >= 4,
@@ -859,7 +874,7 @@ def trace_values(
                 ),
             )
 
-    for entry in extra_set_entries or []:
+    for entry in _set_entries(user_values, extra_set_entries or []):
         merged_mapping = isinstance(entry.value, dict) and bool(entry.value)
         if not merged_mapping:
             history.replace(entry.path)

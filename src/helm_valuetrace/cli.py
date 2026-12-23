@@ -886,6 +886,7 @@ def _resolve_captured_values(
         set_file_args=args.set_file_values or [],
         set_json_args=args.set_json_values or [],
         set_literal_args=args.set_literal_values or [],
+        helm_major_version=helm_major_version,
     )
 
     if args.deny_cli_overrides:

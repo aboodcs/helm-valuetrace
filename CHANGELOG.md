@@ -35,6 +35,10 @@
   `PATH is a folder; -f needs a values file`.
 
 ### Changed behaviour
+- **`--set-json '{...}'` under Helm 4 (B2).** A whole JSON object was always refused. With Helm 4
+  (detected, or `--helm-major-version 4`) it is now merged as Helm 4 merges it, in the main
+  command, `diff` and the terminal app; tests compare thirteen cases with real Helm 4. Helm 3
+  refuses this form, and so does ValueTrace under Helm 3 rules, with a message that says so.
 
 - **Unknown keys and the schema (A3).** A key that is not in the chart's `values.yaml` is now
   reported as unknown unless `values.schema.json` allows it explicitly: listed under

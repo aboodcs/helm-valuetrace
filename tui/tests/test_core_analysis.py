@@ -285,3 +285,23 @@ class TestUnknownKeysUnderLiteralDottedKeys:
         }
         assert eng.schema_permits_key(schema, "literal.map.bad", ("literal.map", "bad")) is False
         assert eng.schema_permits_key(schema, "literal.map.bad") is True
+
+
+@pytest.mark.parametrize(("major", "ok"), [(4, True), (3, False), (None, False)])
+def test_set_json_object_follows_the_helm_in_use(tmp_path, major, ok):
+    # B2: Helm 4 merges --set-json '{...}'; Helm 3 refuses it.
+    from valuetrace_tui.core.analysis import AnalysisError, run_analysis
+    from valuetrace_tui.core.config import AnalysisRequest, SetOption
+    from valuetrace_tui.core.helm import HelmInfo
+
+    chart = tmp_path / "c"
+    chart.mkdir()
+    (chart / "Chart.yaml").write_text("apiVersion: v2\nname: c\nversion: 1.0.0\n")
+    (chart / "values.yaml").write_text("a:\n  b: 1\n  c: 3\n")
+    request = AnalysisRequest(chart, (), (SetOption("set-json", '{"a":{"b":2}}'),))
+    helm = HelmInfo(major, None, None)
+    if ok:
+        assert run_analysis(request, helm=helm).result.values == {"a": {"b": 2, "c": 3}}
+    else:
+        with pytest.raises(AnalysisError, match="works only with Helm 4"):
+            run_analysis(request, helm=helm)

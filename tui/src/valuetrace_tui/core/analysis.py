@@ -505,6 +505,7 @@ def _run(request: AnalysisRequest, redaction: RedactionPolicy, helm: HelmInfo) -
         set_file_args=groups["set-file"],
         set_json_args=groups["set-json"],
         set_literal_args=groups["set-literal"],
+        helm_major_version=helm.major,
     )
     if request.deny_cli_overrides:
         for kind, flag in (

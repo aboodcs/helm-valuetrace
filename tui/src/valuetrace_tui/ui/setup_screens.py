@@ -358,12 +358,16 @@ class ConfigScreen(Screen[None]):
         self._message(note, WARN if check.warning else OK)
 
     def _add_set(self, kind: str, raw: str) -> None:
-        if "=" not in raw:
+        json_object = kind == "set-json" and raw.strip().startswith("{")
+        if "=" not in raw and not json_object:
             self._message(f"--{kind} needs KEY=VALUE", ERR)
             return
         option = SetOption(kind, raw)
+        major = self.app.helm.major  # type: ignore[attr-defined]
         try:
-            eng.parse_all_set_arguments(**{f"{kind.replace('-', '_')}_args": [raw]})
+            eng.parse_all_set_arguments(
+                **{f"{kind.replace('-', '_')}_args": [raw]}, helm_major_version=major
+            )
         except eng.ValueTraceError as exc:
             self._message(safe(str(exc)), ERR)
             return

@@ -216,6 +216,7 @@ ValueTrace models Helm's command-line override options:
 | `--set KEY=VALUE` | Standard typed override with scalar coercion (`true`, `123`, `null`) |
 | `--set-string KEY=VALUE` | Force value to be treated strictly as a string |
 | `--set-json KEY=JSON` | Parse value as JSON (objects, arrays, numbers, booleans) |
+| `--set-json '{...}'` | Helm 4 only: one JSON object merged into the values given so far (a map merges into a map; anything else, `null` included, replaces). Refused under Helm 3 rules, as Helm 3 refuses it |
 | `--set-file KEY=PATH` | Set key to the contents of a local file as a string |
 | `--set-literal KEY=VALUE` | Preserve literal string value without comma or escape splitting |
 

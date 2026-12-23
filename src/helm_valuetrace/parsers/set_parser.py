@@ -437,11 +437,49 @@ def _normalize_json(value: Any) -> Any:
     return normalize(value, 0)
 
 
-def parse_set_json(raw_arguments: list[str]) -> list[SetParseResult]:
+class JsonObjectSet(SetParseResult):
+    """Helm 4's ``--set-json '{...}'``: a whole JSON object merged into the values so far.
+
+    Its path is empty. The engine expands it against the user values given before it
+    (``-f`` files and earlier ``--set-json``), as Helm 4's ``mergeMaps`` does: a map
+    merges into a map key by key; anything else, ``null`` included, replaces.
+    """
+
+    __slots__ = ()
+
+
+def expand_json_object(target: Any, entry: JsonObjectSet) -> list[SetParseResult]:
+    """The ordinary ``KEY=JSON`` entries that give the result of merging *entry* into *target*."""
+    out: list[SetParseResult] = []
+
+    def walk(node: Any, obj: dict[str, Any], prefix: PathKey) -> None:
+        for key, value in obj.items():
+            path = (*prefix, key)
+            existing = node.get(key) if isinstance(node, dict) else None
+            if isinstance(value, dict) and isinstance(existing, dict):
+                walk(existing, value, path)
+            else:
+                out.append(SetParseResult(path, value, entry.source_label, entry.source_type))
+
+    walk(target, entry.value, ())
+    return out
+
+
+HELM3_JSON_OBJECT = (
+    "--set-json '{...}' (a whole JSON object) works only with Helm 4; "
+    "Helm 3 accepts KEY=JSON only, such as a={\"b\":2}"
+)
+
+
+def parse_set_json(
+    raw_arguments: list[str], helm_major_version: int | None = None
+) -> list[SetParseResult]:
     """Parse ``--set-json key=json`` arguments.
 
     The value is parsed as JSON. Supports objects, arrays, strings, numbers,
-    booleans, and null.
+    booleans, and null. Under Helm 4 rules an argument that starts with ``{``
+    is one JSON object merged into the values (see :class:`JsonObjectSet`);
+    Helm 3 refuses that form, and so does this parser without ``helm_major_version=4``.
 
     Raises ValueTraceError on invalid JSON.
     """
@@ -455,8 +493,23 @@ def parse_set_json(raw_arguments: list[str]) -> list[SetParseResult]:
     )
     for arg_index, raw in enumerate(raw_arguments, start=1):
         _check_input_size(raw)
-        if raw.lstrip().startswith("{"):
-            raise ValueTraceError("--set-json object-only syntax is unsupported; use KEY=JSON")
+        stripped = raw.strip()
+        if stripped.startswith("{"):
+            if helm_major_version != 4:
+                raise ValueTraceError(HELM3_JSON_OBJECT)
+            try:
+                value, end = decoder.raw_decode(stripped)
+            except (ValueError, RecursionError):
+                raise ValueTraceError("--set-json: invalid JSON object") from None
+            if end != len(stripped) or not isinstance(value, dict):
+                # Helm 4 reads the whole argument as one object: no KEY=JSON after it.
+                raise ValueTraceError("--set-json: invalid JSON object")
+            results.append(
+                JsonObjectSet(
+                    (), _normalize_json(value), f"--set-json[{arg_index}]", SourceType.SET_JSON
+                )
+            )
+            continue
         remaining = raw
         while remaining:
             escaped = False
@@ -525,6 +578,7 @@ def parse_all_set_arguments(
     set_file_args: list[str] | None = None,
     set_json_args: list[str] | None = None,
     set_literal_args: list[str] | None = None,
+    helm_major_version: int | None = None,
 ) -> list[SetParseResult]:
     """Parse all --set-* arguments in Helm's application order.
 
@@ -541,7 +595,7 @@ def parse_all_set_arguments(
     results: list[SetParseResult] = []
 
     if set_json_args:
-        results.extend(parse_set_json(set_json_args))
+        results.extend(parse_set_json(set_json_args, helm_major_version))
     if set_args:
         results.extend(parse_set(set_args))
     if set_string_args:
