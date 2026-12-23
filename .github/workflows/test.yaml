@@ -101,6 +101,52 @@ jobs:
       - name: Terminal app suite, including the pseudo-terminal tests
         working-directory: tui
         run: HELM_BIN="$(command -v helm)" python -m pytest
+  # Every test that compares with both Helm versions needs HELM3_BIN and HELM4_BIN; the
+  # matrix jobs set only HELM_BIN, so those tests skip there. This job sets both and fails
+  # if any test still skips for want of a Helm binary.
+  both-helm-versions:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.12'
+      - name: Install checksum-verified Helm 3 and Helm 4
+        run: |
+          for version in v3.21.4 v4.3.0; do
+            mkdir -p "$RUNNER_TEMP/helm-$version"
+            cd "$RUNNER_TEMP/helm-$version"
+            archive="helm-${version}-linux-amd64.tar.gz"
+            curl --fail --location --retry 3 "https://get.helm.sh/$archive" -o "$archive"
+            curl --fail --location --retry 3 "https://get.helm.sh/$archive.sha256sum" -o "$archive.sha256sum"
+            sha256sum --check "$archive.sha256sum"
+            tar -xzf "$archive" linux-amd64/helm
+          done
+          echo "HELM3_BIN=$RUNNER_TEMP/helm-v3.21.4/linux-amd64/helm" >> "$GITHUB_ENV"
+          echo "HELM4_BIN=$RUNNER_TEMP/helm-v4.3.0/linux-amd64/helm" >> "$GITHUB_ENV"
+          echo "$RUNNER_TEMP/helm-v4.3.0/linux-amd64" >> "$GITHUB_PATH"
+      - run: python -m pip install --upgrade 'pip>=26.2,<27' 'setuptools>=83'
+      - run: pip install -e . -e './tui[dev]' pytest hypothesis build setuptools wheel
+      - name: Both suites, with both Helm versions available
+        shell: bash
+        run: |
+          "$HELM3_BIN" version --short
+          "$HELM4_BIN" version --short
+          HELM_BIN="$HELM4_BIN" PYTHONPATH=src python -m pytest -rs | tee engine.log
+          (cd tui && HELM_BIN="$HELM4_BIN" python -m pytest -rs) | tee tui.log
+      - name: Fail if a test skipped for want of a Helm binary
+        shell: bash
+        run: |
+          # "SKIPPED [n] path:line: reason": look at the reason only (paths contain "helm").
+          reasons="$(grep -hE '^SKIPPED' engine.log tui.log | sed -E 's/^SKIPPED \[[0-9]+\] [^ ]+:[0-9]+: //' || true)"
+          printf 'Skip reasons:\n%s\n' "$reasons"
+          if printf '%s\n' "$reasons" | grep -i helm; then
+            echo "::error::Tests above skipped although both Helm versions are installed"
+            exit 1
+          fi
   # The README's install command, from GitHub, pinned to the commit being tested: without
   # --version Helm takes the default branch, which may not have this commit's changes yet.
   # On a pull request that is the pull request's own head commit, from its own repository.

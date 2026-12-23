@@ -146,3 +146,14 @@ def test_publishing_waits_for_the_full_test_workflow():
     assert "workflow_call" in triggers
     assert publish["jobs"]["tests"]["uses"] == "./.github/workflows/test.yaml"
     assert set(publish["jobs"]["publish"]["needs"]) == {"tests", "build"}
+
+
+def test_one_ci_job_has_both_helm_versions_and_refuses_helm_skips():
+    # D3: tests comparing with Helm 3 and Helm 4 used to skip in every CI job.
+    workflow, _ = _workflow("test.yaml")
+    job = workflow["jobs"]["both-helm-versions"]
+    commands = "\n".join(step.get("run", "") for step in job["steps"])
+    assert "HELM3_BIN=" in commands and "HELM4_BIN=" in commands
+    assert "sha256sum --check" in commands
+    assert "python -m pytest -rs" in commands and "cd tui" in commands
+    assert "grep -i helm" in commands and "exit 1" in commands
