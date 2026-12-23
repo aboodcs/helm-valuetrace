@@ -263,11 +263,17 @@ def test_set_json_enforces_depth_and_replaces_surrogates_in_keys():
     assert parse_set_json(['a={"\\ud800":"\\udc00"}'])[0].value == {"\ufffd": "\ufffd"}
 
 
-def test_yaml_large_integer_fails_explicitly_instead_of_silently_disagreeing(tmp_path):
+def test_yaml_large_integer_gives_helms_value_and_is_reported(tmp_path):
+    # B4: it was refused with no file, line or key. Helm rounds it to a float64, and so
+    # does the loader now, recording file, line and key for a warning.
+    from helm_valuetrace.parsers.yaml_loader import collect_rounded_numbers
+
     path = tmp_path / "large.yaml"
-    path.write_text("a: 9007199254740993\n")
-    with pytest.raises(ValueTraceError, match="unsupported"):
-        load_values_file(path)
+    path.write_text("a:\n  id: 9007199254740993\n")
+    with collect_rounded_numbers() as rounded:
+        values, _lines, _cols = load_values_file(path)
+    assert values == {"a": {"id": 9007199254740992.0}}
+    assert rounded == [(str(path), 2, "a.id")]
 
 
 @pytest.mark.parametrize("flag", ["set", "set-string", "set-json", "set-literal"])

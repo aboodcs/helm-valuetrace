@@ -1434,6 +1434,22 @@ def main(argv: list[str] | None = None) -> int:
 
 
 def _main(argv: list[str] | None = None) -> int:
+    from .parsers.yaml_loader import collect_rounded_numbers
+
+    with collect_rounded_numbers() as rounded:
+        code = _dispatch(argv)
+    for file, line, key in dict.fromkeys(rounded):
+        print(terminal_safe(f"Warning: {file}:{line}: {key}: {ROUNDED_NUMBER}"), file=sys.stderr)
+    return code
+
+
+ROUNDED_NUMBER = (
+    "Helm does not keep this integer exactly (above 2^53 it becomes the nearest float; "
+    "a hex, octal or binary number beyond 64 bits stays text). Quote it to keep it exact."
+)
+
+
+def _dispatch(argv: list[str] | None = None) -> int:
     parser = build_parser()
     try:
         arguments = list(sys.argv[1:] if argv is None else argv)

@@ -69,7 +69,7 @@ try:  # pragma: no cover - exercised implicitly by every test
     from helm_valuetrace.output.explain import format_explain
     from helm_valuetrace.output.safety import escaped_path, terminal_safe
     from helm_valuetrace.parsers.set_parser import parse_all_set_arguments
-    from helm_valuetrace.parsers.yaml_loader import helm3_values_documents
+    from helm_valuetrace.parsers.yaml_loader import collect_rounded_numbers, helm3_values_documents
     from helm_valuetrace.subcharts import discover_subcharts
 
     ENGINE_IMPORT_ERROR: str | None = None
@@ -102,6 +102,7 @@ REQUIRED_FEATURES: tuple[tuple[str, str], ...] = (
     ("helm_valuetrace.analysis.schema", "validate_values"),
     ("helm_valuetrace.parsers.set_parser", "parse_all_set_arguments"),
     ("helm_valuetrace.parsers.yaml_loader", "helm3_values_documents"),
+    ("helm_valuetrace.parsers.yaml_loader", "collect_rounded_numbers"),
     ("helm_valuetrace.subcharts", "discover_subcharts"),
     ("helm_valuetrace.output.explain", "format_explain"),
     ("helm_valuetrace.output.safety", "escaped_path"),

@@ -140,15 +140,52 @@ def _parse_integer(raw: str) -> int:
     return int(clean, base)
 
 
-def _parse_number(node: ScalarNode) -> int | float:
+# Integers above 2**53 are rounded by Helm; a collector (see collect_rounded_numbers)
+# records the line of each, so the caller can warn with file, line and key.
+_ROUNDED: ContextVar[list[int] | None] = ContextVar("rounded_numbers", default=None)
+
+
+@contextmanager
+def collect_rounded_numbers() -> Iterator[list[tuple[str, int, str]]]:
+    """Collect ``(file, line, key)`` for every integer Helm would round, while active."""
+    found: list[tuple[str, int, str]] = []
+    token = _ROUNDED_FILES.set(found)
+    try:
+        yield found
+    finally:
+        _ROUNDED_FILES.reset(token)
+
+
+_ROUNDED_FILES: ContextVar[list[tuple[str, int, str]] | None] = ContextVar(
+    "rounded_number_files", default=None
+)
+
+
+def _helm_integer(raw: str, integer: int) -> int | float | str:
+    """What Helm makes of a YAML integer: values pass through JSON, so beyond 2**53 an
+    integer becomes the nearest float64. A hex, octal or binary integer that does not
+    fit in 64 bits is not a number for Helm's YAML parser: it stays text."""
+    if abs(integer) <= 2**53:
+        return integer
+    signless = raw.replace("_", "").lstrip("+-")
+    decimal = not signless.lower().startswith(("0x", "0b", "0o")) and not (
+        len(signless) > 1 and signless.startswith("0")
+    )
+    if decimal or -(2**63) <= integer < 2**64:
+        return float(integer)
+    return raw
+
+
+def _parse_number(node: ScalarNode) -> int | float | str:
     try:
         if node.tag.endswith(":int"):
             integer = _parse_integer(node.value)
-            if abs(integer) > 2**53:
-                raise ValueTraceError(
-                    "YAML integers outside the exact float64 range are unsupported"
-                )
-            return integer
+            result = _helm_integer(node.value, integer)
+            if result is not integer:
+                lines = _ROUNDED.get()
+                if lines is not None:
+                    lines.append(node.start_mark.line + 1)
+            return result
         number = float(node.value.replace("_", ""))
         if not math.isfinite(number):
             raise ValueTraceError("Non-finite YAML numbers are unsupported")
@@ -356,6 +393,8 @@ def load_values_file(
     if first_document_only is None:
         first_document_only = _FIRST_DOCUMENT_ONLY.get()
     loader = None
+    rounded_lines: list[int] = []
+    rounded_token = _ROUNDED.set(rounded_lines)
     try:
         raw = read_local(path, MAX_INPUT_BYTES, missing_ok=missing_ok)
         if raw is None:
@@ -431,9 +470,21 @@ def load_values_file(
             f"Cannot parse YAML from {shown}{location}. {_yaml_hint(exc)}"
         ) from None
     finally:
+        _ROUNDED.reset(rounded_token)
         if loader is not None:
             loader.dispose()
 
     if loaded is None:
         loaded = {}
+    collector = _ROUNDED_FILES.get()
+    if collector is not None and rounded_lines:
+        from helm_valuetrace.models import path_text
+
+        by_line: dict[int, PathKey] = {}
+        for key, line in lines.items():
+            if line not in by_line or len(key) > len(by_line[line]):
+                by_line[line] = key
+        for line in sorted(set(rounded_lines)):
+            key = by_line.get(line)
+            collector.append((str(shown), line, path_text(key) if key else "(list item)"))
     return loaded, lines, cols

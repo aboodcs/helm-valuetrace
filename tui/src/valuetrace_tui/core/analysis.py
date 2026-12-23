@@ -236,6 +236,8 @@ class Analysis:
     subcharts_enabled: list[Any]
     denied: list[Any]
     declared_dependencies: list[dict[str, Any]] = field(default_factory=list)
+    # (file, line, key) of integers Helm does not keep exactly (above 2**53)
+    rounded_numbers: list[tuple[str, int, str]] = field(default_factory=list)
     # Keeps unpacked charts/*.tgz files readable; removed when this object goes away.
     unpacked: Any = field(default=None, repr=False)
     _trace_cache: dict[PathKey, TraceDoc] = field(default_factory=dict, repr=False)
@@ -446,8 +448,10 @@ def run_analysis(
     try:
         # Helm 3 reads only the first YAML document of a values file, Helm 4 all.
         # Without a known Helm every rule is that of Helm 3.
-        with eng.helm3_values_documents(helm.major != 4):
-            return _run(request, redaction, helm)
+        with eng.helm3_values_documents(helm.major != 4), eng.collect_rounded_numbers() as rounded:
+            analysis = _run(request, redaction, helm)
+        analysis.rounded_numbers = list(dict.fromkeys(rounded))
+        return analysis
     except AnalysisError:
         raise
     except eng.ChartError as exc:

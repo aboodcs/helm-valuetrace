@@ -20,6 +20,7 @@ helm-valuetrace . -f prod.yaml --strict-unknown           # exit status 2 on unk
 | yes/no/on/off without quotes | `country: NO` | YAML reads it as `false` |
 | Leading zero | `mode: 0755` | YAML reads it as the number 493 |
 | Version-like number | `version: 1.10` | YAML reads it as `1.1` |
+| Integer above 2^53 | `id: 12345678901234567890` | Helm rounds it to a float (`1.2345678901234567e+19`) |
 | Type changed between files | `"3"` over `3` | often breaks the schema or a template |
 | Schema errors, explicit `null`, denied files | | shown with the reason |
 

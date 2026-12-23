@@ -87,8 +87,8 @@ keys = st.text(
 scalars = st.one_of(
     st.none(),
     st.booleans(),
-    # Beyond 2**53 the loader refuses integers on purpose (Helm's JSON layer
-    # would round them); test_yaml_large_integer_fails_explicitly pins that.
+    # Beyond 2**53 Helm's JSON layer rounds integers to floats, and so does the
+    # loader (with a warning); tests/test_large_integers.py compares that with Helm.
     st.integers(min_value=-(2**53), max_value=2**53),
     st.floats(allow_nan=False, allow_infinity=False),
     st.text(alphabet=st.characters(blacklist_categories=("Cs",)), max_size=20),

@@ -12,6 +12,10 @@
   `LOCAL_DEPENDENCY_LAYOUT_UNSUPPORTED` (status 3), `diff` printed "Internal error" (status 4)
   and `vt` a traceback. Every command now stops quietly with status 141. The chart-input
   error handling covers only reading the inputs.
+- **Large integers (B4).** `id: 12345678901234567890` stopped everything with no file, line or
+  key. The value is now what Helm 3 and 4 give: above 2^53 the nearest float, and a hex, octal
+  or binary number beyond 64 bits stays text. A warning names the file, line and key (never the
+  value); the terminal app lists it under Problems.
 
 ### Changed behaviour
 

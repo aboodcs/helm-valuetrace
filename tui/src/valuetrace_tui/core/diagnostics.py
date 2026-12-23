@@ -87,6 +87,20 @@ def build_diagnostics(analysis: Analysis) -> list[Diagnostic]:
                 err.schema_path or None,
             )
         )
+    for file, line, key in analysis.rounded_numbers:
+        out.append(
+            Diagnostic(
+                "warning",
+                "yaml trap",
+                f"Integer Helm does not keep exactly: {key}",
+                f"{analysis.short_location(f'{file}:{line}')}: above 2^53 Helm rounds an "
+                "integer to the nearest float; a hex, octal or binary number beyond 64 bits "
+                "stays text. Quote it to keep it exact.",
+                "Helm passes values through JSON, so long IDs lose their last digits.",
+                _split_key(key),
+                f"{file}:{line}",
+            )
+        )
     for denied in analysis.denied:
         out.append(
             Diagnostic(
