@@ -19,6 +19,14 @@ from .report import safe_report
 from .reproducibility import check_reproducibility
 
 
+def plugin_namespace() -> str:
+    """The default namespace. As a Helm plugin (``HELM_PLUGIN_DIR`` is set), Helm takes
+    ``-n/--namespace`` for itself and passes it only as ``HELM_NAMESPACE``."""
+    if os.environ.get("HELM_PLUGIN_DIR"):
+        return os.environ.get("HELM_NAMESPACE") or "default"
+    return "default"
+
+
 def add_render_context_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--release-name",
@@ -29,9 +37,12 @@ def add_render_context_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "-n",
         "--namespace",
-        default="default",
+        default=plugin_namespace(),
         metavar="NAME",
-        help="Namespace given to Helm (default: default)",
+        help=(
+            "Namespace given to Helm (default: default; as a Helm plugin, the namespace "
+            "Helm was given, HELM_NAMESPACE)"
+        ),
     )
     parser.add_argument(
         "--helm-executable",

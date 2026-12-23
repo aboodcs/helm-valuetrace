@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Fixed
+
+- **`-n` through the Helm plugin (A6).** `helm valuetrace render-check CHART -n foo` (and
+  `impact`, `diagnose`, `whynot`, `autopsy`) rendered in `default`, because Helm keeps
+  `-n/--namespace` and passes only `HELM_NAMESPACE`. As a plugin, that is now the default
+  namespace; an explicit `--namespace` still wins.
+
 ### Changed behaviour
 
 - **Unknown keys and the schema (A3).** A key that is not in the chart's `values.yaml` is now

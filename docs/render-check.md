@@ -43,7 +43,10 @@ samples. A different binary requires a separate check.
 Defaults are release `valuetrace-check`, namespace `default`, Kubernetes `1.30.0`,
 install mode, bundled Helm API capabilities plus any repeated `--api-versions`,
 and inclusion of CRDs, hooks and test resources. Flags `--release-name`,
-`--namespace`, `--kube-version`, `--is-upgrade` override those defaults. Helm's
+`--namespace`, `--kube-version`, `--is-upgrade` override those defaults. As a Helm
+plugin (`helm valuetrace render-check CHART -n foo`), Helm keeps `-n/--namespace` for
+itself and passes it as `HELM_NAMESPACE`, which then becomes the default; this applies
+to `impact`, `diagnose`, `whynot` and `autopsy` too. Helm's
 bundled API capabilities depend on its version, which is recorded in each sample.
 NOTES and warnings are outside manifest comparison; diagnostic content is withheld.
 
