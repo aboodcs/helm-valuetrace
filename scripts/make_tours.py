@@ -8,9 +8,12 @@
 `video` runs every command and every key press for real, in a pseudo-terminal, on a copy of
 the demo chart and the examples, and writes:
 
-    docs/media/helm-valuetrace-cli-tour.mp4    the command line, chapter by chapter
-    docs/media/helm-valuetrace-tui-tour.mp4    the terminal app, view by view
+    build/tours/helm-valuetrace-cli-tour.mp4   the command line, chapter by chapter
+    build/tours/helm-valuetrace-tui-tour.mp4   the terminal app, view by view
     docs/media/tui-preview.gif                 a short silent preview for the README
+
+The two tours are not committed: attach them to the GitHub release that the README links to.
+The older copies in docs/media/ stay, because the PyPI pages of older versions link to them.
 
 It needs the two programs and Helm on PATH, plus Pillow, pyte and imageio-ffmpeg. These are
 tools for making the videos, not dependencies of Helm ValueTrace. Set VALUETRACE_TOUR_CHART
@@ -38,6 +41,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 MEDIA = ROOT / "docs" / "media"
+TOURS_OUT = ROOT / "build" / "tours"
 DEMO = ROOT / "tui" / "src" / "valuetrace_tui" / "demo" / "shop"
 WORK = Path(tempfile.gettempdir()) / "valuetrace-tour"
 VOICE_DIR = Path(tempfile.gettempdir()) / "valuetrace-tour-voice"
@@ -80,13 +84,13 @@ CLI: list[Chapter] = [
     ]),
     ("Install", [
         Step("Installing takes a minute. You need Python 3.10 or newer, on Linux. Clone "
-             "the repository, create a virtual environment, and install both packages: the "
-             "engine and the terminal app. Or install both with pipx, straight from GitHub.",
+             "the repository, create a virtual environment, and install it: you get the "
+             "engine and the terminal app together. Or use pipx, straight from GitHub.",
              card=("Install", ["Python 3.10+, Linux. Helm 3 or 4 for usage checks, the plugin."], [
                  "git clone https://github.com/aboodcs/helm-valuetrace.git",
                  "cd helm-valuetrace",
                  "python3 -m venv .venv && . .venv/bin/activate",
-                 "pip install . ./tui"])),
+                 "pip install ."])),
         Step("Let's check it. The engine prints its version, and the terminal app confirms that "
              "it found a compatible engine. We are ready.",
              run="helm-valuetrace --version && vt --check"),
@@ -187,9 +191,10 @@ CLI: list[Chapter] = [
                  '--strict-reference > /dev/null; echo "exit code: $?"'),
     ]),
     ("Secrets", [
-        Step("Secrets are hidden by default, based on the key name: passwords, tokens, keys and "
-             "the like. Add your own with --redact-path for one exact key, or --redact-pattern "
-             "for a name pattern. Here, the ingress host is hidden on request.",
+        Step("Secrets are hidden by default: by key name, such as a password or a token, and by "
+             "value, such as a URL with a password in it. Add your own with --redact-path for one "
+             "exact key, or --redact-pattern for a name pattern. Here, the ingress host is hidden "
+             "on request.",
              run="helm-valuetrace . -f prod.yaml --redact-path ingress.host --path ingress "
                  "2>/dev/null"),
         Step("Only when you ask for it with --no-redact does a real secret appear. Never share "
@@ -231,8 +236,8 @@ CLI: list[Chapter] = [
     ]),
     ("Compare two setups", [
         Step("Compare two setups with diff: staging and production, or a branch before and "
-             "after a pull request. For each changed key, you see the value, the type, and the "
-             "winning source on both sides.",
+             "after a pull request. For each changed key, you see the old and the new value, and "
+             "the winning source on both sides.",
              run="helm-valuetrace diff --before-chart . --before-values values.yaml "
                  "--after-chart . --after-values prod.yaml --path replicaCount --path image.tag"),
         Step("--fail-on-changes exits with code five when something changed. It is the perfect "
@@ -935,7 +940,7 @@ def build(tour: str, gif_from: list | None = None) -> Path:
         print(f"  {head[:40]:40} {film.now:6.1f} s", flush=True)
     if term:
         term.close()
-    return encode(film, MEDIA / f"helm-valuetrace-{tour}-tour.mp4")
+    return encode(film, TOURS_OUT / f"helm-valuetrace-{tour}-tour.mp4")
 
 
 def encode(film: Film, out: Path) -> Path:
@@ -1013,6 +1018,7 @@ def main() -> int:
         return 0
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     MEDIA.mkdir(parents=True, exist_ok=True)
+    TOURS_OUT.mkdir(parents=True, exist_ok=True)
     workspace()
     preview: list = []
     for tour in [args.only] if args.only else list(TOURS):

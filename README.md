@@ -155,8 +155,8 @@ demo chart, the examples and a real public chart. Every command and key press re
 
 | Tour | What it shows |
 | --- | --- |
-| **[The command line](https://github.com/aboodcs/helm-valuetrace/blob/main/docs/media/helm-valuetrace-cli-tour.mp4)** | Install, where values come from, layered files, every `--set` flag, Helm 3 vs Helm 4, CI policies, secrets, JSON, unused values, the report, `diff`, a real chart, the Helm plugin, and the advanced investigations |
-| **[The terminal app](https://github.com/aboodcs/helm-valuetrace/blob/main/docs/media/helm-valuetrace-tui-tour.mp4)** | Choosing a chart and files, the five views, filters, the tree, opening files, commands, comparing two setups, tricky merges, a real chart, and safety |
+| **[The command line](https://github.com/aboodcs/helm-valuetrace/releases/download/v0.3.0rc7/helm-valuetrace-cli-tour.mp4)** | Install, where values come from, layered files, every `--set` flag, Helm 3 vs Helm 4, CI policies, secrets, JSON, unused values, the report, `diff`, a real chart, the Helm plugin, and the advanced investigations |
+| **[The terminal app](https://github.com/aboodcs/helm-valuetrace/releases/download/v0.3.0rc7/helm-valuetrace-tui-tour.mp4)** | Choosing a chart and files, the five views, filters, the tree, opening files, commands, comparing two setups, tricky merges, a real chart, and safety |
 
 ![The terminal app in action: the five views and the filter](https://raw.githubusercontent.com/aboodcs/helm-valuetrace/main/docs/media/tui-preview.gif)
 
