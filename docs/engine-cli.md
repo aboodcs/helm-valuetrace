@@ -51,8 +51,9 @@ historical rc1 pilot kit has its own [beginner quick-start](pilot/START-HERE.md)
 
 ### Python wheel (`helm-valuetrace` and `vt`)
 
-The wheel holds both programs. Use a new virtual environment and an offline wheelhouse containing the declared
-runtime dependencies (PyYAML, jsonschema, referencing, textual and their dependencies):
+The wheel holds both programs. Use a new virtual environment and an offline wheelhouse
+containing the declared runtime dependencies (PyYAML, jsonschema, referencing, textual and
+their dependencies):
 
 ```bash
 python3 -m venv /tmp/valuetrace-pilot

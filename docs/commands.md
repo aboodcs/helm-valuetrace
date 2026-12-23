@@ -19,8 +19,8 @@ rather than silently approximate Helm behavior.
 | How do two resolved configurations differ (values and provenance, no rendering)? | `helm-valuetrace diff --before-chart CHART --after-chart CHART --before-values before.yaml --after-values after.yaml` |
 
 Trace is the default chart operation; there is no standalone `trace` subcommand.
-`diff` compares two independently resolved configurations without rendering; `--fail-on-changes` exits 5 when selected changes exist. A chart
-directory literally named `diff` must be given as `./diff`. Reference comparison
+`diff` compares two independently resolved configurations without rendering;
+`--fail-on-changes` exits 5 when selected changes exist. A chart directory literally named `diff` must be given as `./diff`. Reference comparison
 checks key structure, not scalar value equality.
 Use impact for effective before/after changes and semantic manifest differences.
 `--explain KEY` is the primary explanation syntax. Append `--output json` for
