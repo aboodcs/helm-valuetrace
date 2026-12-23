@@ -13,7 +13,6 @@ from helm_valuetrace.models import (
     SourceType,
     TraceResult,
     path_text,
-    path_text_simple,
 )
 
 
@@ -80,11 +79,6 @@ class PathTextTests(unittest.TestCase):
         """A key that literally contains a dot should appear as-is."""
         path: PathKey = ("annotations.example.com/name",)
         self.assertEqual(path_text(path), "annotations.example.com/name")
-
-    def test_path_text_simple_always_uses_dots(self) -> None:
-        """path_text_simple is the legacy dot-only representation."""
-        path: PathKey = ("servers", 0, "port")
-        self.assertEqual(path_text_simple(path), "servers.0.port")
 
 
 class AssignmentTests(unittest.TestCase):

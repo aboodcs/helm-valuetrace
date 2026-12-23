@@ -82,11 +82,6 @@ def canonical_path_text(path: PathKey) -> str:
     return "".join(parts)
 
 
-def path_text_simple(path: PathKey) -> str:
-    """Dot-only version of path_text; used for legacy compatibility."""
-    return ".".join(str(s) for s in path)
-
-
 @dataclass(frozen=True)
 class Assignment:
     """A single recorded write to a value path.

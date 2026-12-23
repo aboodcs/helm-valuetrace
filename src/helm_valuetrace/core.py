@@ -61,8 +61,6 @@ __all__ = [
 ]
 
 MISSING = object()
-INT64_MIN = -(2**63)
-INT64_MAX = 2**63 - 1
 
 
 def flatten_values(value: Any, prefix: PathKey = ()) -> dict[PathKey, Any]:
@@ -531,70 +529,6 @@ def _set_nested(
             else:
                 raise ValueTraceError("Incompatible container type in --set path")
         current = current[key]
-
-
-def _parse_helm_set_scalar(raw_value: str) -> Any:
-    """Parse a supported --set scalar with Helm's strvals typing rules."""
-    normalized = raw_value.lower()
-    if normalized == "true":
-        return True
-    if normalized == "false":
-        return False
-    if normalized == "null":
-        return None
-    if raw_value == "0":
-        return 0
-
-    if raw_value and raw_value[0] != "0":
-        digits = raw_value[1:] if raw_value[0] in {"+", "-"} else raw_value
-        if digits and all("0" <= character <= "9" for character in digits):
-            parsed = int(raw_value, 10)
-            if INT64_MIN <= parsed <= INT64_MAX:
-                return parsed
-
-    return raw_value
-
-
-def _split_set_argument(raw: str) -> list[str]:
-    """Split a raw --set argument on commas respecting brackets and escapes."""
-    parts: list[str] = []
-    buffer: list[str] = []
-    depth = 0
-    escaped = False
-    quote: str | None = None
-
-    for character in raw:
-        if escaped:
-            buffer.append(character)
-            escaped = False
-            continue
-        if character == "\\":
-            escaped = True
-            continue
-        if quote:
-            buffer.append(character)
-            if character == quote:
-                quote = None
-            continue
-        if character in {"'", '"'}:
-            quote = character
-            buffer.append(character)
-            continue
-        if character in "[{(":
-            depth += 1
-        elif character in "]})" and depth:
-            depth -= 1
-        if character == "," and depth == 0:
-            parts.append("".join(buffer).strip())
-            buffer = []
-        else:
-            buffer.append(character)
-
-    if escaped:
-        buffer.append("\\")
-    if buffer:
-        parts.append("".join(buffer).strip())
-    return [part for part in parts if part]
 
 
 def parse_set_arguments(raw_arguments: Iterable[str]) -> list[tuple[PathKey, Any, str]]:
