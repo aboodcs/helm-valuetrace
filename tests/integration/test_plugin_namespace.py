@@ -36,12 +36,24 @@ def test_plugin_default_is_helm_namespace_and_an_option_wins(monkeypatch):
 
 
 def _source_copy(target: Path) -> Path:
-    listed = subprocess.run(
-        ["git", "ls-files", "-z", "-co", "--exclude-standard"],
-        cwd=REPO_ROOT,
-        capture_output=True,
-        check=True,
-    ).stdout.split(b"\0")
+    try:
+        listed = subprocess.run(
+            ["git", "ls-files", "-z", "-co", "--exclude-standard"],
+            cwd=REPO_ROOT,
+            capture_output=True,
+            check=True,
+        ).stdout.split(b"\0")
+    except (OSError, subprocess.CalledProcessError):
+        # Not a git checkout (an unpacked sdist or a copy): take every file except
+        # local environments and caches.
+        skip = {".git", ".venv", "__pycache__", ".pytest_cache", ".ruff_cache", "build", "dist"}
+        listed = [
+            str(path.relative_to(REPO_ROOT)).encode()
+            for path in REPO_ROOT.rglob("*")
+            if path.is_file()
+            and not skip.intersection(path.relative_to(REPO_ROOT).parts)
+            and not any(part.endswith(".egg-info") for part in path.parts)
+        ]
     archive = target / "src.tar"
     with tarfile.open(archive, "w") as tar:
         for name in filter(None, listed):
