@@ -126,6 +126,10 @@ Good to know:
 | Type changed between sources | `replicaCount: "3"` over `3` | Often breaks the schema or the template. |
 | Schema errors, explicit nulls, denied sources | | Shown with plain-language reasons. |
 
+YAML traps are found in list items too (`- NO`, `[NO, yes]`, `enabled: no` inside an item).
+In the chart's own `values.yaml` they are notes, not warnings: you may not own the chart, and
+`--report --fail-on warning` should not fail on it.
+
 Notes (for example "this file replaced that value") are hidden until you press `i`.
 
 ## Options

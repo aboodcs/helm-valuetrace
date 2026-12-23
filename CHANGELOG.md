@@ -3,6 +3,10 @@
 ## Unreleased
 
 ### Fixed
+- **YAML traps in lists and chart defaults (B11).** `- NO`, `[NO, yes]` and `enabled: no` inside a
+  list item were not reported, nor were traps in the chart's own `values.yaml`. They are now; in
+  chart defaults they are notes, not warnings, so `--fail-on warning` does not start failing on
+  a chart you do not own.
 
 - **`-n` through the Helm plugin (A6).** `helm valuetrace render-check CHART -n foo` (and
   `impact`, `diagnose`, `whynot`, `autopsy`) rendered in `default`, because Helm keeps

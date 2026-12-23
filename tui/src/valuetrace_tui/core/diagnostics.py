@@ -166,6 +166,16 @@ def build_diagnostics(analysis: Analysis) -> list[Diagnostic]:
 
     out.extend(_history_diagnostics(analysis))
     for trap in find_traps(analysis):
+        if trap.chart_default:
+            # B11: in the chart's own defaults, which the user may not own; a note, so that
+            # --report --fail-on warning does not start failing on someone else's chart.
+            detail = trap.detail + " (in the chart's own defaults)"
+            out.append(
+                Diagnostic(
+                    "info", "yaml trap", trap.title, detail, trap.fix, trap.path, trap.location
+                )
+            )
+            continue
         out.append(
             Diagnostic(
                 "warning", "yaml trap", trap.title, trap.detail, trap.fix, trap.path, trap.location
