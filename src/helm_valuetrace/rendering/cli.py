@@ -158,10 +158,10 @@ def run_render_check(argv: list[str]) -> int:
                     )
                 )
         for diagnostic in report["diagnostics"]:
-            print(f"Diagnostic: {explain_status(diagnostic)}")
+            print(f"Diagnostic: {explain_status(diagnostic, 'render-check')}")
         for sample in report["samples"]:
             for diagnostic in sample["diagnostics"]:
-                print(f"Sample {sample['sample']}: {explain_status(diagnostic)}")
+                print(f"Sample {sample['sample']}: {explain_status(diagnostic, 'render-check')}")
         for limitation in report["limitations"]:
             print(terminal_safe(f"Limitation: {limitation}"))
     return {

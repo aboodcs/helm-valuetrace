@@ -153,7 +153,7 @@ def run_whynot(argv: list[str]) -> int:
             print("Use --export-witnesses NEW_DIRECTORY for private, reproducible values overlays.")
         print(f"Witness export: {export_status}")
         for diagnostic in report["diagnostics"]:
-            print(f"Inconclusive: {explain_status(diagnostic)}")
+            print(f"Inconclusive: {explain_status(diagnostic, 'whynot')}")
         for limitation in report["limitations"]:
             print(f"Limitation: {limitation}")
     if export_status == "EXPORT_FAILED_DETAILS_WITHHELD":

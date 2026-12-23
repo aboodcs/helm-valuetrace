@@ -116,7 +116,7 @@ def run_autopsy(argv: list[str]) -> int:
         if export_status is not None:
             print(f"Private reduction export: {export_status}")
         for diagnostic in report["diagnostics"]:
-            print(f"Diagnostic: {explain_status(diagnostic)}")
+            print(f"Diagnostic: {explain_status(diagnostic, 'autopsy')}")
         print("Important: this does not establish a unique production root cause.")
         print("Values and paths are withheld; JSON contains the bounded experiment ledger.")
     if export_status == "EXPORT_FAILED_DETAILS_WITHHELD":

@@ -144,7 +144,7 @@ def run_impact(argv: list[str]) -> int:
         if result.complete and not result.manifest_difference_observed:
             print("No manifest difference observed for this configuration pair.")
         for diagnostic in report["diagnostics"]:
-            print(f"Diagnostic: {explain_status(diagnostic)}")
+            print(f"Diagnostic: {explain_status(diagnostic, 'impact')}")
         for limitation in report["limitations"]:
             print(f"Limitation: {limitation}")
     return 3 if result.classification == Classification.INCONCLUSIVE else 0

@@ -3,6 +3,10 @@
 ## Unreleased
 
 ### Fixed
+- **Status texts (B14).** `render-check` no longer tells you to run `render-check` (nor `impact` to
+  run `impact`, `diagnose` to run `diagnose`); it points at its own sample lines instead. The
+  manifest and resource codes (`UNSUPPORTED_RESOURCE_SCOPE`, `DUPLICATE_RESOURCE_IDENTITY`, ...)
+  each say what is wrong; before, they all showed the "over 100,000 entries" text.
 - **`vt chart.tgz` (B13).** The terminal app refused chart archives, which the engine reads. It now
   unpacks them with the engine's bounded loader and keeps the folder until it exits; no session
   is saved for an archive.

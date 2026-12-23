@@ -14,13 +14,21 @@ _NOT_RENDERED = (
     "At least one rendering could not be used: Helm failed, or its output could not be compared. "
     "'helm-valuetrace render-check CHART -f FILE' shows the reason for each rendering."
 )
+# Advice to run the command that is printing the message is dropped (B14); this replaces it.
+_SAME_COMMAND = {
+    "render-check": "The 'Sample' lines above give the reason for each rendering.",
+    "impact": "Check that 'helm template CHART -f FILE' renders with each side's files.",
+    "diagnose": "Check that 'helm template CHART -f FILE' renders with these files.",
+}
 _CHANGED = "A file changed during the run. Try again when nothing is writing to the chart."
 _LIMIT = "The chart or its output is larger than this command accepts. Try a smaller chart."
 _IGNORE_FILE = "Check .helmignore: use plain UTF-8 text with patterns that Helm supports."
-_MANIFEST = (
-    "Helm's output is too large (over 100,000 entries) or too unusual for this command to "
-    "compare safely. 'helm valuetrace CHART' and 'diff' still work for this chart."
+_MANIFEST_YAML = (
+    "Helm's output is not plain Kubernetes YAML this command can compare: a document that is "
+    "not a mapping, an integer outside 64 bits, or invalid YAML. 'helm valuetrace CHART' and "
+    "'diff' still work for this chart."
 )
+_UNKNOWN_CODE = "See the command's docs page for this code."
 _INTERNAL = (
     "The check stopped and its details are hidden to protect values. Run it again; "
     "if it repeats, please report the code above."
@@ -101,6 +109,25 @@ STATUS_HELP: dict[str, str] = {
     "uses is not created by this chart, so it cannot be checked.",
     "IMMUTABLE_CONFIGURATION_CHANGE_REQUIRES_SEPARATE_VERIFICATION": "An immutable ConfigMap or "
     "Secret changed. Kubernetes refuses that update: give it a new name.",
+    # Helm's output, read as Kubernetes objects
+    "AMBIGUOUS_YAML_MAPPING": "Helm's output has a mapping with a repeated key or a key that is "
+    "not text, which Kubernetes reads differently from YAML tools. Check the templates.",
+    "UNSUPPORTED_YAML_TAG": "Helm's output uses a YAML tag (such as !!binary) that this "
+    "command does not compare.",
+    "UNRECOGNIZED_MANIFEST_DOCUMENT": "A document in Helm's output is not a Kubernetes object "
+    "(it is a list or plain text, not a mapping). Check the templates.",
+    "INVALID_OR_UNSUPPORTED_MANIFEST_YAML": _MANIFEST_YAML,
+    "INVALID_RESOURCE_IDENTITY": "A rendered object has no valid apiVersion, kind or "
+    "metadata.name. Check the templates.",
+    "UNSUPPORTED_RESOURCE_SCOPE": "A rendered object has a kind (with its apiVersion group) that "
+    "is neither a built-in Kubernetes kind this command knows nor a CRD in the same output, so "
+    "whether it is namespaced is unknown. Check the kind and apiVersion, or render the CRD too.",
+    "CONFLICTING_RESOURCE_SCOPE": "Two CRDs in the output give the same kind different scopes "
+    "(Namespaced and Cluster).",
+    "INVALID_RESOURCE_NAMESPACE": "A cluster-wide object (such as a ClusterRole) has a "
+    "metadata.namespace, or a namespace that is not text.",
+    "DUPLICATE_RESOURCE_IDENTITY": "Two rendered objects have the same kind, namespace and "
+    "name; Kubernetes would keep only one. Check the templates.",
 }
 for _text, _codes in (
     (
@@ -150,9 +177,21 @@ for _text, _codes in (
     STATUS_HELP.update(dict.fromkeys(_codes.split(), _text))
 
 
-def explain_status(code: str) -> str:
-    """Return the code with its explanation, ready to print."""
+def explain_status(code: str, command: str | None = None) -> str:
+    """Return the code with its explanation, ready to print.
+
+    *command* is the command printing it ("render-check", "impact", ...): a sentence that
+    tells the user to run that same command is left out (B14).
+    """
     from .subcharts import LOCAL_DEPENDENCY_HINTS
 
-    text = STATUS_HELP.get(code) or LOCAL_DEPENDENCY_HINTS.get(code) or _MANIFEST
+    text = STATUS_HELP.get(code) or LOCAL_DEPENDENCY_HINTS.get(code) or _UNKNOWN_CODE
+    if command:
+        own = f"'helm-valuetrace {command}"
+        sentences = [part for part in text.split(". ") if own not in part]
+        if len(sentences) != len(text.split(". ")):
+            unstable = text.startswith(("Rendering gives", "The output changed"))
+            text = ". ".join(sentences).rstrip(".") + "."
+            if command in _SAME_COMMAND and not unstable:
+                text += " " + _SAME_COMMAND[command]
     return f"{code}\n  {text}"

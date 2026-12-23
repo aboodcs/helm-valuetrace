@@ -35,7 +35,7 @@ def run_diagnose(argv: list[str]) -> int:
         for rule in report["rules"]:
             print(f"  {rule['rule_id']}: {rule['status']}")
             for check in rule["inconclusive_checks"]:
-                reason = explain_status(check["reason"]).replace("\n", "\n    ")
+                reason = explain_status(check["reason"], "diagnose").replace("\n", "\n    ")
                 print(f"    INCONCLUSIVE: {reason}")
         for finding in report["findings"]:
             print(f"{finding['id']}: {finding['classification']} {finding['rule_id']}")
