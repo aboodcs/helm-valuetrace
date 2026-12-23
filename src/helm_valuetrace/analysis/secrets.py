@@ -8,7 +8,8 @@ or supply ``--no-redact`` on the CLI to disable it.
 from __future__ import annotations
 
 import re
-from fnmatch import fnmatchcase
+from fnmatch import translate
+from functools import lru_cache
 from typing import Any
 
 from helm_valuetrace.models import PathKey
@@ -151,20 +152,44 @@ def _custom_globs(patterns: list[str]) -> list[str]:
     return [p.lower() for p in patterns if ":" not in p[:5] and p not in defaults]
 
 
+# B16: the name rules ran fnmatch for every pattern on every key of every value shown; a
+# chart has few distinct key names, so the answers are cached per (name, patterns) and the
+# globs are compiled once into one expression. Same answers, much less work.
+@lru_cache(maxsize=64)
+def _glob_expression(globs: tuple[str, ...]) -> re.Pattern[str] | None:
+    return re.compile("|".join(translate(g) for g in globs)) if globs else None
+
+
+@lru_cache(maxsize=64)
+def _custom_expression(patterns: tuple[str, ...]) -> re.Pattern[str] | None:
+    return _glob_expression(tuple(_custom_globs(list(patterns))))
+
+
+@lru_cache(maxsize=64)
+def _default_expression(patterns: tuple[str, ...]) -> re.Pattern[str] | None:
+    return _glob_expression(tuple(p.lower() for p in patterns if p in DEFAULT_SENSITIVE_PATTERNS))
+
+
 def _matches_custom(name: str, patterns: list[str]) -> bool:
     """A user's own --redact-pattern; it wins over every exception below."""
-    return any(fnmatchcase(name.lower(), p) for p in _custom_globs(patterns))
+    expression = _custom_expression(tuple(patterns))
+    return bool(expression and expression.match(name.lower()))
 
 
 def _matches_default(name: str, patterns: list[str]) -> bool:
     """The built-in name rules (globs, words), without the user's own patterns."""
+    return _default_name_hit(name, tuple(patterns))
+
+
+@lru_cache(maxsize=65536)
+def _default_name_hit(name: str, patterns: tuple[str, ...]) -> bool:
     lower = name.lower()
     if lower.replace("_", "").replace("-", "") in _SECRET_REFERENCE_NAMES:
         return False
     if lower in _SAFE_LEAF_WORDS or ("." not in lower and lower.endswith(_SAFE_LEAF_SUFFIXES)):
         return False
-    defaults = [p.lower() for p in patterns if p in DEFAULT_SENSITIVE_PATTERNS]
-    if any(fnmatchcase(lower, p) for p in defaults):
+    expression = _default_expression(patterns)
+    if expression and expression.match(lower):
         return True
     words = _words(name)
     if any(word in _SENSITIVE_WORDS for word in words):
@@ -275,8 +300,13 @@ def redact_value(
     return _redact_default(value, path, patterns)
 
 
-def _prefixed_paths(patterns: list[str], prefix: str) -> list[PathKey]:
-    return [redaction_path(p[len(prefix) :]) for p in patterns if p.startswith(prefix)]
+def _prefixed_paths(patterns: list[str], prefix: str) -> tuple[PathKey, ...]:
+    return _prefixed_paths_cached(tuple(patterns), prefix)
+
+
+@lru_cache(maxsize=64)
+def _prefixed_paths_cached(patterns: tuple[str, ...], prefix: str) -> tuple[PathKey, ...]:
+    return tuple(redaction_path(p[len(prefix) :]) for p in patterns if p.startswith(prefix))
 
 
 def _redact_default(value: Any, path: PathKey, patterns: list[str]) -> Any:

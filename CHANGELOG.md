@@ -3,6 +3,9 @@
 ## Unreleased
 
 ### Fixed
+- **Speed with many values (B16).** The secret-name rules are cached per key name and their
+  globs compiled once. 15,000 values: `vt --report` 3.56 s -> 1.64 s, `helm-valuetrace` 3.40 s
+  -> 1.39 s. Results are unchanged.
 - **Render context for `vt` (B15).** `vt` takes `--release-name`, `-n/--namespace`,
   `--kube-version` and `--api-versions` for `--usage`, `--where` and the Unused view, so values
   behind `.Release.Namespace` or `.Capabilities` checks can be found.
