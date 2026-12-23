@@ -3,6 +3,9 @@
 ## Unreleased
 
 ### Fixed
+- **Documented: an empty list-item value at the end of `--set` (C1).** Helm drops
+  `--set 'c[1].x='`; ValueTrace keeps it, on purpose. See "CLI Overrides" in
+  docs/engine-cli.md.
 - **Speed with many values (B16).** The secret-name rules are cached per key name and their
   globs compiled once. 15,000 values: `vt --report` 3.56 s -> 1.64 s, `helm-valuetrace` 3.40 s
   -> 1.39 s. Results are unchanged.

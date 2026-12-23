@@ -235,6 +235,14 @@ ValueTrace models Helm's command-line override options:
 | `--set-file KEY=PATH` | Set key to the contents of a local file as a string |
 | `--set-literal KEY=VALUE` | Preserve literal string value without comma or escape splitting |
 
+**One known difference from Helm.** Helm 3 and Helm 4 drop an empty value inside a list item
+when it is the last entry of a `--set` string: `--set 'c[1].x='` renders as if it were not
+given, while `--set 'c[1].x=,a=1'` sets `c[1].x` to `""`. This looks like a bug in Helm's
+`--set` parser, so ValueTrace does not copy it: it always sets the empty value, and shows
+`c` as `[null, {"x": ""}]`. To get the same result from Helm, give the value with
+`--set-literal 'c[1].x='` or `--set-json 'c[1].x=""'`, or in a values file
+(`--set-string` is dropped the same way).
+
 ---
 
 ## Validation & Policy Enforcement
