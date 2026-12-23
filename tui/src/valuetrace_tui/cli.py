@@ -333,6 +333,8 @@ def _where(options, key: str) -> int:
         p for p in a.leaf_paths if needle in path_text(p).lower()
     ]
     if not matches:
+        if _print_removed(a, needle):
+            return 0
         print(f"No value named {key!r}. Try --report to list the names.", file=sys.stderr)
         return 1
     rep = use.build_usage(a)
@@ -364,6 +366,42 @@ def _where(options, key: str) -> int:
     if len(matches) > 10:
         print(f"... and {len(matches) - 10} more matches; give a longer name to narrow it.")
     return 0
+
+
+def _print_removed(a, needle: str) -> bool:
+    """C8: a key a null removed is not "no value": say where it was set and what removed it,
+    as --explain does."""
+    from .core.engine_api import path_text, removed_by_null
+
+    removed = removed_by_null(a.result)
+    found = False
+    for path, assignments in sorted(a.result.history.items(), key=lambda i: path_text(i[0])):
+        if path_text(path).lower() != needle:
+            continue
+        remover = next(
+            ((r, why) for r, why in removed if path[: len(r)] == r),
+            None,
+        )
+        if remover is None:
+            continue
+        found = True
+        top, null = remover
+        print(f"{path_text(path)} = <removed>")
+        for given in assignments:
+            if given is not null and given.value is not None:
+                print(f"  set by : {a.short_location(given.location)}")
+        for inner, given_inner in sorted(a.result.history.items(), key=lambda i: path_text(i[0])):
+            if inner[: len(path)] == path and len(inner) > len(path):
+                for given in given_inner:
+                    if given.value is not None:
+                        where = a.short_location(given.location)
+                        print(f"  set by : {where}  ({path_text(inner)})")
+        what = "it" if top == path else path_text(top)
+        print(
+            f"  removed: {a.short_location(null.location)} sets {what} to null; Helm deletes "
+            "the key, so the chart never sees it (see --report, REMOVED BY NULL)"
+        )
+    return found
 
 
 def _option_conflict(args) -> str | None:

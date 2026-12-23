@@ -3,6 +3,8 @@
 ## Unreleased
 
 ### Fixed
+- **`vt --where` on a key removed by null (C8).** It said "No value named" and exited 1. It now
+  says where the value was set and which null removed it, like `--explain`, and exits 0.
 - **Real resource names in the Unused view (C7).** A resource named from a value showed the
   probe marker (`Deployment/VTZ00`, `ConfigMap/{value}`); it now shows the name Helm renders with
   your values. Compared or shortened values were already "not sure", never NOT SEEN (A4).

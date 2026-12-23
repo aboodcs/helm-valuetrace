@@ -378,3 +378,32 @@ def test_render_context_flags_are_single_arguments():
     flags = RenderContext("r", "prod", "1.30.0", ("a/v1",)).flags()
     assert flags == ("--namespace=prod", "--kube-version=1.30.0", "--api-versions=a/v1")
     assert RenderContext().flags() == ()
+
+
+@pytest.fixture
+def null_chart(tmp_path):
+    chart = tmp_path / "c"
+    (chart / "templates").mkdir(parents=True)
+    (chart / "Chart.yaml").write_text("apiVersion: v2\nname: c\nversion: 1.0.0\n")
+    (chart / "values.yaml").write_text("resources:\n  limits:\n    cpu: 1\nkeep: 1\n")
+    (chart / "templates" / "cm.yaml").write_text("apiVersion: v1\nkind: ConfigMap\n")
+    (tmp_path / "o.yaml").write_text("resources:\n  limits: null\n")
+    return chart
+
+
+def test_where_tells_the_story_of_a_key_removed_by_null(null_chart, capsys):
+    # C8: it said "No value named" and exited 1.
+    over = str(null_chart.parent / "o.yaml")
+    assert cli.main([str(null_chart), "-f", over, "--where", "resources.limits.cpu"]) == 0
+    out = capsys.readouterr().out.splitlines()
+    assert out[0] == "resources.limits.cpu = <removed>"
+    assert out[1] == "  set by : chart defaults (values.yaml):3"
+    assert out[2].startswith("  removed: ") and "o.yaml:2 sets resources.limits to null" in out[2]
+    assert cli.main([str(null_chart), "-f", over, "--where", "resources.limits"]) == 0
+    out = capsys.readouterr().out
+    assert "(resources.limits.cpu)" in out and "sets it to null" in out
+
+
+def test_where_still_says_no_value_for_unknown_names(null_chart, capsys):
+    assert cli.main([str(null_chart), "--where", "nothing.here"]) == 1
+    assert "No value named" in capsys.readouterr().err
