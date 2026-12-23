@@ -1,7 +1,8 @@
 # Threat model
 
 What could go wrong when you run Helm ValueTrace, and what stops it. Every "checked" line
-was run against version 0.3.0rc6.dev15 / valuetrace-tui 0.2.0a3 with Helm 3.21.4 and 4.3.0.
+was run against version 0.3.0rc6.dev18 with the fixes listed under "Unreleased" in
+CHANGELOG.md / valuetrace-tui 0.2.0a3, with Helm 3.21.4 and 4.3.0.
 
 ## What we protect
 
@@ -26,7 +27,7 @@ is run as it is.
 | Chart folder with a symlink out of the chart, or a link loop | Refused: inputs must be plain files and folders | yes: both tools refuse |
 | Very long lines or many keys | Handled; 200,000 keys and a 5 MB line read fine | yes |
 | Regular expressions with slow cases on hostile text | No nested repeats except the version pattern, which is linear | yes: 100,000 characters in under 10 ms |
-| Secret shown in output | Values under secret-like names show as `<redacted>` in tables, JSON, YAML, `--explain`, `diff`, the report, `--usage`, `--where` and the app's views | yes: 8 kinds of names, nested, in lists, base64, `--set`; errors give line and column only |
+| Secret shown in output | Shown as `<redacted>` in tables, JSON, YAML, `--explain`, `diff`, the report, `--usage`, `--where`, the app's views and its file view: values under secret-like names (`password`, `token`, `passphrase`, `pwd`, `dsn`, `connectionString`, `tls.key`...), the `value` of an env entry whose `name` looks secret (`DB_PASSWORD`), and values that are secrets by themselves (a URL with `user:password@`, a PEM private key, `Password=` in a connection string). Booleans and `existingSecret`-style names stay visible | yes: names, env entries and values in every output, nested, in lists, with `--set`; made-up secrets never reach stdout or stderr; errors give line and column only |
 | Escape codes in values changing your terminal | Control characters are shown escaped | yes |
 | Running a program by mistake | Every call is an argument list (never a shell) with a timeout; `yaml.safe_load` only | yes: code review and bandit |
 | Templates doing network lookups | Not stopped: `helm template` may run `getHostByName` (DNS) | **open**: use the render commands only on trusted charts |
@@ -34,14 +35,17 @@ is run as it is.
 
 ## Known gaps
 
-- **Redaction is by name.** A secret under a harmless name (`db.pw`) or a misspelled one
-  (`passwrd`) is shown. Add `--redact-path` or `--redact-pattern` for such names.
+- **Redaction is by rule, not by meaning.** A plain secret under a harmless name (`db.pw`,
+  a misspelled `passwrd`), or one encoded so that it no longer looks like a URL or a key
+  (base64), is shown. Add `--redact-path` or `--redact-pattern` for such names.
+- **A boolean is never a secret.** `password: true` is shown, because it is a switch. Your own
+  `--redact-path` or `--redact-pattern` still hides it.
 - **Rendering runs chart code** through Helm (see above).
 - A Helm plugin or a modified `helm` binary runs with your rights; the tools do not check it.
 
 ## Scans
 
 `pip-audit` 2.10.1: no known vulnerabilities in the installed dependencies.
-`bandit` 1.9.4 on `src`, `tui/src` and `scripts`: no high findings. All 20 medium findings
-were read; none is a real problem (fixed SQL column lists with parameters, the sandbox's own
-`/tmp` mount, and a `SafeLoader` that bandit does not recognise).
+`bandit` 1.9.4 on `src`, `tui/src` and `scripts`: no high and no medium findings. The low
+findings were read: process calls with argument lists (never a shell), `assert` in internal
+checks, and two strings that only look like passwords (a test canary and a label).

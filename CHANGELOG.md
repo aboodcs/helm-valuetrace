@@ -17,6 +17,8 @@
   `existingSecret`, `secretName`, `existingSecretName`, `secretKeyRef`. An explicit
   `--redact-path` or `--redact-pattern` still hides them. A whole mapping under a secret name
   stays hidden, keys included.
+- `docs/THREAT-MODEL.md` describes the new redaction rules and their gaps, and the current
+  `bandit` result (E3).
 
 ## 0.3.0rc6.dev18 (2026-12-22)
 
