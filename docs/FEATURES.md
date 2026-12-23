@@ -29,7 +29,7 @@ for the terminal UI, in `tui/tests/test_every_flag.py`.
 | `CHART` | Local chart directory containing Chart.yaml, or a packaged .tgz chart | `test_option[trace chart]` | works |
 | `subcommand` | Legacy syntax: CHART explain KEY; prefer CHART --explain KEY | `test_option[trace subcommand]` | works |
 | `explain_key` | Key to explain when using the 'explain' subcommand | `test_option[trace explain_key]` | works |
-| `-f, --values` | Merge an override YAML file; repeat the option to add more files | `test_option[trace --values]` | works |
+| `-f, --values` | Merge an override YAML file; repeat the option or separate files with commas, as in Helm. - reads standard input | `test_option[trace --values]` | works |
 | `--set` | Apply a dotted key override after all files; repeatable | `test_option[trace --set]` | works |
 | `--set-string` | Apply a string override (no type coercion); repeatable | `test_option[trace --set-string]` | works |
 | `--set-file` | Set key to the contents of a file; repeatable | `test_option[trace --set-file]` | works |
@@ -59,7 +59,7 @@ for the terminal UI, in `tui/tests/test_every_flag.py`.
 | Option | What it does | Test | Status |
 | --- | --- | --- | --- |
 | `--before-chart` | Local chart directory or chart archive | `test_option[diff --before-chart]` | works |
-| `--before-values` | Ordered values file; repeatable | `test_option[diff --before-values]` | works |
+| `--before-values` | Ordered values file; repeatable, or comma-separated; - reads standard input | `test_option[diff --before-values]` | works |
 | `--before-set` | Existing Helm --set semantics; repeatable | `test_option[diff --before-set]` | works |
 | `--before-set-string` | Existing Helm --set-string semantics; repeatable | `test_option[diff --before-set-string]` | works |
 | `--before-set-file` | Existing Helm --set-file semantics; repeatable | `test_option[diff --before-set-file]` | works |
@@ -70,7 +70,7 @@ for the terminal UI, in `tui/tests/test_every_flag.py`.
 | `--before-reference-values` | Existing allowed-key/reference validation input | `test_option[diff --before-reference-values]` | works |
 | `--before-deny-source` | Reject matching values files; repeatable | `test_option[diff --before-deny-source]` | works |
 | `--after-chart` | Local chart directory or chart archive | `test_option[diff --after-chart]` | works |
-| `--after-values` | Ordered values file; repeatable | `test_option[diff --after-values]` | works |
+| `--after-values` | Ordered values file; repeatable, or comma-separated; - reads standard input | `test_option[diff --after-values]` | works |
 | `--after-set` | Existing Helm --set semantics; repeatable | `test_option[diff --after-set]` | works |
 | `--after-set-string` | Existing Helm --set-string semantics; repeatable | `test_option[diff --after-set-string]` | works |
 | `--after-set-file` | Existing Helm --set-file semantics; repeatable | `test_option[diff --after-set-file]` | works |
@@ -98,7 +98,7 @@ for the terminal UI, in `tui/tests/test_every_flag.py`.
 | Option | What it does | Test | Status |
 | --- | --- | --- | --- |
 | `CHART` | Chart folder (the one with Chart.yaml) | `test_option[render-check chart]` | works |
-| `-f, --values` | Merge an override YAML file; repeat the option to add more files | `test_option[render-check --values]` | works |
+| `-f, --values` | Merge an override YAML file; repeat the option or separate files with commas, as in Helm. - reads standard input | `test_option[render-check --values]` | works |
 | `--set` | Apply a dotted key override after all files; repeatable | `test_option[render-check --set]` | works |
 | `--set-string` | Apply a string override (no type coercion); repeatable | `test_option[render-check --set-string]` | works |
 | `--set-file` | Set key to the contents of a file; repeatable | `test_option[render-check --set-file]` | not supported; says what to do |
@@ -106,7 +106,7 @@ for the terminal UI, in `tui/tests/test_every_flag.py`.
 | `--set-literal` | Set key to a literal string (backslash/comma not special); repeatable | `test_option[render-check --set-literal]` | works |
 | `--samples` | Samples, 2-20 (default: 3) | `test_option[render-check --samples]` | works |
 | `--release-name` | Release name given to Helm (default: valuetrace-check) | `test_option[render-check --release-name]` | works |
-| `-n, --namespace` | Namespace given to Helm (default: default) | `test_option[render-check --namespace]` | works |
+| `-n, --namespace` | Namespace given to Helm (default: default; as a Helm plugin, the namespace Helm was given, HELM_NAMESPACE) | `test_option[render-check --namespace]` | works |
 | `--helm-executable` | Helm program to run (default: HELM_BIN, else helm from PATH) | `test_option[render-check --helm-executable]` | works |
 | `--helm-version` | Require this exact Helm binary version | `test_option[render-check --helm-version]` | works |
 | `--kube-version` | Kubernetes version the chart sees (default: 1.30.0) | `test_option[render-check --kube-version]` | works |
@@ -127,7 +127,7 @@ for the terminal UI, in `tui/tests/test_every_flag.py`.
 | `--local-dependencies` | Validate one-level unpacked local application subcharts, exact versions, aliases, flat globals and simple Boolean conditions; no dependency downloads | `test_option[impact --local-dependencies]` | works |
 | `--samples` | Samples per side, 2-10 (default: 3) | `test_option[impact --samples]` | works |
 | `--release-name` | Release name given to Helm (default: valuetrace-check) | `test_option[impact --release-name]` | works |
-| `-n, --namespace` | Namespace given to Helm (default: default) | `test_option[impact --namespace]` | works |
+| `-n, --namespace` | Namespace given to Helm (default: default; as a Helm plugin, the namespace Helm was given, HELM_NAMESPACE) | `test_option[impact --namespace]` | works |
 | `--helm-executable` | Helm program to run (default: HELM_BIN, else helm from PATH) | `test_option[impact --helm-executable]` | works |
 | `--helm-version` | Require this exact Helm binary version | `test_option[impact --helm-version]` | works |
 | `--kube-version` | Kubernetes version the chart sees (default: 1.30.0) | `test_option[impact --kube-version]` | works |
@@ -148,7 +148,7 @@ for the terminal UI, in `tui/tests/test_every_flag.py`.
 | `--local-dependencies` | Validate one-level unpacked local application subcharts, exact versions, aliases, flat globals and simple Boolean conditions; no dependency downloads | `test_option[diagnose --local-dependencies]` | works |
 | `--samples` | Samples per side, 2-10 (default: 3) | `test_option[diagnose --samples]` | works |
 | `--release-name` | Release name given to Helm (default: valuetrace-check) | `test_option[diagnose --release-name]` | works |
-| `-n, --namespace` | Namespace given to Helm (default: default) | `test_option[diagnose --namespace]` | works |
+| `-n, --namespace` | Namespace given to Helm (default: default; as a Helm plugin, the namespace Helm was given, HELM_NAMESPACE) | `test_option[diagnose --namespace]` | works |
 | `--helm-executable` | Helm program to run (default: HELM_BIN, else helm from PATH) | `test_option[diagnose --helm-executable]` | works |
 | `--helm-version` | Require this exact Helm binary version | `test_option[diagnose --helm-version]` | works |
 | `--kube-version` | Kubernetes version the chart sees (default: 1.30.0) | `test_option[diagnose --kube-version]` | works |
@@ -163,14 +163,14 @@ for the terminal UI, in `tui/tests/test_every_flag.py`.
 | Option | What it does | Test | Status |
 | --- | --- | --- | --- |
 | `CHART` | Chart folder (the one with Chart.yaml) | `test_option[whynot chart]` | works |
-| `-f, --values` | Merge an override YAML file; repeat the option to add more files | `test_option[whynot --values]` | works |
+| `-f, --values` | Merge an override YAML file; repeat the option or separate files with commas, as in Helm. - reads standard input | `test_option[whynot --values]` | works |
 | `--set` | Apply a dotted key override after all files; repeatable | `test_option[whynot --set]` | not supported; says what to do |
 | `--set-string` | Apply a string override (no type coercion); repeatable | `test_option[whynot --set-string]` | not supported; says what to do |
 | `--set-file` | Set key to the contents of a file; repeatable | `test_option[whynot --set-file]` | not supported; says what to do |
 | `--set-json` | Set key to a JSON-parsed value; repeatable | `test_option[whynot --set-json]` | not supported; says what to do |
 | `--set-literal` | Set key to a literal string (backslash/comma not special); repeatable | `test_option[whynot --set-literal]` | not supported; says what to do |
 | `--release-name` | Release name given to Helm (default: valuetrace-check) | `test_option[whynot --release-name]` | works |
-| `-n, --namespace` | Namespace given to Helm (default: default) | `test_option[whynot --namespace]` | works |
+| `-n, --namespace` | Namespace given to Helm (default: default; as a Helm plugin, the namespace Helm was given, HELM_NAMESPACE) | `test_option[whynot --namespace]` | works |
 | `--helm-executable` | Helm program to run (default: HELM_BIN, else helm from PATH) | `test_option[whynot --helm-executable]` | works |
 | `--helm-version` | Require this exact Helm binary version | `test_option[whynot --helm-version]` | works |
 | `--kube-version` | Kubernetes version the chart sees (default: 1.30.0) | `test_option[whynot --kube-version]` | works |
@@ -199,7 +199,7 @@ for the terminal UI, in `tui/tests/test_every_flag.py`.
 | `--helm-major-version 3\|4` | Helm rules to follow; must match the Helm program that renders | `test_option[autopsy --helm-major-version]` | works |
 | `--samples` | Samples per side, 2-5 (default: 3) | `test_option[autopsy --samples]` | works |
 | `--release-name` | Release name given to Helm (default: valuetrace-check) | `test_option[autopsy --release-name]` | works |
-| `-n, --namespace` | Namespace given to Helm (default: default) | `test_option[autopsy --namespace]` | works |
+| `-n, --namespace` | Namespace given to Helm (default: default; as a Helm plugin, the namespace Helm was given, HELM_NAMESPACE) | `test_option[autopsy --namespace]` | works |
 | `--helm-executable` | Helm program to run (default: HELM_BIN, else helm from PATH) | `test_option[autopsy --helm-executable]` | works |
 | `--helm-version` | Require this exact Helm binary version | `test_option[autopsy --helm-version]` | works |
 | `--kube-version` | Kubernetes version the chart sees (default: 1.30.0) | `test_option[autopsy --kube-version]` | works |
@@ -220,7 +220,7 @@ for the terminal UI, in `tui/tests/test_every_flag.py`.
 | Option | What it does | Test | Status |
 | --- | --- | --- | --- |
 | `chart` | chart directory (default: the chart you are standing in, else choose interactively) | `test_option[chart]` | works |
-| `-f, --values` | values file; repeat for several, in order | `test_option[--values]` | works |
+| `-f, --values` | values file; repeat for several, in order, or separate them with commas. - reads standard input (with --report, --usage or --where) | `test_option[--values]` | works |
 | `--set` | override one value | `test_option[--set]` | works |
 | `--set-string` | override one value, always as text | `test_option[--set-string]` | works |
 | `--set-file` | override one value with the content of a file | `test_option[--set-file]` | works |
