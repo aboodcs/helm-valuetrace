@@ -91,7 +91,6 @@ def test_hostile_yaml_json_and_alias_inputs_are_value_free_errors(chart, tmp_pat
         ("--path", f"{CANARY}["),
         ("--path", CANARY),
         ("--redact-path", f"{CANARY}["),
-        ("--after-values", f"/missing/{CANARY}"),
         ("--unsupported", CANARY),
     ],
 )
@@ -99,6 +98,16 @@ def test_setters_paths_missing_files_and_arguments_do_not_leak(chart, extra):
     completed = invoke(chart, *extra, "--fail-on-changes")
     assert completed.returncode == 1
     assert CANARY not in completed.stdout + completed.stderr
+
+
+def test_missing_values_file_names_only_its_path_and_side(chart):
+    # B8: a missing values file is named, with its side; it was "details omitted". A path
+    # the user typed is not a secret, and a missing file has no content to leak.
+    completed = invoke(chart, "--after-values", f"/missing/{CANARY}", "--fail-on-changes")
+    assert completed.returncode == 1 and completed.stdout == ""
+    assert completed.stderr == (
+        f"Error: AFTER: values file not found: /missing/{CANARY} (--after-values)\n"
+    )
 
 
 @pytest.mark.parametrize("output", ["table", "json", "yaml"])
