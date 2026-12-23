@@ -71,6 +71,8 @@ try:  # pragma: no cover - exercised implicitly by every test
     from helm_valuetrace.output.safety import escaped_path, terminal_safe
     from helm_valuetrace.parsers.set_parser import parse_all_set_arguments
     from helm_valuetrace.parsers.yaml_loader import collect_rounded_numbers, helm3_values_documents
+    from helm_valuetrace.rendering.contracts import UnsafeChartLink
+    from helm_valuetrace.rendering.inputs import chart_file
     from helm_valuetrace.subcharts import discover_subcharts
     from helm_valuetrace.values_args import ValuesFiles, values_label
 
@@ -94,6 +96,8 @@ REQUIRED_FEATURES: tuple[tuple[str, str], ...] = (
     ("helm_valuetrace.core", "final_assignment"),
     ("helm_valuetrace.core", "removed_by_null"),
     ("helm_valuetrace.values_args", "ValuesFiles"),
+    ("helm_valuetrace.rendering.inputs", "chart_file"),
+    ("helm_valuetrace.rendering.contracts", "UnsafeChartLink"),
     ("helm_valuetrace.values_args", "values_label"),
     ("helm_valuetrace.core", "flatten_values"),
     ("helm_valuetrace.core", "load_values_file"),

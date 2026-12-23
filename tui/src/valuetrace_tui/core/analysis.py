@@ -166,6 +166,14 @@ def display(value: Any, limit: int = 60) -> str:
     return compact(value, limit)
 
 
+def _chart_file(chart: Path, name: str) -> Path:
+    """The chart's own file; a link is followed only when it stays inside the chart (B12)."""
+    try:
+        return eng.chart_file(chart, name)
+    except eng.UnsafeChartLink as exc:
+        raise AnalysisError(f"Link not followed: {exc.detail}", "chart") from None
+
+
 def validate_chart(path: Path) -> ChartInfo:
     """Same validation the engine CLI performs before analysing a chart directory."""
     chart = path.expanduser()
@@ -180,7 +188,7 @@ def validate_chart(path: Path) -> ChartInfo:
             f"Not a directory: {chart} (chart archives are not supported in this preview)",
             "input",
         )
-    chart_yaml = chart / "Chart.yaml"
+    chart_yaml = _chart_file(chart, "Chart.yaml")
     if not chart_yaml.is_file():
         raise AnalysisError(f"No Chart.yaml in {chart}: not a Helm chart", "chart")
     try:
@@ -476,7 +484,7 @@ def _run(request: AnalysisRequest, redaction: RedactionPolicy, helm: HelmInfo) -
     chart_info = validate_chart(request.chart)
     chart = chart_info.path
 
-    default_path = chart / "values.yaml"
+    default_path = _chart_file(chart, "values.yaml")
     default_stamp = _stamp(default_path)
     if default_path.is_file():
         default_values, default_lines, default_cols = eng.load_values_file(default_path)

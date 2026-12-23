@@ -1026,6 +1026,9 @@ def _captured_chart_inputs(
         ):
             # Retain ordinary Trace's unsafe-input exit class (1). The
             # validated dependency mode and chart metadata use chart errors.
+            detail = getattr(error, "detail", None)
+            if detail:
+                raise ValueTraceError(f"Link not followed: {detail}") from None
             raise ValueTraceError(str(error) + ": unsafe local chart input") from None
         raise ChartError(
             str(error) + ": require bounded regular chart inputs and valid Helm ignore "

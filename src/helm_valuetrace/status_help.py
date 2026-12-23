@@ -34,7 +34,11 @@ _UNSTABLE = (
     "Rendering gives a different result each time, often because of random values or "
     "timestamps. Check with 'helm-valuetrace render-check CHART'."
 )
-_FILE = "Check that every file exists, is readable, is valid YAML and is not a symbolic link."
+_FILE = "Check that every file exists, is readable and is valid YAML."
+_LINK = (
+    "A link in the chart was not followed: it points outside the chart folder, to nothing, "
+    "to a special file, or makes a loop. 'helm-valuetrace CHART' names the link."
+)
 _HELM_MISSING = "Helm was not found. Install it, or pass --helm-executable FILE."
 _SCOPE = "This chart or change is outside what the command supports; see the command's docs page."
 
@@ -116,7 +120,8 @@ for _text, _codes in (
         _IGNORE_FILE,
         "INVALID_HELMIGNORE_PATTERN UNSUPPORTED_HELMIGNORE_PATTERN UNSUPPORTED_HELMIGNORE_ENCODING",
     ),
-    (_FILE, "INPUT_CAPTURE_OR_RESOLUTION_FAILED UNSUPPORTED_INPUT_FILE UNSUPPORTED_INPUT_SYMLINK"),
+    (_FILE, "INPUT_CAPTURE_OR_RESOLUTION_FAILED UNSUPPORTED_INPUT_FILE"),
+    (_LINK, "UNSUPPORTED_INPUT_SYMLINK"),
     (_UNSTABLE, "NON_REPRODUCIBLE_RENDERING BASELINE_NOT_REPRODUCIBLE CANDIDATE_NOT_REPRODUCIBLE"),
     (_BUDGET, "OVERALL_RENDER_BUDGET_EXHAUSTED SUBSET_EVALUATION_BUDGET_EXHAUSTED"),
     (_TIME, "OVERALL_EXECUTION_DEADLINE_EXHAUSTED"),

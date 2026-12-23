@@ -35,6 +35,12 @@
   `PATH is a folder; -f needs a values file`.
 
 ### Changed behaviour
+- **Links inside a chart (B12).** Every symlink in a chart was refused, though Helm follows them.
+  A link whose final target is a file or folder inside the same chart is now followed by the
+  trace, `render-check` and the other render commands, and the terminal app. Links that leave
+  the chart (also through a second link), loops, links to special files and folder links to a
+  folder that contains them are still refused; the message names the link and the reason
+  (`Link not followed: templates/x.yaml points outside the chart folder`).
 - **`-f a.yaml,b.yaml` and `-f -` (B3).** Both work as in Helm, in the main command, `diff` and
   the terminal app: commas separate files (quotes keep a comma in a name, as Helm's CSV
   reading does), and `-` reads standard input, shown as `<stdin>`. A second `-` is refused,

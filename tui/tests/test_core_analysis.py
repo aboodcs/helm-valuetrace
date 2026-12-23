@@ -305,3 +305,21 @@ def test_set_json_object_follows_the_helm_in_use(tmp_path, major, ok):
     else:
         with pytest.raises(AnalysisError, match="works only with Helm 4"):
             run_analysis(request, helm=helm)
+
+
+def test_chart_links_follow_the_engine_rule(tmp_path):
+    # B12: values.yaml as a link inside the chart is read; one leaving it is named.
+    from valuetrace_tui.core.analysis import AnalysisError, run_analysis
+    from valuetrace_tui.core.config import AnalysisRequest
+
+    chart = tmp_path / "c"
+    (chart / "shared").mkdir(parents=True)
+    (chart / "Chart.yaml").write_text("apiVersion: v2\nname: c\nversion: 1.0.0\n")
+    (chart / "shared" / "base.yaml").write_text("a: 1\n")
+    (chart / "values.yaml").symlink_to("shared/base.yaml")
+    assert run_analysis(AnalysisRequest(chart)).result.values == {"a": 1}
+    (tmp_path / "outside.yaml").write_text("a: 2\n")
+    (chart / "values.yaml").unlink()
+    (chart / "values.yaml").symlink_to("../outside.yaml")
+    with pytest.raises(AnalysisError, match="values.yaml points outside the chart folder"):
+        run_analysis(AnalysisRequest(chart))

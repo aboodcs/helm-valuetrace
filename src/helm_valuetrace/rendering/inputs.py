@@ -13,11 +13,55 @@ from pathlib import Path
 
 from helm_valuetrace.fileio import InputLimitError, InputReadError, open_local, read_descriptor
 
-from .contracts import ExecutionLimits, RenderFailure, validate_execution_limits
+from .contracts import ExecutionLimits, RenderFailure, UnsafeChartLink, validate_execution_limits
+
+
+def checked_link_target(root: str, parts: tuple[str, ...]) -> str:
+    """The real path of the link at *parts* in the chart *root*, if the chart may follow it.
+
+    Refused (UnsafeChartLink, naming the link): a target outside the chart, also through
+    a second link; a missing target; a loop of links; a folder that contains the link.
+    The caller must still open the result without following links, so that a link
+    replaced afterwards fails instead of leaving the chart.
+    """
+    import errno
+
+    shown = "/".join(parts)
+    try:
+        real = os.path.realpath(Path(root).joinpath(*parts), strict=True)
+    except OSError as error:
+        if error.errno == errno.ELOOP:
+            raise UnsafeChartLink(shown, "is a loop of links") from None
+        raise UnsafeChartLink(shown, "points to nothing (its target does not exist)") from None
+    if os.path.commonpath([real, root]) != root:
+        raise UnsafeChartLink(shown, "points outside the chart folder")
+    location = str(Path(root).joinpath(*parts[:-1]))
+    if os.path.commonpath([real, location]) == real:
+        raise UnsafeChartLink(shown, "points to a folder that contains it (a loop)")
+    return real
+
+
+def chart_file(chart: Path, name: str) -> Path:
+    """Path to read for the chart's own file *name*: a link is followed only inside the chart."""
+    path = chart / name
+    if not path.is_symlink():
+        return path
+    real = Path(checked_link_target(os.path.realpath(chart), (name,)))
+    if not real.is_file():
+        raise UnsafeChartLink(name, "points to a folder or special file, not a file")
+    return real
 
 
 class InputSnapshot:
-    """Descriptor-relative traversal rejects symlinks, devices and directory races."""
+    """Descriptor-relative traversal rejects devices, directory races and unsafe links.
+
+    A link is followed only when its final target, after every hop, is a regular file
+    or a folder inside the same chart (B12). The target is then opened from the chart's
+    own descriptor, one component at a time and without following links, so a link
+    replaced during the walk fails instead of leaving the chart. Links that leave the
+    chart (also through a second link), loops, links to special files and folder links
+    to a folder that contains them are refused, naming the link and the reason.
+    """
 
     def __init__(self, limits: ExecutionLimits, *, allow_packages: bool = False):
         validate_execution_limits(limits)
@@ -66,6 +110,8 @@ class InputSnapshot:
         from helm_valuetrace.chart_selection import MAX_IGNORE_BYTES, DirectoryRules
 
         with open_local(source, directory=True) as root_fd:
+            self._root_fd = root_fd
+            self._root_real = os.path.realpath(source)
             control = None
             if apply_helmignore:
                 try:
@@ -106,43 +152,89 @@ class InputSnapshot:
             (destination / ".helmignore").chmod(0o600)
         with os.scandir(fd) as entries:
             for entry in entries:
-                if entry.is_symlink():
-                    raise RenderFailure("UNSUPPORTED_INPUT_SYMLINK")
-                info = entry.stat(follow_symlinks=False)
-                is_directory = stat.S_ISDIR(info.st_mode)
-                if not is_directory and not stat.S_ISREG(info.st_mode):
-                    raise RenderFailure("UNSUPPORTED_INPUT_FILE")
-                if not prefix and rules is not None and entry.name == ".helmignore":
-                    if control is None:
-                        raise RenderFailure("INPUT_CHANGED_DURING_SNAPSHOT")
-                    continue
-                self.charge_entry()
                 parts = (*prefix, entry.name)
-                if rules is not None and rules.ignores("/".join(parts), is_directory):
+                if not entry.is_symlink():
+                    self._chart_entry(
+                        fd, entry.name, None, destination, depth, parts, rules, control
+                    )
                     continue
-                target = destination / entry.name
-                if is_directory:
-                    child = os.open(
-                        entry.name, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=fd
+                path = "/".join(parts)
+                if rules is not None and rules.ignores(path, False) and rules.ignores(path, True):
+                    continue  # skipped by .helmignore whatever it points to
+                target = self._link_target(parts)
+                try:
+                    self._chart_entry(
+                        fd, entry.name, target, destination, depth, parts, rules, control
                     )
-                    try:
-                        self._chart_directory(child, target, depth + 1, parts, rules)
-                    finally:
-                        os.close(child)
-                else:
-                    # Helm decompresses packaged dependencies internally. Reject them
-                    # rather than hand an unchecked decompression bomb to the renderer.
-                    # Tracing never renders; it unpacks them itself, within limits.
-                    if not self.allow_packages and entry.name.lower().endswith((".tgz", ".tar.gz")):
-                        raise RenderFailure("PACKAGED_DEPENDENCIES_UNSUPPORTED")
-                    child = os.open(
-                        entry.name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=fd
-                    )
-                    try:
-                        target.write_bytes(self.read(child))
-                        target.chmod(0o600)
-                    finally:
-                        os.close(child)
+                finally:
+                    os.close(target)
+
+    def _link_target(self, parts: tuple[str, ...]) -> int:
+        """Open the final target of the link at *parts*, or refuse it with a reason."""
+        shown = "/".join(parts)
+        real = checked_link_target(self._root_real, parts)
+        relative = Path(real).relative_to(self._root_real).parts
+        current = os.dup(self._root_fd)
+        try:
+            for index, part in enumerate(relative):
+                last = index == len(relative) - 1
+                flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
+                if not last:
+                    flags |= os.O_DIRECTORY
+                child = os.open(part, flags, dir_fd=current)
+                os.close(current)
+                current = child
+            mode = os.fstat(current).st_mode
+        except OSError:
+            os.close(current)
+            raise RenderFailure("INPUT_CHANGED_DURING_SNAPSHOT") from None
+        if not (stat.S_ISREG(mode) or stat.S_ISDIR(mode)):
+            os.close(current)
+            raise UnsafeChartLink(shown, "points to a special file, not a file or folder")
+        return current
+
+    def _chart_entry(self, fd, name, link_target, destination, depth, parts, rules, control):
+        """Copy one entry; *link_target* is the open target when the entry is a link."""
+        if link_target is None:
+            info = os.stat(name, dir_fd=fd, follow_symlinks=False)
+        else:
+            info = os.fstat(link_target)
+        is_directory = stat.S_ISDIR(info.st_mode)
+        if not is_directory and not stat.S_ISREG(info.st_mode):
+            raise RenderFailure("UNSUPPORTED_INPUT_FILE")
+        if len(parts) == 1 and rules is not None and name == ".helmignore":
+            if control is None:
+                raise RenderFailure("INPUT_CHANGED_DURING_SNAPSHOT")
+            return
+        self.charge_entry()
+        if rules is not None and rules.ignores("/".join(parts), is_directory):
+            return
+        target = destination / name
+        if is_directory:
+            if link_target is None:
+                child = os.open(name, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=fd)
+            else:
+                child = os.dup(link_target)
+            try:
+                self._chart_directory(child, target, depth + 1, parts, rules)
+            finally:
+                os.close(child)
+            return
+        # Helm decompresses packaged dependencies internally. Reject them
+        # rather than hand an unchecked decompression bomb to the renderer.
+        # Tracing never renders; it unpacks them itself, within limits.
+        if not self.allow_packages and name.lower().endswith((".tgz", ".tar.gz")):
+            raise RenderFailure("PACKAGED_DEPENDENCIES_UNSUPPORTED")
+        if link_target is None:
+            child = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=fd)
+        else:
+            child = os.dup(link_target)
+            os.lseek(child, 0, os.SEEK_SET)
+        try:
+            target.write_bytes(self.read(child))
+            target.chmod(0o600)
+        finally:
+            os.close(child)
 
     def signature(self, roots: tuple[Path, ...]) -> tuple:
         """Internal-only hashes; include entry names, additions and removals.

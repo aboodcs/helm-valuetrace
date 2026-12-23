@@ -247,5 +247,13 @@ class RenderFailure(Exception):
         )
 
 
+class UnsafeChartLink(RenderFailure):
+    """A link in the chart that is not followed; names the link (a chart path) and why."""
+
+    def __init__(self, link: str, reason: str):
+        super().__init__("UNSUPPORTED_INPUT_SYMLINK")
+        self.detail = f"{link} {reason}"
+
+
 def safe_limitation(message: str) -> str:
     return message if message in RENDER_LIMITATIONS else "Additional adapter limitations withheld."
