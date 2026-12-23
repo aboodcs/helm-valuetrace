@@ -257,12 +257,21 @@ class Analysis:
         """True when the engine's redaction policy masks this path."""
         cached = self._sensitive_cache.get(path)
         if cached is None:
-            probe = eng.redact_value(0, path, self.patterns or list(eng.DEFAULT_SENSITIVE_PATTERNS))
-            cached = probe == eng.REDACTED
+            # Probe with the real value: a URL with a password is secret under any name,
+            # and a boolean never is. Containers are probed by name only.
+            raw = self.raw_at(path)
+            value = 0 if raw is MISSING or isinstance(raw, (dict, list)) else raw
+            patterns = self.patterns or list(eng.DEFAULT_SENSITIVE_PATTERNS)
+            cached = eng.redact_value(value, path, patterns) == eng.REDACTED
             if len(self._sensitive_cache) > 200_000:
                 self._sensitive_cache.clear()
             self._sensitive_cache[path] = cached
         return cached
+
+    def is_sensitive_name(self, path: PathKey) -> bool:
+        """True when the path's names alone (not its value) make it secret."""
+        patterns = self.patterns or list(eng.DEFAULT_SENSITIVE_PATTERNS)
+        return eng.redact_value(0, path, patterns) == eng.REDACTED
 
     def show(self, path: PathKey) -> Any:
         """Redacted value at ``path`` (safe to render)."""
@@ -600,6 +609,9 @@ def _run(request: AnalysisRequest, redaction: RedactionPolicy, helm: HelmInfo) -
         pass
 
     patterns = build_patterns(redaction)
+    if patterns is not None:
+        # env-style entries: ``value`` is secret when the entry's ``name`` is.
+        patterns = eng.with_context(patterns, result)
     return Analysis(
         request=request,
         chart=chart_info,

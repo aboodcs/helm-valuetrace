@@ -293,8 +293,10 @@ find something, so a CI job stops there. The `vt` commands need the terminal app
   rendering, the only write is the terminal app's optional session memory
   (`~/.config/valuetrace-tui/session.json`: chart paths and file order, never values). Turn it off
   with `--no-session`; delete it with `--clear-session`.
-- **Secrets are hidden by default** (`<redacted>`) everywhere, based on the key name. Add your
-  own with `--redact-path` and `--redact-pattern`. `--no-redact` turns this off (the terminal app
+- **Secrets are hidden by default** (`<redacted>`) everywhere: by key name (`password`,
+  `token`, `pwd`, `dsn`, `tls.key`...), by an env entry's `name` (`DB_PASSWORD`), and by value
+  (a URL with a password, a private key). Booleans and `existingSecret` names stay visible. Add
+  your own with `--redact-path` and `--redact-pattern`. `--no-redact` turns this off (the terminal app
   then shows a `REDACTION OFF` warning); do not use it when sharing output.
 - **No cluster contact.** No kubeconfig is read and nothing talks to Kubernetes.
 - **Only run it on charts you trust.** `--usage`, `--where` and the Unused view run

@@ -191,7 +191,8 @@ def test_sensitivity_cache_is_per_comparison_and_policy():
     assert public.entries[0].before.value == "old"
 
 
-@pytest.mark.parametrize("secret", [927481763201, 927481.763201, True, False, None])
+# Booleans are left out: B10 never treats a boolean as a secret (a switch, not a value).
+@pytest.mark.parametrize("secret", [927481763201, 927481.763201, None])
 def test_known_nonstring_secrets_cannot_leak_through_public_nested_values(secret):
     before = resolved({"password": secret, "items": [{"copied": secret}], "scalar_copy": secret})
     after = resolved({"password": secret, "items": [{"copied": "public"}], "scalar_copy": "public"})

@@ -239,16 +239,35 @@ Enforce configuration correctness and block dangerous patterns in CI:
 
 **Secret redaction is enabled by default.**
 
-Keys matching sensitive names (`password`, `token`, `secret`, `api_key`, `credentials`) are masked as `<redacted>` in table, JSON, YAML, and explain modes:
+A value is masked as `<redacted>` in table, JSON, YAML, explain and diff output when:
+
+- **its key name looks secret:** `password`, `passwd`, `passphrase`, `secret`, `token`,
+  `auth`, `credentials`, `api_key`, `*_key` names such as `private_key`, `connectionString`,
+  and the words `pwd`, `dsn` and a final `pass` (`dbPass`, `db_pass`). A plain `key` is secret
+  only inside a TLS or certificate section (`tls.key`, `ingress.tls.key`);
+- **it is the `value` of an env-style entry whose `name` looks secret:**
+  `{name: DB_PASSWORD, value: ...}` hides the value; `{name: LOG_LEVEL, value: info}` and
+  `valueFrom` stay visible;
+- **the value itself is a secret, whatever its key:** a URL with `user:password@`, a
+  `-----BEGIN ... PRIVATE KEY-----` block, or `Password=`/`Pwd=` in a connection string.
+
+Never hidden by these rules: booleans (`auth.enabled: true`), and names that only refer to a
+Kubernetes Secret (`existingSecret`, `secretName`, `existingSecretName`, `secretKeyRef`).
+Words that merely contain a secret word stay visible: `passive`, `bypass`, `compass`,
+`keyName`, `cache.key`.
 
 ```text
 KEY                   FINAL VALUE
 credentials.password  <redacted>
 users[0].token        <redacted>
+db.url                <redacted>      # postgres://admin:...@db/app
+auth.enabled          true
 ```
 
 - `--redact-path PATH`: Redact specific exact paths and their children.
 - `--redact-pattern PATTERN`: Add custom glob patterns for sensitive key names.
+  Your own `--redact-path` and `--redact-pattern` always win: they hide booleans and
+  `existingSecret`-style names too.
 - `--no-redact`: Disable redaction to reveal plaintext values.
 
 > Automatic redaction is heuristic and should not be treated as a guarantee that every possible secret will be detected. Always review reports before sharing.

@@ -16,7 +16,7 @@ import yaml
 from yaml.nodes import MappingNode, Node, ScalarNode, SequenceNode
 
 from .analysis import REDACTED_TEXT, FileStamp
-from .engine_api import PathKey, terminal_safe
+from .engine_api import PathKey, is_secret_name, looks_like_secret, terminal_safe
 
 MAX_BYTES = 8 * 1024 * 1024
 MAX_LINES = 20000
@@ -44,9 +44,14 @@ class SourceView:
 
 
 class _Masker:
-    def __init__(self, lines: list[str], is_sensitive: Callable[[PathKey], bool]) -> None:
+    def __init__(
+        self, lines: list[str], is_sensitive: Callable[[PathKey], bool], enabled: bool = True
+    ) -> None:
         self.lines = lines
         self.is_sensitive = is_sensitive
+        # With masking on, the text alone can also show a secret: an env entry's
+        # ``value`` next to a secret ``name``, or a URL with a password.
+        self.enabled = enabled
         self.line_paths: dict[int, PathKey] = {}
         self.masked: set[int] = set()
         self.seen: set[int] = set()
@@ -83,11 +88,29 @@ class _Masker:
                 self.lines[key_line] = text[: colon + 1] + " " + REDACTED_TEXT
                 self.masked.add(key_line)
 
+    def _mask_item(self, item: ScalarNode, flow: bool) -> None:
+        """Mask a list item that is itself a secret (``- postgres://u:p@db``)."""
+        start, end = item.start_mark, item.end_mark
+        last = end.line - 1 if end.column == 0 and end.line > start.line else end.line
+        for line in range(start.line, min(last, len(self.lines) - 1) + 1):
+            text = self.lines[line]
+            col = start.column if line == start.line else len(text) - len(text.lstrip())
+            tail = text[end.column :] if (flow and line == last) else ""
+            self.lines[line] = text[:col] + REDACTED_TEXT + tail
+            self.masked.add(line)
+
     def walk(self, node: Node, path: PathKey, masked: bool = False) -> None:
         """Walk the node tree. ``masked`` is True inside an already-masked subtree so
         that only the outermost sensitive node is rewritten (offsets stay valid)."""
         if isinstance(node, MappingNode):
             flow = bool(node.flow_style)
+            env_secret = self.enabled and any(
+                isinstance(k, ScalarNode)
+                and k.value == "name"
+                and isinstance(v, ScalarNode)
+                and is_secret_name(v.value)
+                for k, v in node.value
+            )
             for key, value in node.value:
                 if not isinstance(key, ScalarNode):
                     continue
@@ -95,7 +118,12 @@ class _Masker:
                 self.note(key.start_mark.line, key_path)
                 alias = id(value) in self.seen
                 child_masked = masked
-                if not masked and self.is_sensitive(key_path):
+                by_text = (
+                    self.enabled
+                    and isinstance(value, ScalarNode)
+                    and ((env_secret and key.value == "value") or looks_like_secret(value.value))
+                )
+                if not masked and (by_text or self.is_sensitive(key_path)):
                     self._mask_span(key, value, flow, alias)
                     child_masked = True
                 if alias:
@@ -108,6 +136,13 @@ class _Masker:
                 self.note(item.start_mark.line, item_path)
                 if id(item) in self.seen:
                     continue
+                if (
+                    not masked
+                    and self.enabled
+                    and isinstance(item, ScalarNode)
+                    and looks_like_secret(item.value)
+                ):
+                    self._mask_item(item, bool(node.flow_style))
                 self.seen.add(id(item))
                 self.walk(item, item_path, masked)
 
@@ -148,7 +183,7 @@ def load_source(
         lines = lines[:MAX_LINES]
         view.truncated = True
 
-    masker = _Masker(lines, is_sensitive or (lambda _p: False))
+    masker = _Masker(lines, is_sensitive or (lambda _p: False), is_sensitive is not None)
     try:
         for document in yaml.compose_all(text, Loader=yaml.SafeLoader):
             if document is not None:

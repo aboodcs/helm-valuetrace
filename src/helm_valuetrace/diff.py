@@ -13,7 +13,13 @@ from collections.abc import Iterable
 from functools import lru_cache
 from typing import Any
 
-from .analysis.secrets import DEFAULT_SENSITIVE_PATTERNS, REDACTED, redact_value
+from .analysis.secrets import (
+    DEFAULT_SENSITIVE_PATTERNS,
+    REDACTED,
+    looks_like_secret,
+    redact_value,
+    with_context,
+)
 from .core import MISSING, ProvenanceHistory, final_assignment, flatten_values
 from .exceptions import ValueTraceError
 from .models import (
@@ -111,7 +117,7 @@ def _protected_strings(
     elif isinstance(value, list):
         for index, child in enumerate(value):
             protected.update(_protected_strings(child, patterns, cache, (*path, index)))
-    elif sensitive:
+    elif (sensitive and not isinstance(value, bool)) or looks_like_secret(value):
         if isinstance(value, str):
             if value:
                 protected.add(value)
@@ -266,6 +272,8 @@ def compare_traces(
         ):
             raise ValueTraceError("Diff selectors must be nonempty typed paths")
 
+    # An env-style entry's ``value`` is secret when its ``name`` is, on either side.
+    patterns = with_context(with_context(patterns, before), after)
     sensitivity_cache: dict[PathKey, bool] = {}
     protected = _protected_strings(before.values, patterns, sensitivity_cache) | _protected_strings(
         after.values, patterns, sensitivity_cache

@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+### Security
+
+- Redaction finds more secrets (A1): the names `passphrase`, `pwd`, `pass` (as the last word:
+  `dbPass`), `dsn`, `connectionString`, and `key` inside a TLS or certificate section
+  (`tls.key`); and, under any name, a URL with `user:password@`, a PEM private key, and
+  `Password=`/`Pwd=` in a connection string. The terminal app checks the real value too, and
+  its file view masks these from the text. `passive`, `bypass`, `compass`, `keyName` and
+  `cache.key` stay visible.
+- Env-style entries (A2): in `{name: DB_PASSWORD, value: ...}` the `value` is hidden because
+  of the `name`, in every output, in `--explain 'env[0].value'`, with `--set 'env[0].value=...'`
+  and in `diff`. `{name: LOG_LEVEL, value: info}` and `valueFrom` stay visible.
+- Booleans are never hidden (B10), and neither are names that only refer to a Secret:
+  `existingSecret`, `secretName`, `existingSecretName`, `secretKeyRef`. An explicit
+  `--redact-path` or `--redact-pattern` still hides them. A whole mapping under a secret name
+  stays hidden, keys included.
+
 ## 0.3.0rc6.dev18 (2026-12-22)
 
 - The terminal app (`valuetrace-tui`, `vt`, `helm valuetrace tui`) accepts

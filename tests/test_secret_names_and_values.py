@@ -1,0 +1,296 @@
+"""Secrets found by name, by an env entry's name and by value (A1, A2, B10).
+
+Every made-up secret contains ``CANARY``; no command may print one, on stdout or
+stderr, in any format. The names that only look like secrets stay visible.
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pytest
+
+from helm_valuetrace.analysis.secrets import (
+    REDACTED,
+    context_patterns,
+    is_sensitive,
+    looks_like_secret,
+    redact_value,
+)
+from helm_valuetrace.cli import main
+
+# Built at run time so the repository itself never holds private-key text.
+PEM = "-----BEGIN " + "RSA PRIVATE KEY-----\n  CANARY-PEM\n  -----END " + "RSA PRIVATE KEY-----"
+
+VALUES = f"""\
+db:
+  passphrase: CANARY-PHRASE
+  pwd: CANARY-PWD
+  dbPass: CANARY-PASS
+  db_pass: CANARY-PASS2
+  dsn: CANARY-DSN
+  connectionString: "Server=db;User Id=app;Password=CANARY-CS"
+  url: postgres://admin:CANARY-URL@db/app
+  anyName: "Host=db;Pwd=CANARY-PWD2"
+  existingSecret: shown-existing-secret
+  secretName: shown-secret-name
+  existingSecretName: shown-existing-secret-name
+tls:
+  key: CANARY-TLSKEY
+  crt: shown-public-cert
+pem: |
+  {PEM}
+mirrors:
+  - redis://:CANARY-LISTURL@cache:6379
+passive: shown-passive
+bypass: shown-bypass
+compass: shown-compass
+keyName: shown-keyname
+cache:
+  key: shown-cache-key
+auth:
+  enabled: true
+password: false
+env:
+  - name: DB_PASSWORD
+    value: CANARY-ENV
+  - name: LOG_LEVEL
+    value: shown-log-level
+  - name: API_TOKEN
+    valueFrom:
+      secretKeyRef:
+        name: shown-secretref-name
+        key: token
+"""
+
+OVERRIDE = """\
+env:
+  - name: DB_PASSWORD
+    value: CANARY-ENV-OVERRIDE
+  - name: LOG_LEVEL
+    value: shown-log-level
+db:
+  url: mysql://root:CANARY-URL2@db/app
+"""
+
+SHOWN = [
+    "shown-existing-secret",
+    "shown-secret-name",
+    "shown-existing-secret-name",
+    "shown-public-cert",
+    "shown-passive",
+    "shown-bypass",
+    "shown-compass",
+    "shown-keyname",
+    "shown-cache-key",
+    "shown-log-level",
+    "shown-secretref-name",
+]
+
+
+@pytest.fixture
+def chart(tmp_path: Path) -> Path:
+    root = tmp_path / "chart"
+    (root / "templates").mkdir(parents=True)
+    (root / "Chart.yaml").write_text("apiVersion: v2\nname: secrets\nversion: 1.0.0\n")
+    (root / "values.yaml").write_text(VALUES)
+    (tmp_path / "override.yaml").write_text(OVERRIDE)
+    return root
+
+
+def run(capsys, *argv: str) -> tuple[int, str]:
+    code = main(list(argv))
+    captured = capsys.readouterr()
+    return code, captured.out + captured.err
+
+
+def assert_no_canary(text: str) -> None:
+    assert "CANARY" not in text, text[text.find("CANARY") - 200 : text.find("CANARY") + 60]
+
+
+@pytest.mark.parametrize("output", ["table", "json", "yaml"])
+def test_no_secret_in_any_output_format(chart, capsys, output):
+    code, text = run(capsys, str(chart), "-f", str(chart.parent / "override.yaml"), "-o", output)
+    assert code == 0
+    assert_no_canary(text)
+    assert REDACTED in text
+
+
+def test_names_that_only_look_secret_stay_visible(chart, capsys):
+    _, text = run(capsys, str(chart), "-o", "json")
+    for shown in SHOWN:
+        assert shown in text, shown
+    rows = {row["key"]: row["value"] for row in json.loads(text)["values"]}
+    assert rows["auth.enabled"] is True  # B10: booleans are never hidden
+    assert rows["password"] is False
+
+
+@pytest.mark.parametrize(
+    "key",
+    [
+        "env[0].value",
+        "env[0]",
+        "env",
+        "db.url",
+        "db.anyName",
+        "db.connectionString",
+        "tls.key",
+        "pem",
+        "mirrors",
+        "mirrors[0]",
+        "db",
+    ],
+)
+def test_explain_hides_every_secret(chart, capsys, key):
+    code, text = run(
+        capsys, str(chart), "-f", str(chart.parent / "override.yaml"), "--explain", key
+    )
+    assert code == 0
+    assert_no_canary(text)
+
+
+def test_set_on_an_env_value_is_hidden_in_explain(chart, capsys):
+    code, text = run(
+        capsys, str(chart), "--set", "env[0].value=CANARY-SET", "--explain", "env[0].value"
+    )
+    assert code == 0
+    assert_no_canary(text)
+    code, text = run(capsys, str(chart), "--set", "env[0].value=CANARY-SET", "-o", "json")
+    assert_no_canary(text)
+
+
+def test_diff_hides_every_secret(chart, capsys):
+    override = str(chart.parent / "override.yaml")
+    for output in ("table", "json", "yaml"):
+        code, text = run(
+            capsys,
+            "diff",
+            "--before-chart",
+            str(chart),
+            "--after-chart",
+            str(chart),
+            "--after-values",
+            override,
+            "-o",
+            output,
+        )
+        assert code == 0
+        assert_no_canary(text)
+        assert "env" in text
+
+
+def test_errors_and_warnings_do_not_print_secrets(chart, capsys):
+    _, text = run(capsys, str(chart), "--explain", "db.urll")
+    assert_no_canary(text)
+    _, text = run(capsys, str(chart), "--set", "unknownKey=postgres://u:CANARY-W@h/x")
+    assert_no_canary(text)
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "passphrase",
+        "pwd",
+        "dbPwd",
+        "pass",
+        "dbPass",
+        "db_pass",
+        "dsn",
+        "DSN",
+        "connectionString",
+        "connection_string",
+        "PASSPHRASE",
+    ],
+)
+def test_new_secret_names(name):
+    assert is_sensitive(name)
+    assert redact_value("x", (name,)) == REDACTED
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "passive",
+        "bypass",
+        "compass",
+        "keyName",
+        "key",
+        "passThrough",
+        "dsnEnabled_count",
+        "existingSecret",
+        "secretName",
+        "existingSecretName",
+    ],
+)
+def test_names_that_are_not_secrets(name):
+    assert redact_value("x", (name,)) == "x"
+
+
+def test_key_is_secret_only_in_a_tls_or_certificate_section():
+    assert redact_value("x", ("tls", "key")) == REDACTED
+    assert redact_value("x", ("tls.key",)) == REDACTED
+    assert redact_value("x", ("ingress", "tls", "key")) == REDACTED
+    assert redact_value("x", ("certificate", "key")) == REDACTED
+    assert redact_value("x", ("cache", "key")) == "x"
+    assert redact_value("x", ("key",)) == "x"
+    assert redact_value("x", ("tls", "crt")) == "x"
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "postgres://admin:s3cr3t@db/x",
+        "redis://:pw@cache:6379",
+        "mongodb+srv://u:p@cluster/db",
+        "Server=db;Password=pw",
+        "Host=h;Pwd=pw",
+        "-----BEGIN " + "PRIVATE KEY-----\nabc",
+        "-----BEGIN " + "OPENSSH PRIVATE KEY-----",
+    ],
+)
+def test_secret_values_are_hidden_under_any_name(value):
+    assert looks_like_secret(value)
+    assert redact_value(value, ("anything",)) == REDACTED
+    assert redact_value({"a": [value]}, ("x",)) == {"a": [REDACTED]}
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "https://example.com/path",
+        "http://user@host/",
+        "-----BEGIN " + "CERTIFICATE-----",
+        "-----BEGIN " + "PUBLIC KEY-----",
+        "password=",
+        "a plain sentence",
+    ],
+)
+def test_ordinary_values_stay_visible(value):
+    assert not looks_like_secret(value)
+    assert redact_value(value, ("anything",)) == value
+
+
+def test_env_entry_value_follows_its_name():
+    env = [
+        {"name": "DB_PASSWORD", "value": "s"},
+        {"name": "LOG_LEVEL", "value": "info"},
+        {"name": "API_TOKEN", "valueFrom": {"secretKeyRef": {"name": "n", "key": "k"}}},
+    ]
+    assert redact_value(env, ("env",)) == [
+        {"name": "DB_PASSWORD", "value": REDACTED},
+        {"name": "LOG_LEVEL", "value": "info"},
+        {"name": "API_TOKEN", "valueFrom": {"secretKeyRef": {"name": "n", "key": "k"}}},
+    ]
+    patterns = context_patterns(((), {"env": env}))
+    assert patterns == ["ctx:env[0].value"]
+    assert redact_value("s", ("env", 0, "value"), ["*password*", *patterns]) == REDACTED
+    assert redact_value("info", ("env", 1, "value"), ["*password*", *patterns]) == "info"
+
+
+def test_booleans_are_never_hidden_but_explicit_rules_still_win():
+    assert redact_value(True, ("password",)) is True
+    assert redact_value({"enabled": False}, ("auth",)) == REDACTED  # whole mapping, keys too
+    assert redact_value(True, ("flag",), ["path:flag"]) == REDACTED
+    assert redact_value(True, ("flag",), ["*fla*"]) == REDACTED
+    assert redact_value("ref", ("existingSecret",), ["*existing*"]) == REDACTED

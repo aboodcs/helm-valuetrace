@@ -43,7 +43,10 @@ try:  # pragma: no cover - exercised implicitly by every test
     from helm_valuetrace.analysis.secrets import (
         DEFAULT_SENSITIVE_PATTERNS,
         REDACTED,
+        is_secret_name,
+        looks_like_secret,
         redact_value,
+        with_context,
     )
     from helm_valuetrace.cli_errors import SafeArgumentParser
     from helm_valuetrace.core import (
@@ -90,6 +93,9 @@ REQUIRED_FEATURES: tuple[tuple[str, str], ...] = (
     ("helm_valuetrace.core", "load_values_file"),
     ("helm_valuetrace.models", "path_text"),
     ("helm_valuetrace.analysis.secrets", "redact_value"),
+    ("helm_valuetrace.analysis.secrets", "with_context"),
+    ("helm_valuetrace.analysis.secrets", "looks_like_secret"),
+    ("helm_valuetrace.analysis.secrets", "is_secret_name"),
     ("helm_valuetrace.analysis.schema", "load_schema"),
     ("helm_valuetrace.analysis.schema", "validate_values"),
     ("helm_valuetrace.parsers.set_parser", "parse_all_set_arguments"),

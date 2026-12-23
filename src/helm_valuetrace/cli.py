@@ -18,7 +18,7 @@ from typing import Any
 import yaml
 
 from . import __version__
-from .analysis.secrets import DEFAULT_SENSITIVE_PATTERNS, redact_value
+from .analysis.secrets import DEFAULT_SENSITIVE_PATTERNS, redact_value, with_context
 from .cli_errors import COMMANDS, SafeArgumentParser, did_you_mean
 from .core import (
     ChartError,
@@ -1070,6 +1070,7 @@ def _run_with_chart_dir(
         if args.redact_patterns:
             redact_patterns.extend(args.redact_patterns)
         redact_patterns.extend("path:" + p for p in args.redact_path)
+        redact_patterns = with_context(redact_patterns, result)
 
     rows = (
         []

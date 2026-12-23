@@ -328,7 +328,7 @@ def test_keys_inside_sensitive_objects_cannot_leak_through_path_metadata():
     assert "secret-key-canary" not in repr(entry) + json.dumps(entry.to_dict())
 
 
-@pytest.mark.parametrize("value", [927481, 927481.5, True, False, None])
+@pytest.mark.parametrize("value", [927481, 927481.5, None])
 def test_sensitive_scalar_representations_are_scrubbed_from_source_labels(value):
     before = resolved({"password": value}, source=f"/tmp/{value}/values.yaml")
     after = resolved({"password": "new-canary"}, source="values.yaml")
@@ -579,3 +579,14 @@ def test_changed_overwritten_secrets_do_not_create_comparison_dimensions():
 def test_invalid_typed_selectors_are_rejected(selector):
     with pytest.raises(ValueTraceError, match="typed paths"):
         compare_traces(resolved({}), resolved({}), selected_paths=[selector])
+
+
+@pytest.mark.parametrize("value", [True, False])
+def test_booleans_under_a_secret_name_are_shown(value):
+    # B10: a boolean is a switch, never a secret (``password: true`` turns a feature on).
+    before = resolved({"password": value}, source=f"/tmp/{value}/values.yaml")
+    after = resolved({"password": not value}, source="values.yaml")
+    entry = one(before, after)
+    assert entry.before.winning_source.source == f"/tmp/{value}/values.yaml"
+    assert entry.before.value is value
+    assert entry.after.value is (not value)

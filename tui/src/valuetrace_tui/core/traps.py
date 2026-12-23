@@ -58,7 +58,9 @@ def find_traps(a: Analysis) -> list[Trap]:
         last = path[-1] if path else None
         if not isinstance(last, str):
             continue
-        if a.redaction_enabled and a.is_sensitive(path):
+        # By name, not by value: the trap quotes what was written, and under a secret
+        # name that text is the secret even when YAML turned it into a boolean.
+        if a.redaction_enabled and a.is_sensitive_name(path):
             continue
         loc = a.final_location(path)
         label, sep, num = (loc or "").rpartition(":")
