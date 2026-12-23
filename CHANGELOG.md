@@ -16,6 +16,10 @@
   key. The value is now what Helm 3 and 4 give: above 2^53 the nearest float, and a hex, octal
   or binary number beyond 64 bits stays text. A warning names the file, line and key (never the
   value); the terminal app lists it under Problems.
+- **Keys removed by `null` (B5).** `db: null` deleted a whole section and nothing said so.
+  The table has a "REMOVED BY NULL" section with the file and line, JSON and YAML have a new
+  `removed_by_null` list (existing fields unchanged), and `vt --report` lists them. Nulls in
+  the chart's own `values.yaml` are not listed.
 
 ### Changed behaviour
 

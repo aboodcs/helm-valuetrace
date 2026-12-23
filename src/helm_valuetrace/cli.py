@@ -31,7 +31,7 @@ from .core import (
     path_text,
     trace_values,
 )
-from .models import DeniedSource, PathKey
+from .models import DeniedSource, PathKey, SourceType
 from .output.safety import contributor_rows, escaped_path, terminal_safe
 from .parsers.set_parser import parse_all_set_arguments
 
@@ -652,15 +652,45 @@ def _print_table(
         if len(rows) != total
         else f"{total} final values"
     )
+    removed = _removed_rows(result)
+    if removed:
+        print("\nREMOVED BY NULL (Helm deletes a key set to null; it is not in the result)")
+        width = min(max(len(row["key"]) for row in removed), 46)
+        for row in removed:
+            print(f"{terminal_safe(row['key']).ljust(width)}  {terminal_safe(row['source'])}")
     summary = (
         f"\n{displayed}, {overridden} overridden values, "
         f"{len(result.unknown)} unknown keys, {len(result.missing)} missing reference keys"
     )
+    if removed:
+        summary += f", {len(removed)} removed by null"
     if source_policy_enabled:
         noun = "source" if len(denied_sources) == 1 else "sources"
         summary += f", {len(denied_sources)} denied {noun}"
     print(summary)
     _print_warnings(result, denied_sources)
+
+
+def _removed_rows(result: TraceResult) -> list[dict[str, Any]]:
+    """Keys removed by a user's null, with where it was written (B5)."""
+    from .core import removed_by_null
+
+    rows = []
+    for path, assignment in removed_by_null(result):
+        file = assignment.source if assignment.source_type == SourceType.VALUES_FILE else None
+        rows.append(
+            {
+                "key": path_text(path),
+                "path": list(path),
+                "escaped_key": escaped_path(path),
+                "source": assignment.location,
+                "source_type": assignment.source_type.value,
+                "file": file,
+                "line": assignment.line,
+                "column": assignment.column,
+            }
+        )
+    return rows
 
 
 def _print_structured(
@@ -681,6 +711,7 @@ def _print_structured(
         "missing": _missing_rows(result),
         "denied_sources": _denied_source_rows(denied_sources),
         "schema_errors": schema_error_rows,
+        "removed_by_null": _removed_rows(result),
     }
     if selected_paths:
         document["selected_paths"] = [path_text(path) for path in selected_paths]

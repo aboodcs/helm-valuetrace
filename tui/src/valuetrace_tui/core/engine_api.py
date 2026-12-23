@@ -54,6 +54,7 @@ try:  # pragma: no cover - exercised implicitly by every test
         final_assignment,
         flatten_values,
         load_values_file,
+        removed_by_null,
         trace_values,
     )
     from helm_valuetrace.exceptions import ChartError, ValueTraceError
@@ -90,6 +91,7 @@ class EngineStatus:
 REQUIRED_FEATURES: tuple[tuple[str, str], ...] = (
     ("helm_valuetrace.core", "trace_values"),
     ("helm_valuetrace.core", "final_assignment"),
+    ("helm_valuetrace.core", "removed_by_null"),
     ("helm_valuetrace.core", "flatten_values"),
     ("helm_valuetrace.core", "load_values_file"),
     ("helm_valuetrace.models", "path_text"),

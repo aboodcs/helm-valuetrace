@@ -989,3 +989,32 @@ def final_assignment(path: PathKey, history: dict[PathKey, list[Assignment]]) ->
         if history.get(parent):
             return history[parent][-1]
     return None
+
+
+def removed_by_null(result: TraceResult) -> list[tuple[PathKey, Assignment]]:
+    """Keys a user's ``null`` removed (``db: null`` in a values file or ``--set db=null``).
+
+    Returns the top-most removed paths with the assignment that removed them, sorted
+    by path. Nulls in chart defaults are not listed: they remove nothing the user set.
+    """
+    removed: dict[PathKey, Assignment] = {}
+    for path, assignments in result.history.items():
+        if not path or not assignments:
+            continue
+        last = assignments[-1]
+        if last.value is not None or last.source_type in (
+            SourceType.DEFAULT,
+            SourceType.DEPENDENCY,
+        ):
+            continue
+        if _path_exists(result.values, path):
+            continue
+        removed[path] = last
+    return sorted(
+        (
+            (path, assignment)
+            for path, assignment in removed.items()
+            if not any(path[:i] in removed for i in range(1, len(path)))
+        ),
+        key=lambda item: path_text(item[0]),
+    )

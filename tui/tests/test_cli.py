@@ -224,3 +224,19 @@ def test_closed_pipe_ends_quietly(tmp_path, extra):
     process.stdout.close()
     error = process.stderr.read().decode()
     assert (process.wait(timeout=300), error) == (141, "")
+
+
+def test_report_lists_keys_removed_by_null(tmp_path, capsys):
+    # B5: a file with ``db: null`` deleted a section and the report said "0 problems".
+    chart = tmp_path / "c"
+    (chart / "templates").mkdir(parents=True)
+    (chart / "Chart.yaml").write_text("apiVersion: v2\nname: c\nversion: 1.0.0\n")
+    (chart / "values.yaml").write_text("db:\n  host: x\nkeep: 1\n")
+    (tmp_path / "o.yaml").write_text("db: null\n")
+    assert cli.main([str(chart), "-f", str(tmp_path / "o.yaml"), "--report"]) == 0
+    out = capsys.readouterr().out
+    assert "Removed by null" in out
+    assert any(
+        line.split()[:1] == ["db"] and line.endswith("o.yaml:1") for line in out.splitlines()
+    )
+    assert "1 values, 1 removed by null, 0 problem(s)" in out

@@ -138,10 +138,12 @@ def _find_chart_here() -> Path | None:
 
 def _report(options, fail_on: str | None) -> int:
     """Non-interactive report: same engine, same redaction, plain text."""
+    from .core import engine_api as eng
     from .core import plain
     from .core.analysis import AnalysisError, run_analysis
     from .core.config import AnalysisRequest
     from .core.diagnostics import build_diagnostics
+    from .core.engine_api import path_text
     from .ui.text import clip
 
     if options.chart is None:
@@ -176,9 +178,16 @@ def _report(options, fail_on: str | None) -> int:
         print(
             f"{flag} " + "  ".join(c.ljust(w) for c, w in zip(line, widths, strict=True)).rstrip()
         )
+    removed = eng.removed_by_null(a.result)
+    if removed:
+        print("\nRemoved by null (Helm deletes a key set to null; it is not in the result):")
+        width = max(len(path_text(path)) for path, _ in removed)
+        for path, assignment in removed:
+            print(f"  {path_text(path).ljust(width)}  {a.short_location(assignment.location)}")
     found = [d for d in build_diagnostics(a) if d.severity in ("error", "warning")]
     print()
-    print(f"{len(rows)} values, {len(found)} problem(s)")
+    removed_text = f", {len(removed)} removed by null" if removed else ""
+    print(f"{len(rows)} values{removed_text}, {len(found)} problem(s)")
     for d in found:
         print(f"  [{d.severity}] {d.title}")
         print(f"      {d.detail}")

@@ -22,7 +22,8 @@ helm-valuetrace . -f prod.yaml --strict-unknown           # exit status 2 on unk
 | Version-like number | `version: 1.10` | YAML reads it as `1.1` |
 | Integer above 2^53 | `id: 12345678901234567890` | Helm rounds it to a float (`1.2345678901234567e+19`) |
 | Type changed between files | `"3"` over `3` | often breaks the schema or a template |
-| Schema errors, explicit `null`, denied files | | shown with the reason |
+| Schema errors, denied files | | shown with the reason |
+| Key removed by `null` | `db: null` | Helm deletes `db` and everything under it; listed under "Removed by null" with the file and line, not counted as a problem |
 
 The engine has the same checks as options: `--strict-unknown`, `--strict-schema`,
 `--strict-reference`, `--deny-source PATTERN` and `--deny-cli-overrides` (exit status 2).
