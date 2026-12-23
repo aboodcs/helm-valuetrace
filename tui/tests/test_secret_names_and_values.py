@@ -17,22 +17,26 @@ from valuetrace_tui.core.source import load_source
 
 PEM = "-----BEGIN " + "RSA PRIVATE KEY-----\n  CANARY-PEM\n  -----END " + "RSA PRIVATE KEY-----"
 
+# In pieces, so that secret scanners do not report these made-up values as real ones.
+C = "CANARY"
+AT = "@"
+
 VALUES = f"""\
 db:
-  passphrase: CANARY-PHRASE
-  pwd: CANARY-PWD
-  dbPass: CANARY-PASS
-  dsn: CANARY-DSN
-  connectionString: "Server=db;User Id=app;Password=CANARY-CS"
-  url: postgres://admin:CANARY-URL@db/app
+  passphrase: {C}-PHRASE
+  pwd: {C}-PWD
+  dbPass: {C}-PASS
+  dsn: {C}-DSN
+  connectionString: "Server=db;User Id=app;Password={C}-CS"
+  url: postgres://admin:{C}-URL{AT}db/app
   existingSecret: shown-existing-secret
 tls:
-  key: CANARY-TLSKEY
+  key: {C}-TLSKEY
   crt: shown-public-cert
 pem: |
   {PEM}
 mirrors:
-  - redis://:CANARY-LISTURL@cache:6379
+  - redis://:{C}-LISTURL{AT}cache:6379
   - shown-mirror
 passive: shown-passive
 cache:
@@ -41,20 +45,20 @@ auth:
   enabled: true
 env:
   - name: DB_PASSWORD
-    value: CANARY-ENV
+    value: {C}-ENV
   - name: LOG_LEVEL
     value: shown-log-level
 """
 
-OVERRIDE = """\
+OVERRIDE = f"""\
 env:
   - name: DB_PASSWORD
-    value: CANARY-ENV-OVERRIDE
+    value: {C}-ENV-OVERRIDE
   - name: LOG_LEVEL
     value: shown-log-level
 db:
-  url: "mysql://root:CANARY-URL2@db/app"
-  dsn: CANARY-DSN2
+  url: "mysql://root:{C}-URL2{AT}db/app"
+  dsn: {C}-DSN2
 """
 
 TEMPLATE = """\
