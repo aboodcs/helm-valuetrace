@@ -49,10 +49,10 @@ CI runs every test on Linux with Python 3.10 to 3.14 and Helm 3.21.4 and 4.3.0. 
 historical rc1 pilot kit has its own [beginner quick-start](pilot/START-HERE.md) and
 [compatibility matrix](pilot-compatibility.md).
 
-### Python wheel (console CLI)
+### Python wheel (`helm-valuetrace` and `vt`)
 
-Use a new virtual environment and an offline wheelhouse containing the declared
-runtime dependencies (PyYAML, jsonschema, referencing and their dependencies):
+The wheel holds both programs. Use a new virtual environment and an offline wheelhouse containing the declared
+runtime dependencies (PyYAML, jsonschema, referencing, textual and their dependencies):
 
 ```bash
 python3 -m venv /tmp/valuetrace-pilot
@@ -60,6 +60,7 @@ python3 -m venv /tmp/valuetrace-pilot
   --find-links /absolute/path/to/wheelhouse /absolute/path/to/helm_valuetrace-0.3.0rc7-py3-none-any.whl
 /tmp/valuetrace-pilot/bin/python -m pip check
 /tmp/valuetrace-pilot/bin/helm-valuetrace --help
+/tmp/valuetrace-pilot/bin/vt --check
 ```
 
 No editable install or `PYTHONPATH` is required. Offline wheels must match the
@@ -407,16 +408,17 @@ If missing, reinstall using `./install-local.sh`. With Helm 4, a Git source need
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -e '.[dev]'
-pytest
-ruff check .
-ruff format --check .
+pytest                      # the engine
+(cd tui && pytest)          # the terminal app
+ruff check src tests tui scripts
+ruff format --check src tests tui scripts
 ```
 
 ---
 
 ## Contributing
 
-Issues and pull requests are welcome on [GitHub](https://github.com/aboodcs/helm-valuetrace). Please ensure changes include tests and pass `ruff check .`.
+Issues and pull requests are welcome on [GitHub](https://github.com/aboodcs/helm-valuetrace). Please ensure changes include tests and pass the checks above (see [CONTRIBUTING.md](../CONTRIBUTING.md)).
 
 ---
 
