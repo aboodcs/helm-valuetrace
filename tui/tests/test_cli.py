@@ -200,3 +200,27 @@ def test_options_that_would_be_ignored_are_refused(argv, message, capsys):
     assert cli.main([str(DEMO / "chart"), *argv]) == 1
     captured = capsys.readouterr()
     assert message in captured.err and captured.out == ""
+
+
+@pytest.mark.parametrize("extra", [["--report"], ["--usage"]])
+def test_closed_pipe_ends_quietly(tmp_path, extra):
+    # B1: ``vt CHART --report | head -1`` printed a traceback.
+    import os
+
+    chart = tmp_path / "c"
+    (chart / "templates").mkdir(parents=True)
+    (chart / "Chart.yaml").write_text("apiVersion: v2\nname: c\nversion: 1.0.0\n")
+    (chart / "values.yaml").write_text("".join(f"k{i}: v{i}\n" for i in range(4000)))
+    (chart / "templates" / "cm.yaml").write_text(
+        "apiVersion: v1\nkind: ConfigMap\nmetadata: {name: x}\ndata: {a: {{ .Values.k1 }}}\n"
+    )
+    process = subprocess.Popen(
+        [sys.executable, "-m", "valuetrace_tui", str(chart), *extra],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        env=dict(os.environ),
+    )
+    process.stdout.readline()
+    process.stdout.close()
+    error = process.stderr.read().decode()
+    assert (process.wait(timeout=300), error) == (141, "")

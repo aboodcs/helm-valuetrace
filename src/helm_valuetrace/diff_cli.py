@@ -311,6 +311,8 @@ def main(argv: list[str]) -> int:
     except ValueTraceError as exc:
         print("Error: " + str(exc), file=sys.stderr)
         return 1
+    except BrokenPipeError:
+        raise  # the reader stopped early; the entry point ends quietly
     except Exception:
         print("Internal error: diff failed (details suppressed to protect values)", file=sys.stderr)
         return 4

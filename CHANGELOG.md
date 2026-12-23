@@ -8,6 +8,10 @@
   `impact`, `diagnose`, `whynot`, `autopsy`) rendered in `default`, because Helm keeps
   `-n/--namespace` and passes only `HELM_NAMESPACE`. As a plugin, that is now the default
   namespace; an explicit `--namespace` still wins.
+- **Closed pipes (B1).** `helm-valuetrace CHART | head -1` printed
+  `LOCAL_DEPENDENCY_LAYOUT_UNSUPPORTED` (status 3), `diff` printed "Internal error" (status 4)
+  and `vt` a traceback. Every command now stops quietly with status 141. The chart-input
+  error handling covers only reading the inputs.
 
 ### Changed behaviour
 

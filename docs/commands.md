@@ -59,7 +59,9 @@ runtime behavior remain outside the supported offline evidence boundary.
 | whynot | witness/already satisfied | no witness in bounded set | inconclusive/export failed |
 | autopsy | 1-minimal/no regression | reduced, minimality unproven | inconclusive/not reproduced |
 
-All commands use 1 for usage/input errors and 4 for internal failure. A missing
+All commands use 1 for usage/input errors and 4 for internal failure. When the reader
+closes the output early (`helm-valuetrace CHART | head -1`), a command stops quietly
+with status 141, the shell's status for a closed pipe. A missing
 `-f/--values` file is an input error (exit 1, `Values file not found: PATH`), not a
 chart/dependency error. Findings
 are advisory; complete diagnose results exit 0 even with warnings. JSON includes

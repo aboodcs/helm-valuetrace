@@ -11,7 +11,7 @@ import sys
 import tempfile
 import textwrap
 from collections.abc import Callable, Iterator
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 from pathlib import Path
 from typing import Any
 
@@ -965,19 +965,22 @@ def _captured_chart_inputs(
             raise ValueTraceError(f"Values file not found: {path}. Check the path after -f")
         if not os.access(path, os.R_OK):
             raise ValueTraceError(f"Cannot read {path}: permission denied. Try: chmod u+r {path}")
+    stack = ExitStack()
     try:
         # User-selected values files retain their explicit-input semantics,
         # including canonicalized links, independently of chart selection.
         selected = tuple(p.resolve() for p in args.values)
-        with capture_inputs(
-            chart,
-            (selected,),
-            ExecutionLimits(),
-            apply_helmignore=not archive,
-            allow_packages=not getattr(args, "local_dependencies", False),
-        ) as inputs:
-            yield inputs.chart, inputs.configurations[0]
+        inputs = stack.enter_context(
+            capture_inputs(
+                chart,
+                (selected,),
+                ExecutionLimits(),
+                apply_helmignore=not archive,
+                allow_packages=not getattr(args, "local_dependencies", False),
+            )
+        )
     except RenderFailure as error:
+        stack.close()
         if (
             not getattr(args, "local_dependencies", False)
             and str(error) in ("UNSUPPORTED_INPUT_SYMLINK", "UNSUPPORTED_INPUT_FILE")
@@ -991,7 +994,12 @@ def _captured_chart_inputs(
             "patterns; explicit values files are selected separately."
         ) from None
     except OSError:
+        # Only reading the inputs: an error while the caller works (such as a closed
+        # pipe while printing) is not a chart layout problem.
+        stack.close()
         raise LocalDependencyError("LOCAL_DEPENDENCY_LAYOUT_UNSUPPORTED") from None
+    with stack:
+        yield inputs.chart, inputs.configurations[0]
 
 
 def _resolve_with_chart_dir(
@@ -1420,6 +1428,12 @@ def parse_cli_args(
 
 
 def main(argv: list[str] | None = None) -> int:
+    from .console import run_main
+
+    return run_main(_main, argv)
+
+
+def _main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     try:
         arguments = list(sys.argv[1:] if argv is None else argv)
@@ -1455,6 +1469,8 @@ def main(argv: list[str] | None = None) -> int:
     except ValueTraceError as exc:
         print(terminal_safe(f"Error: {exc}"), file=sys.stderr)
         return 1
+    except BrokenPipeError:
+        raise  # the reader stopped early; main() ends quietly
     except Exception:
         print(
             "Internal error: analysis failed (details suppressed to protect values)",

@@ -330,6 +330,12 @@ def _option_conflict(args) -> str | None:
 
 
 def main(argv: list[str] | None = None) -> int:
+    from helm_valuetrace.console import run_main
+
+    return run_main(_main, argv)
+
+
+def _main(argv: list[str] | None = None) -> int:
     status = engine_api.check_engine()
     try:
         args = build_parser().parse_args(argv)
