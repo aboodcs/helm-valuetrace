@@ -1,8 +1,7 @@
 # Threat model
 
 What could go wrong when you run Helm ValueTrace, and what stops it. Every "checked" line
-was run against version 0.3.0rc6.dev18 with the fixes listed under "Unreleased" in
-CHANGELOG.md / valuetrace-tui 0.2.0a3, with Helm 3.21.4 and 4.3.0.
+was run against version 0.3.0rc7 / valuetrace-tui 0.2.0a4, with Helm 3.21.4 and 4.3.0.
 
 ## What we protect
 

@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.0rc7 (not released yet; valuetrace-tui 0.2.0a4)
 
 ### Fixed
 - **`vt --where` on a key removed by null (C8).** It said "No value named" and exited 1. It now

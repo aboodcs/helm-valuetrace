@@ -2,7 +2,7 @@
 
 > Trace exactly where every Helm value came from.
 
-[![Version](https://img.shields.io/badge/version-v0.3.0rc6.dev18-2563eb.svg)](https://github.com/aboodcs/helm-valuetrace/releases)
+[![Version](https://img.shields.io/badge/version-v0.3.0rc7-2563eb.svg)](https://github.com/aboodcs/helm-valuetrace/releases)
 [![Helm](https://img.shields.io/badge/Helm-3%20%7C%204-0f1689.svg?logo=helm)](https://helm.sh/)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776ab.svg?logo=python&logoColor=white)](https://www.python.org/)
 [![License](https://img.shields.io/badge/license-MIT-16a34a.svg)](../LICENSE)
@@ -38,7 +38,7 @@ Helm values arrive from chart `values.yaml` defaults, multiple environment `-f` 
 
 ## Installation
 
-The current version is **0.3.0rc6.dev18**, a preview (Helm plugin `0.3.0-rc.6.dev18`;
+The current version is **0.3.0rc7**, a preview (Helm plugin `0.3.0-rc.7`;
 see [version identity](versioning.md)). V3 is the product generation, not a semantic
 version 3.0 release. The everyday installs (pipx, pip, the Helm plugin) are in the
 [README](../README.md#install). This section installs from built artifacts instead, for
@@ -57,7 +57,7 @@ runtime dependencies (PyYAML, jsonschema, referencing and their dependencies):
 ```bash
 python3 -m venv /tmp/valuetrace-pilot
 /tmp/valuetrace-pilot/bin/python -m pip install --no-index \
-  --find-links /absolute/path/to/wheelhouse /absolute/path/to/helm_valuetrace-0.3.0rc6.dev18-py3-none-any.whl
+  --find-links /absolute/path/to/wheelhouse /absolute/path/to/helm_valuetrace-0.3.0rc7-py3-none-any.whl
 /tmp/valuetrace-pilot/bin/python -m pip check
 /tmp/valuetrace-pilot/bin/helm-valuetrace --help
 ```
@@ -78,7 +78,7 @@ export HELM_CACHE_HOME=/tmp/valuetrace-pilot-helm/cache
 export HELM_PLUGINS="$HELM_DATA_HOME/plugins"
 export PIP_NO_INDEX=1
 export PIP_FIND_LINKS=/absolute/path/to/wheelhouse
-helm plugin install /absolute/path/to/extracted/helm_valuetrace-0.3.0rc6.dev18
+helm plugin install /absolute/path/to/extracted/helm_valuetrace-0.3.0rc7
 helm valuetrace --help
 # After the pilot:
 helm plugin uninstall valuetrace

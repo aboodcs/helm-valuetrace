@@ -1,6 +1,6 @@
 [project]
 name = "valuetrace-tui"
-version = "0.2.0a3"
+version = "0.2.0a4"
 description = "Terminal UI for Helm ValueTrace: trace how every Helm value reaches its final state"
 readme = "README.md"
 license = "MIT"
