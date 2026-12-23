@@ -3,7 +3,7 @@
 <rect width="100%" height="100%" rx="8" fill="#16191f"/>
 <rect width="100%" height="36" rx="8" fill="#20242c"/>
 <text x="12" y="16" font-family="sans-serif" font-size="12" fill="#c9ced8">$ valuetrace-tui . -f prod.yaml --usage --no-session</text>
-<text x="12" y="30" font-family="sans-serif" font-size="10" fill="#858b98">real output of Helm ValueTrace 0.3.0rc6.dev15, valuetrace-tui 0.2.0a3 (commit fe09453), Helm v4.3.0+gbec5b06</text>
+<text x="12" y="30" font-family="sans-serif" font-size="10" fill="#858b98">real output of Helm ValueTrace 0.3.0rc7, valuetrace-tui 0.2.0a4 (commit 6ea0d9d), Helm v4.3.0+gbec5b06</text>
 <g font-family="DejaVu Sans Mono,Menlo,Consolas,monospace" font-size="14" >
 <text x="12.0" y="55" fill="#d6d9e0" textLength="50.4" lengthAdjust="spacingAndGlyphs">Chart:</text>
 <text x="70.8" y="55" fill="#d6d9e0" textLength="33.6" lengthAdjust="spacingAndGlyphs">shop</text>
@@ -85,21 +85,26 @@
 <text x="650.4" y="259" fill="#d6d9e0" textLength="33.6" lengthAdjust="spacingAndGlyphs">with</text>
 <text x="692.4" y="259" fill="#d6d9e0" textLength="33.6" lengthAdjust="spacingAndGlyphs">this</text>
 <text x="734.4" y="259" fill="#d6d9e0" textLength="42.0" lengthAdjust="spacingAndGlyphs">value</text>
-<text x="12.0" y="293" fill="#d6d9e0" textLength="8.4" lengthAdjust="spacingAndGlyphs">7</text>
-<text x="28.8" y="293" fill="#d6d9e0" textLength="42.0" lengthAdjust="spacingAndGlyphs">used,</text>
-<text x="79.2" y="293" fill="#d6d9e0" textLength="8.4" lengthAdjust="spacingAndGlyphs">0</text>
-<text x="96.0" y="293" fill="#d6d9e0" textLength="33.6" lengthAdjust="spacingAndGlyphs">only</text>
-<text x="138.0" y="293" fill="#d6d9e0" textLength="42.0" lengthAdjust="spacingAndGlyphs">under</text>
-<text x="188.4" y="293" fill="#d6d9e0" textLength="8.4" lengthAdjust="spacingAndGlyphs">a</text>
-<text x="205.2" y="293" fill="#d6d9e0" textLength="84.0" lengthAdjust="spacingAndGlyphs">condition,</text>
-<text x="297.6" y="293" fill="#d6d9e0" textLength="8.4" lengthAdjust="spacingAndGlyphs">3</text>
-<text x="314.4" y="293" fill="#d6d9e0" textLength="25.2" lengthAdjust="spacingAndGlyphs">not</text>
-<text x="348.0" y="293" fill="#d6d9e0" textLength="42.0" lengthAdjust="spacingAndGlyphs">seen,</text>
-<text x="398.4" y="293" fill="#d6d9e0" textLength="8.4" lengthAdjust="spacingAndGlyphs">0</text>
-<text x="415.2" y="293" fill="#d6d9e0" textLength="25.2" lengthAdjust="spacingAndGlyphs">not</text>
-<text x="448.8" y="293" fill="#d6d9e0" textLength="50.4" lengthAdjust="spacingAndGlyphs">tested</text>
-<text x="507.6" y="293" fill="#d6d9e0" textLength="16.8" lengthAdjust="spacingAndGlyphs">(6</text>
-<text x="532.8" y="293" fill="#d6d9e0" textLength="75.6" lengthAdjust="spacingAndGlyphs">renders).</text>
+<text x="12.0" y="293" fill="#d6d9e0" textLength="16.8" lengthAdjust="spacingAndGlyphs">10</text>
+<text x="37.2" y="293" fill="#d6d9e0" textLength="58.8" lengthAdjust="spacingAndGlyphs">values:</text>
+<text x="104.4" y="293" fill="#d6d9e0" textLength="8.4" lengthAdjust="spacingAndGlyphs">7</text>
+<text x="121.2" y="293" fill="#d6d9e0" textLength="42.0" lengthAdjust="spacingAndGlyphs">used,</text>
+<text x="171.6" y="293" fill="#d6d9e0" textLength="8.4" lengthAdjust="spacingAndGlyphs">0</text>
+<text x="188.4" y="293" fill="#d6d9e0" textLength="33.6" lengthAdjust="spacingAndGlyphs">only</text>
+<text x="230.4" y="293" fill="#d6d9e0" textLength="42.0" lengthAdjust="spacingAndGlyphs">under</text>
+<text x="280.8" y="293" fill="#d6d9e0" textLength="8.4" lengthAdjust="spacingAndGlyphs">a</text>
+<text x="297.6" y="293" fill="#d6d9e0" textLength="84.0" lengthAdjust="spacingAndGlyphs">condition,</text>
+<text x="390.0" y="293" fill="#d6d9e0" textLength="8.4" lengthAdjust="spacingAndGlyphs">3</text>
+<text x="406.8" y="293" fill="#d6d9e0" textLength="25.2" lengthAdjust="spacingAndGlyphs">not</text>
+<text x="440.4" y="293" fill="#d6d9e0" textLength="42.0" lengthAdjust="spacingAndGlyphs">seen,</text>
+<text x="490.8" y="293" fill="#d6d9e0" textLength="8.4" lengthAdjust="spacingAndGlyphs">0</text>
+<text x="507.6" y="293" fill="#d6d9e0" textLength="25.2" lengthAdjust="spacingAndGlyphs">not</text>
+<text x="541.2" y="293" fill="#d6d9e0" textLength="42.0" lengthAdjust="spacingAndGlyphs">sure,</text>
+<text x="591.6" y="293" fill="#d6d9e0" textLength="8.4" lengthAdjust="spacingAndGlyphs">0</text>
+<text x="608.4" y="293" fill="#d6d9e0" textLength="25.2" lengthAdjust="spacingAndGlyphs">not</text>
+<text x="642.0" y="293" fill="#d6d9e0" textLength="50.4" lengthAdjust="spacingAndGlyphs">tested</text>
+<text x="700.8" y="293" fill="#d6d9e0" textLength="16.8" lengthAdjust="spacingAndGlyphs">(6</text>
+<text x="726.0" y="293" fill="#d6d9e0" textLength="75.6" lengthAdjust="spacingAndGlyphs">renders).</text>
 <text x="12.0" y="310" fill="#d6d9e0" textLength="25.2" lengthAdjust="spacingAndGlyphs">NOT</text>
 <text x="45.6" y="310" fill="#d6d9e0" textLength="33.6" lengthAdjust="spacingAndGlyphs">SEEN</text>
 <text x="87.6" y="310" fill="#d6d9e0" textLength="42.0" lengthAdjust="spacingAndGlyphs">means</text>
