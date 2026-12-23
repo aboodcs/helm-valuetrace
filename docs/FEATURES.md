@@ -44,6 +44,7 @@ for the terminal UI, in `tui/tests/test_every_flag.py`.
 | `--explain` | Explain one effective value and its history | `test_option[trace --explain]` | works |
 | `--redact-path` | Redact this exact report path and its descendants; repeatable | `test_option[trace --redact-path]` | works |
 | `-o, --output table\|json\|yaml` | Report format: table, json, or yaml (default: table) | `test_option[trace --output]` | works |
+| `--wide` | Table: show values and sources in full (key names are never shortened) | `test_option[trace --wide]` | works |
 | `--only-overridden` | Display only keys that were assigned at least twice | `test_option[trace --only-overridden]` | works |
 | `--path` | Display this final path and its descendants; repeatable. Use Helm escaping for literal dots and list indexes | `test_option[trace --path]` | works |
 | `--no-redact` | Disable automatic redaction of sensitive values (passwords, tokens, etc.) | `test_option[trace --no-redact]` | works |
@@ -234,6 +235,10 @@ for the terminal UI, in `tui/tests/test_every_flag.py`.
 | `--redact-path` | also hide this exact key; repeatable | `test_option[--redact-path]` | works |
 | `--no-redact` | show sensitive values (a warning stays visible) | `test_option[--no-redact]` | works |
 | `--helm-major-version, --helm-major 3\|4` | follow the rules of Helm 3 or 4 (same option as helm-valuetrace); default: the version of HELM_BIN, else of helm on PATH | `test_option[--helm-major-version]` | works |
+| `--release-name` | release name (default: vt-probe) | `test_option[--release-name]` | works |
+| `-n, --namespace` | namespace (default: Helm's, HELM_NAMESPACE or default) | `test_option[--namespace]` | works |
+| `--kube-version` | Kubernetes version the chart sees (default: Helm's) | `test_option[--kube-version]` | works |
+| `--api-versions` | extra Kubernetes API the chart sees (.Capabilities.APIVersions); repeatable | `test_option[--api-versions]` | works |
 | `--analyze` | analyze immediately when CHART is given | `test_option[--analyze]` | works |
 | `--report` | print a plain-text report (values, who set them, problems) and exit; no terminal UI | `test_option[--report]` | works |
 | `--fail-on error\|warning` | with --report: exit with status 2 if a problem of this level (or worse) is found | `test_option[--fail-on]` | works |

@@ -265,6 +265,11 @@ def build_parser() -> argparse.ArgumentParser:
         help="Report format: table, json, or yaml (default: table)",
     )
     output.add_argument(
+        "--wide",
+        action="store_true",
+        help="Table: show values and sources in full (key names are never shortened)",
+    )
+    output.add_argument(
         "--only-overridden",
         action="store_true",
         help="Display only keys that were assigned at least twice",
@@ -614,8 +619,12 @@ def _print_table(
     result: TraceResult,
     denied_sources: list[DeniedSource],
     source_policy_enabled: bool,
+    wide: bool = False,
 ) -> None:
     headers = ("KEY", "FINAL VALUE", "SOURCE", "ASSIGNMENTS")
+    # C3: a key name is never shortened (it is what you search for and copy); values and
+    # sources are, unless --wide.
+    limits = (None, None, None, None) if wide else (None, 36, 44, 11)
     rendered = [
         (
             terminal_safe(row["key"]),
@@ -628,7 +637,9 @@ def _print_table(
     widths = [len(header) for header in headers]
     for row in rendered:
         for index, cell in enumerate(row):
-            widths[index] = min(max(widths[index], len(cell)), (46, 36, 44, 11)[index])
+            widest = max(widths[index], len(cell))
+            limit = limits[index]
+            widths[index] = widest if limit is None else min(widest, limit)
 
     def clipped(cell: str, width: int, keep_end: bool = False) -> str:
         if len(cell) <= width:
@@ -658,7 +669,7 @@ def _print_table(
     removed = _removed_rows(result)
     if removed:
         print("\nREMOVED BY NULL (Helm deletes a key set to null; it is not in the result)")
-        width = min(max(len(row["key"]) for row in removed), 46)
+        width = max(len(row["key"]) for row in removed)
         for row in removed:
             print(f"{terminal_safe(row['key']).ljust(width)}  {terminal_safe(row['source'])}")
     summary = (
@@ -1145,6 +1156,7 @@ def _run_with_chart_dir(
             result,
             denied_sources,
             source_policy_enabled=bool(args.deny_source or args.deny_cli_overrides),
+            wide=getattr(args, "wide", False),
         )
     else:
         template_diagnostics = None

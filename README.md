@@ -280,6 +280,7 @@ into what a values change does. See [docs/advanced.md](https://github.com/aboodc
 | --- | --- |
 | Find who set a value, and what it replaced | `helm-valuetrace CHART -f values-prod.yaml --explain image.tag` |
 | See only the values that were overridden | `helm-valuetrace CHART -f values-prod.yaml --only-overridden` |
+| See long values in full (key names are never shortened) | `helm-valuetrace CHART --wide` |
 | Catch a typo such as `imaage` before deploying | `helm-valuetrace CHART -f values-prod.yaml --strict-unknown` |
 | Block `--set` overrides in CI | `helm-valuetrace CHART -f values-prod.yaml --deny-cli-overrides` |
 | Find values that change nothing in the chart | `vt CHART -f values-prod.yaml --usage` |

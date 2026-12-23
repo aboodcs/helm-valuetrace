@@ -136,6 +136,12 @@ def _trace() -> list[Case]:
         row("--no-redact", "app --no-redact", "CANARY-1"),
         row("--output", "app -o json", r'"values": \['),
         row("--only-overridden", "app -f port.yaml --only-overridden", r"\A(?!.*unused)"),
+        row(
+            "--wide",
+            "app --set name=wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww --wide",
+            "w{60}",
+            without="app --set name=wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww",
+        ),
         row("--path", "app --path port", r"\A(?!.*unused)"),
         row("--template-analysis", "app --template-analysis", "(?i)template"),
         row("--experimental-subcharts", "app --experimental-subcharts", "Subcharts found"),

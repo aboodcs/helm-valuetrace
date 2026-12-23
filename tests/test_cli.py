@@ -325,3 +325,23 @@ def test_values_folder_is_named_as_a_folder(tmp_path, capsys):
     err = capsys.readouterr().err
     assert f"{chart / 'templates'} is a folder; -f needs a values file" in err
     assert "Unsafe" not in err
+
+
+def test_table_never_shortens_key_names_and_wide_shows_values(tmp_path, capsys):
+    # C3: names were cut at 46 characters; values only with --wide.
+    from helm_valuetrace.cli import main
+
+    chart = tmp_path / "c"
+    (chart / "templates").mkdir(parents=True)
+    (chart / "Chart.yaml").write_text("apiVersion: v2\nname: c\nversion: 1.0.0\n")
+    long_key = "controller.admissionWebhooks.patchWebhookJob.securityContext.allowPrivilege"
+    parts = long_key.split(".")
+    text = "".join(f"{'  ' * i}{part}:\n" for i, part in enumerate(parts[:-1]))
+    text += f"{'  ' * (len(parts) - 1)}{parts[-1]}: false\nshort: {'v' * 80}\n"
+    (chart / "values.yaml").write_text(text)
+    assert main([str(chart)]) == 0
+    out = capsys.readouterr().out
+    assert long_key in out and "v" * 80 not in out
+    assert main([str(chart), "--wide"]) == 0
+    out = capsys.readouterr().out
+    assert long_key in out and "v" * 80 in out

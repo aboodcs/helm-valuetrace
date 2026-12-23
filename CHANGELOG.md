@@ -3,6 +3,8 @@
 ## Unreleased
 
 ### Fixed
+- **Full key names in the table (C3).** The table cut key names at 46 characters; it never cuts
+  them now. New `--wide` shows values and sources in full too.
 - **Documented: an empty list-item value at the end of `--set` (C1).** Helm drops
   `--set 'c[1].x='`; ValueTrace keeps it, on purpose. See "CLI Overrides" in
   docs/engine-cli.md.
