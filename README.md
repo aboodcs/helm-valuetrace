@@ -63,17 +63,18 @@ You need **Python 3.10 or newer** on **Linux** (macOS should work but is not tes
 Everything else works without Helm, and then follows Helm 3 rules unless you pass
 `--helm-major-version 4`.
 
-**Option 1: the command-line tool from PyPI.** The quickest start:
+**Option 1: from PyPI.** The quickest start. One install gives you both programs:
 
 ```bash
 pip install helm-valuetrace
-helm-valuetrace CHART -f values-prod.yaml      # where each value comes from
+helm-valuetrace CHART -f values-prod.yaml      # commands: where each value comes from
+vt CHART -f values-prod.yaml                   # the terminal app, full screen (Ctrl+Q quits)
 ```
 
-`pip install helm-valuetrace` installs only the `helm-valuetrace` command. The terminal app and
-its `vt` shortcut are not on PyPI yet: they come with the Helm plugin (option 4), or from GitHub
-(options 2 and 3). Once `valuetrace-tui` is published, `pip install "helm-valuetrace[tui]"`
-installs both.
+This is new in 0.3.0rc7; older versions on PyPI have only `helm-valuetrace`. `valuetrace-tui`
+is the long name of `vt`. VirusTotal's command-line tool is also called `vt`: if you use it, install
+ValueTrace in its own virtual environment, so that it does not take that name, and run
+`valuetrace-tui`.
 
 **Option 2: clone and install.** Recommended for the walkthrough, because it includes the demo
 chart used below.
@@ -82,15 +83,13 @@ chart used below.
 git clone https://github.com/aboodcs/helm-valuetrace.git
 cd helm-valuetrace
 python3 -m venv .venv && . .venv/bin/activate
-pip install . ./tui
+pip install .
 ```
 
 **Option 3: install the commands for your user with [pipx](https://pipx.pypa.io).** No clone needed.
 
 ```bash
 pipx install "helm-valuetrace @ git+https://github.com/aboodcs/helm-valuetrace.git"
-pipx inject --include-apps helm-valuetrace \
-  "valuetrace-tui @ git+https://github.com/aboodcs/helm-valuetrace.git#subdirectory=tui"
 ```
 
 **Option 4: as a Helm plugin** (`helm valuetrace ...`), from a clone. It brings its own copy
@@ -123,7 +122,7 @@ Check the install:
 
 | You installed | Check with |
 | --- | --- |
-| Option 1, pip | `helm-valuetrace --version` |
+| Option 1, pip | `helm-valuetrace --version` and `vt --check` |
 | Option 2, clone (with its virtualenv active) | `helm-valuetrace --version` and `valuetrace-tui --check` |
 | Option 3, pipx | `helm-valuetrace --version` and `vt --check` |
 | Option 4, Helm plugin | `helm valuetrace --version` and `vt --check` (or `helm valuetrace tui --check`) |
@@ -185,7 +184,7 @@ Helm's value flags work as in Helm: `-f` (repeated, comma lists such as `-f a.ya
 `-f -` for standard input), `--set`, `--set-string`, `--set-json` (with Helm 4, also a whole
 JSON object), `--set-file` and `--set-literal`, including list indexes such as `list[1]=x` and
 escaped dots such as `a\.b=1`. Differences: `-f` reads local files only (Helm also downloads
-URLs), and `-f -` may be given once. See [Values files](docs/engine-cli.md#values-files).
+URLs), and `-f -` may be given once. See [Values files](https://github.com/aboodcs/helm-valuetrace/blob/main/docs/engine-cli.md#values-files).
 
 ### 2. Which values does the chart never use?
 
@@ -289,8 +288,8 @@ into what a values change does. See [docs/advanced.md](https://github.com/aboodc
 | Browse everything on one screen | `vt CHART -f values-prod.yaml` |
 
 `--strict-unknown`, `--deny-cli-overrides` and `--fail-on` exit with status **2** when they
-find something, so a CI job stops there. The `vt` commands need the terminal app
-([install options](#install) 2, 3 or 4).
+find something, so a CI job stops there. `vt` is the terminal app's command; every
+[install option](#install) includes it.
 
 ## Safety
 
@@ -348,11 +347,11 @@ yet. On Windows, use WSL.
 
 | Message or symptom | Fix |
 | --- | --- |
-| `valuetrace-tui` or `vt`: `ValueTrace engine not importable (ModuleNotFoundError: No module named 'helm_valuetrace')` | Install the engine in the same environment: `pip install helm-valuetrace`. For development, from a clone: `pip install -e . -e ./tui`. Then run `valuetrace-tui --check`. |
+| `valuetrace-tui` or `vt`: `ValueTrace engine not importable (ModuleNotFoundError: No module named 'helm_valuetrace')` | Install the engine in the same environment: `pip install helm-valuetrace`. For development, from a clone: `pip install -e .`. Then run `valuetrace-tui --check`. |
 | `vt: command not found` after the plugin install, which said `vt: ... is not on your PATH` | Add the folder as the install says (`echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.profile`, then open a new terminal), or use `helm valuetrace tui`. |
 | `vt` opens another program, such as VirusTotal's. The install said `vt: another program called vt is on your PATH (...), perhaps VirusTotal's` | ValueTrace left that program alone. Use `helm valuetrace tui`. |
 | `vt: the Helm ValueTrace plugin is not installed, so there is nothing to open.` | The plugin was removed with `helm plugin uninstall`. Install it again, or delete the shortcut with the `rm` command that `vt` prints. |
-| `valuetrace-tui: command not found` (or `vt`) after `pip install helm-valuetrace` | PyPI has only the command-line tool. Add the terminal app to the same environment with `pip install "valuetrace-tui @ git+https://github.com/aboodcs/helm-valuetrace.git#subdirectory=tui"`, or use install option 2, 3 or 4. |
+| `valuetrace-tui: command not found` (or `vt`) after `pip install helm-valuetrace` | Versions before 0.3.0rc7 on PyPI have only the command-line tool. Update with `pip install --upgrade helm-valuetrace`. |
 | `valuetrace-tui needs an interactive terminal (stdin and stdout must be a TTY).` | Run it in a real terminal, or use `--report`, `--usage` or `--where`, which print text. |
 | `Cannot map values: The chart could not be rendered: Error: ...` | Run `helm template CHART -f ...` yourself and fix the error it shows: ValueTrace renders with the same Helm. |
 | `Cannot map values: Helm is not installed, so values cannot be rendered.` | Install Helm 3 or 4, or point `HELM_BIN` at it. |
@@ -368,10 +367,10 @@ Bug reports and pull requests are welcome. See [CONTRIBUTING.md](https://github.
 development setup. In short:
 
 ```bash
-pip install -e ".[dev]" -e "./tui[dev]"
+pip install -e ".[dev]"
 pytest -q                     # engine, from the repository root
 cd tui && pytest -q           # terminal app (several minutes)
-ruff check . && ruff format --check .
+ruff check src tests tui scripts && ruff format --check src tests tui scripts
 ```
 
 The pictures and the videos are made from the real programs by `scripts/make_screenshots.py`,

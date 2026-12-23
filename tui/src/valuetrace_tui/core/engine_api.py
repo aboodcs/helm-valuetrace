@@ -33,7 +33,7 @@ INSTALL_HINT = (
     "Python environment as valuetrace-tui:\n"
     "  pip install helm-valuetrace\n"
     "For development, from a checkout of this repository (run in its root folder):\n"
-    "  pip install -e . -e ./tui"
+    "  pip install -e ."
 )
 
 try:  # pragma: no cover - exercised implicitly by every test

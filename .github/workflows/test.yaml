@@ -55,8 +55,8 @@ jobs:
           tar -xzf "$archive" linux-amd64/helm
           echo "$RUNNER_TEMP/helm/linux-amd64" >> "$GITHUB_PATH"
       - run: python -m pip install --upgrade 'pip>=26.2,<27' 'setuptools>=83'
-      # The terminal app too, so tests/test_plugin_tui.py runs instead of skipping.
-      - run: pip install . ./tui pytest hypothesis build setuptools wheel
+      # Installs the terminal app too, so tests/test_plugin_tui.py runs instead of skipping.
+      - run: pip install . pytest hypothesis build setuptools wheel
       - run: python -m compileall -q src tests
       - name: Full suite including differential and installer tests
         run: HELM_BIN="$(command -v helm)" PYTHONPATH=src python -m pytest
@@ -97,7 +97,7 @@ jobs:
           tar -xzf "$archive" linux-amd64/helm
           echo "$RUNNER_TEMP/helm/linux-amd64" >> "$GITHUB_PATH"
       - run: python -m pip install --upgrade 'pip>=26.2,<27' 'setuptools>=83'
-      - run: pip install -e . -e './tui[dev]'
+      - run: pip install -e '.[dev]'
       - name: Terminal app suite, including the pseudo-terminal tests
         working-directory: tui
         run: HELM_BIN="$(command -v helm)" python -m pytest
@@ -129,7 +129,7 @@ jobs:
           echo "HELM4_BIN=$RUNNER_TEMP/helm-v4.3.0/linux-amd64/helm" >> "$GITHUB_ENV"
           echo "$RUNNER_TEMP/helm-v4.3.0/linux-amd64" >> "$GITHUB_PATH"
       - run: python -m pip install --upgrade 'pip>=26.2,<27' 'setuptools>=83'
-      - run: pip install -e . -e './tui[dev]' pytest hypothesis build setuptools wheel
+      - run: pip install -e '.[dev]' pytest hypothesis build setuptools wheel
       - name: Both suites, with both Helm versions available
         shell: bash
         run: |

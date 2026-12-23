@@ -153,7 +153,7 @@ def test_terminal_app_requirements_match_its_package():
         if line.strip() and not line.startswith("#")
     ]
     assert listed
-    package = (ROOT / "tui" / "pyproject.toml").read_text()
+    package = (ROOT / "pyproject.toml").read_text()
     for requirement in listed:
         assert f'"{requirement}"' in package, requirement
 
@@ -282,7 +282,7 @@ def test_vt_left_behind_by_helm_plugin_uninstall_says_how_to_remove_it(tmp_path)
 
 
 def test_pip_and_pipx_installs_get_vt_too():
-    package = (ROOT / "tui" / "pyproject.toml").read_text()
+    package = (ROOT / "pyproject.toml").read_text()
     assert 'vt = "valuetrace_tui.cli:main"' in package
 
 

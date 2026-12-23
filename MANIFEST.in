@@ -6,6 +6,7 @@ include README.md
 recursive-include scripts *
 recursive-include bin *
 recursive-include src/helm_valuetrace *.py
+recursive-include tui/src/valuetrace_tui *.py *.tcss *.yaml
 
 include install-local.sh uninstall-local.sh CHANGELOG.md
 recursive-include examples *.md *.yaml *.json
@@ -18,7 +19,6 @@ prune pilot-dist
 prune .pilot-work
 recursive-include tools *.py
 
-# Merged from Line A: GitHub Action entry files; checkout-only simulators
-# and benchmarks stay out of releases.
+# Private notes and benchmarks stay out of releases.
 prune docs/development
 exclude scripts/benchmark_*.py

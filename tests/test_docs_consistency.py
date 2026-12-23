@@ -71,11 +71,10 @@ def test_the_engine_version_is_the_same_everywhere():
 
 
 def test_the_terminal_app_version_is_the_same_everywhere():
-    project = project_version("tui/pyproject.toml")
-    module = re.search(
+    # The app ships in the engine's package; its own version is only in the module.
+    project = re.search(
         r'__version__ = "([^"]+)"', read(ROOT / "tui/src/valuetrace_tui/__init__.py")
     ).group(1)
-    assert module == project
     assert f"and {project} (terminal app)" in read(ROOT / "README.md")
     assert f"`{project}`" in read(ROOT / "docs/versioning.md")
     assert f"`valuetrace-tui` {project}." in read(ROOT / "docs/FEATURES.md")
@@ -218,3 +217,49 @@ def test_the_check_finds_commands_in_the_docs():
     seen = {(program, option) for _, program, _, option in documented_commands()}
     assert ("engine", "--explain") in seen and ("tui", "--usage") in seen
     assert ("tui", "--helm-major-version") in seen or ("engine", "--helm-major-version") in seen
+
+
+CURRENT_DOCS = [
+    path
+    for path in [
+        ROOT / "README.md",
+        ROOT / "CONTRIBUTING.md",
+        ROOT / "tui" / "README.md",
+        *sorted((ROOT / "docs").rglob("*.md")),
+    ]
+    if "pilot" not in path.relative_to(ROOT).parts  # kept as history
+]
+
+
+def test_no_document_describes_two_packages():
+    # D6: one package holds both programs; tui/ alone cannot be installed any more.
+    old = re.compile(
+        r"\[tui\]|tui\[dev\]|subdirectory=tui|pipx inject|pip install[^`\n]* \S*\./tui\b"
+    )
+    found = [
+        f"{path.relative_to(ROOT)}: {match.group(0)}"
+        for path in CURRENT_DOCS
+        for match in old.finditer(read(path))
+    ]
+    assert found == []
+
+
+def test_readme_links_work_on_pypi():
+    # PyPI shows this file on its own page, where a link such as docs/x.md goes nowhere.
+    links = re.findall(r"\]\(([^)\s]+)\)|(?:src|href)=\"([^\"]+)\"", read(ROOT / "README.md"))
+    targets = [a or b for a, b in links]
+    assert targets
+    assert [t for t in targets if not t.startswith(("https://", "#"))] == []
+
+
+def test_plugin_requirements_are_the_package_dependencies():
+    block = re.search(
+        r"^dependencies = \[(.*?)^\]", read(ROOT / "pyproject.toml"), re.MULTILINE | re.DOTALL
+    ).group(1)
+    listed = [
+        line
+        for name in ("requirements.txt", "requirements-tui.txt")
+        for line in read(ROOT / name).splitlines()
+        if line and not line.startswith("#")
+    ]
+    assert sorted(listed) == sorted(re.findall(r'"([^"]+)"', block))

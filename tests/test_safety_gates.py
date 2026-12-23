@@ -115,9 +115,10 @@ def test_ci_runs_every_test_on_every_supported_python_and_helm():
     engine = _install_before_tests(workflow["jobs"]["test"])
     # Without these, the property tests and tests/test_plugin_tui.py would skip silently.
     assert "hypothesis" in engine
-    assert "./tui" in engine
-    assert "hypothesis" in (ROOT / "tui" / "pyproject.toml").read_text()
-    assert "tui[dev]" in _install_before_tests(workflow["jobs"]["tui"])
+    assert "pip install . " in engine  # the package holds both programs
+    package = (ROOT / "pyproject.toml").read_text()
+    assert "hypothesis" in package and "pyte" in package
+    assert ".[dev]" in _install_before_tests(workflow["jobs"]["tui"])
 
 
 def _workflow(name):

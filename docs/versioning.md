@@ -1,10 +1,11 @@
 # Version identity
 
 The current version is a **preview** of V3: `0.3.0rc7` in Python and
-`0.3.0-rc.7` in the Helm plugin metadata. The terminal app has its own version,
-`0.2.0a4`. Every 0.3.0 version so far is a pre-release: keys, output and wording may still
-change before 1.0. On PyPI this preview is marked `Development Status :: 4 - Beta` for the
-engine (a release candidate) and `3 - Alpha` for the terminal app (an alpha version).
+`0.3.0-rc.7` in the Helm plugin metadata. The terminal app is in the same package and has
+its own version, `0.2.0a4`. Every 0.3.0 version so far is a pre-release: keys, output and
+wording may still change before 1.0. On PyPI the package is marked
+`Development Status :: 4 - Beta` (a release candidate); the terminal app in it is still an
+alpha version.
 
 | Surface | Identifier |
 | --- | --- |

@@ -1,0 +1,12 @@
+line-length = 100
+target-version = "py310"
+src = ["src"]
+
+[lint]
+select = ["E", "W", "F", "I", "UP", "B", "SIM", "C4", "RUF"]
+ignore = ["RUF012", "RUF001", "RUF002", "RUF003"]
+
+[lint.per-file-ignores]
+"src/valuetrace_tui/core/engine_api.py" = ["F401"]  # deliberate re-exports of the engine surface
+"src/valuetrace_tui/ui/*" = ["E501"]                # long user-facing strings
+"tests/*" = ["E501", "RUF043", "RUF059", "SIM105"]

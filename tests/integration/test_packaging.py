@@ -119,6 +119,24 @@ class TestPackagingArtifacts(unittest.TestCase):
                 self.assertIsNotNone(member, relative)
                 self.assertEqual(member.read(), module.read_bytes(), relative)
 
+    def test_the_whole_terminal_app_is_in_both_artifacts(self) -> None:
+        """Its modules, style sheet and demo chart: without them `vt` does not start."""
+        source = REPO_ROOT / "tui" / "src"
+        files = [
+            path
+            for path in sorted((source / "valuetrace_tui").rglob("*"))
+            if path.is_file() and path.suffix in {".py", ".tcss", ".yaml"}
+        ]
+        self.assertTrue({".py", ".tcss", ".yaml"} <= {path.suffix for path in files})
+        with zipfile.ZipFile(self.whl_path) as wheel, tarfile.open(self.sdist_path) as sdist:
+            prefix = sdist.getnames()[0].split("/")[0]
+            for path in files:
+                relative = path.relative_to(source).as_posix()
+                self.assertEqual(wheel.read(relative), path.read_bytes(), relative)
+                member = sdist.extractfile(f"{prefix}/tui/src/{relative}")
+                self.assertIsNotNone(member, relative)
+                self.assertEqual(member.read(), path.read_bytes(), relative)
+
     def test_example_fixture_and_guides_in_wheel(self) -> None:
         with zipfile.ZipFile(self.whl_path) as wheel:
             prefix = f"helm_valuetrace-{__version__}.data/data/share/helm-valuetrace/"
@@ -168,9 +186,7 @@ class TestPackagingArtifacts(unittest.TestCase):
         # (mypy reports errors in the engine). Add it back with mypy in CI.
         with zipfile.ZipFile(self.whl_path) as wheel, tarfile.open(self.sdist_path) as sdist:
             self.assertFalse([n for n in wheel.namelist() if n.endswith("py.typed")])
-            self.assertFalse(
-                [n for n in sdist.getnames() if n.endswith("helm_valuetrace/py.typed")]
-            )
+            self.assertFalse([n for n in sdist.getnames() if n.endswith("py.typed")])
 
     def test_wheel_contains_required_package_modules(self) -> None:
         with zipfile.ZipFile(self.whl_path) as z:
@@ -227,6 +243,19 @@ class TestPackagingArtifacts(unittest.TestCase):
         for req in required_suffixes:
             found = any(name.endswith(req) for name in names)
             self.assertTrue(found, f"Missing {req} in sdist")
+
+    def run_app(self, venv_dir: Path, command: list[str], cwd: str) -> str:
+        done = subprocess.run(
+            [str(venv_dir / "bin" / command[0]), *command[1:]],
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=180,
+            env=clean_runtime_env(),
+            cwd=cwd,
+        )
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        return done.stdout
 
     @_NEEDS_NETWORK
     def test_clean_wheel_installation(self) -> None:
@@ -287,6 +316,13 @@ class TestPackagingArtifacts(unittest.TestCase):
             )
             self.assertEqual(cli_res.returncode, 0, cli_res.stderr)
             self.assertIn(__version__, cli_res.stdout)
+
+            # The same install opens the terminal app: `vt` finds its engine and its demo.
+            demo = next(venv_dir.glob("lib/python*/site-packages/valuetrace_tui/demo/shop"))
+            for command in (["vt", "--check"], ["valuetrace-tui", "--check"]):
+                self.run_app(venv_dir, command, tmpdir)
+            report = ["vt", str(demo), "-f", str(demo / "prod.yaml"), "--report", "--no-session"]
+            self.assertIn("image.tag", self.run_app(venv_dir, report, tmpdir))
 
             installed_example = venv_dir / "share/helm-valuetrace/examples/investigation"
             self.assertTrue((installed_example / "chart/Chart.yaml").is_file())

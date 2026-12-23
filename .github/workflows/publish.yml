@@ -42,6 +42,7 @@ jobs:
           python -m venv "$RUNNER_TEMP/smoke"
           "$RUNNER_TEMP/smoke/bin/pip" install dist/*.whl
           "$RUNNER_TEMP/smoke/bin/helm-valuetrace" --version
+          "$RUNNER_TEMP/smoke/bin/vt" --check
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: dist

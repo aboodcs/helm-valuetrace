@@ -27,19 +27,21 @@ dependencies = [
     "PyYAML>=6.0,<8.0",
     "jsonschema>=4.18.0,<5",
     "referencing>=0.28.0,<1",
+    "textual>=8.2.8,<9",  # the terminal app (`vt`)
 ]
 
 [project.optional-dependencies]
-# The terminal app (`vt`); `pip install "helm-valuetrace[tui]"`.
-tui = ["valuetrace-tui>=0.2.0a4,<0.4"]
 dev = [
     "ruff>=0.4.0",
-    "pytest>=7.0",
+    "pytest>=8",
     "hypothesis>=6.100",
+    "pyte>=0.8",
 ]
 
 [project.scripts]
 helm-valuetrace = "helm_valuetrace.cli:main"
+valuetrace-tui = "valuetrace_tui.cli:main"
+vt = "valuetrace_tui.cli:main"
 
 [project.urls]
 Homepage = "https://github.com/aboodcs/helm-valuetrace"
@@ -51,8 +53,16 @@ Changelog = "https://github.com/aboodcs/helm-valuetrace/blob/main/CHANGELOG.md"
 requires = ["setuptools>=77.0.3", "wheel"]
 build-backend = "setuptools.build_meta"
 
+# One package, two programs: the engine (src/) and the terminal app (tui/src/).
 [tool.setuptools.packages.find]
-where = ["src"]
+where = ["src", "tui/src"]
+
+[tool.setuptools.package-data]
+valuetrace_tui = [
+    "ui/*.tcss",
+    "demo/shop/*.yaml",
+    "demo/shop/templates/*.yaml",
+]
 
 [tool.setuptools.data-files]
 "share/helm-valuetrace/examples/investigation" = [

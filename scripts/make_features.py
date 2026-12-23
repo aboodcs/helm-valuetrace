@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Write docs/FEATURES.md from the real parsers, key table and test tables.
 
-Run from the repository root with both packages installed:
+Run from the repository root with the package installed:
 
     python scripts/make_features.py          # rewrite the file
     python scripts/make_features.py --check  # only tell whether it is up to date

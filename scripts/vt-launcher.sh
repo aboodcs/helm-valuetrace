@@ -42,7 +42,7 @@ case "${1:-}" in
     fi
     if OTHER="$(foreign_on_path)"; then
       if grep -q 'valuetrace_tui' "$OTHER" 2>/dev/null; then
-        echo "vt: $OTHER (from 'pip install valuetrace-tui') already opens the terminal app; leaving it." >&2
+        echo "vt: $OTHER (from 'pip install helm-valuetrace') already opens the terminal app; leaving it." >&2
       else
         echo "vt: another program called vt is on your PATH ($OTHER), perhaps VirusTotal's;" >&2
         echo "vt: not creating ours, so that one keeps working. Use 'helm valuetrace tui' instead." >&2

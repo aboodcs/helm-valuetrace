@@ -1,3 +1,3 @@
 # Extra dependencies of the terminal app inside the Helm plugin (`helm valuetrace tui`).
-# Keep in step with tui/pyproject.toml.
+# Keep in step with pyproject.toml.
 textual>=8.2.8,<9

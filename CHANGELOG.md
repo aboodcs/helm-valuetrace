@@ -64,12 +64,13 @@
   `PATH is a folder; -f needs a values file`.
 
 ### Changed behaviour
-- **No `py.typed` in the engine package (D8).** It told type checkers that the engine's
-  annotations are complete, but mypy reports about 130 errors. It comes back when mypy passes
-  and runs in CI.
-- **`helm-valuetrace[tui]` extra (D6).** It installs the terminal app (`valuetrace-tui`, with
-  `vt`). The app's package now has full PyPI metadata (authors, licence file, links,
-  classifiers) and README links that work on PyPI. It is not published yet.
+- **No `py.typed` in the package (D8).** It told type checkers that the annotations are
+  complete, but mypy reports about 130 errors in the engine. It comes back when mypy passes and
+  runs in CI.
+- **One package for both programs (D6).** `pip install helm-valuetrace` now installs the
+  terminal app (`vt`, `valuetrace-tui`) with the command line, so there is no separate
+  `valuetrace-tui` package. It also brings in Textual. In an environment with the old
+  `valuetrace-tui` package from a clone, run `pip uninstall valuetrace-tui` first.
 - **Shorter `diff` text (C4).** Two lines a key (what changed, and where it came from on each
   side) instead of five with internal flags. `--verbose` prints the old full record. JSON and
   YAML are unchanged.

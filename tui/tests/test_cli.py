@@ -58,7 +58,7 @@ def test_missing_engine_gives_install_instructions(monkeypatch, capsys):
     assert cli.main([]) == 1
     err = capsys.readouterr().err
     assert "0.3.0 pre-release" in err and "  pip install helm-valuetrace\n" in err
-    assert "pip install -e . -e ./tui" in err  # the steps for a checkout stay
+    assert "  pip install -e ." in err  # the steps for a checkout stay
 
 
 def test_incompatible_engine_version_is_rejected(monkeypatch):

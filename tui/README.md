@@ -10,7 +10,7 @@ From the root of this repository:
 
 ```bash
 python3 -m venv .venv && . .venv/bin/activate
-pip install . ./tui
+pip install .
 valuetrace-tui
 ```
 
@@ -170,7 +170,8 @@ shows them in that order.
   while redaction is on.
 * A changed secret is reported as "changed, both values masked" without being shown. Value
   search matches only the displayed (masked) text, so it cannot be used to probe a secret.
-* Detection is name-based and heuristic, as in the engine. Review before sharing screenshots.
+* Detection is heuristic, as in the engine: by key name, by an env entry's `name`, and by value
+  (a URL with a password, a private key). Review before sharing screenshots.
 * `--no-redact` disables masking and keeps a `REDACTION OFF` warning in the header; `--report`, `--usage` and `--where` print the warning on stderr.
 * All displayed text is escaped for terminal control characters and is never interpreted as markup.
 * The app opens no network connection. It starts three programs: `helm version`, `helm template`
@@ -222,7 +223,6 @@ itself named `tui` is still reachable as `helm valuetrace ./tui`.
 
 ## Removal
 
-`pip uninstall valuetrace-tui` removes the app; `./uninstall-local.sh` removes the Helm plugin
-and its `vt`. After `helm plugin uninstall valuetrace`, remove `~/.local/bin/vt` yourself.
-Delete `~/.config/valuetrace-tui/` too if you used session memory. The engine does not
-depend on the terminal app.
+`pip uninstall helm-valuetrace` removes both programs; `./uninstall-local.sh` removes the Helm
+plugin and its `vt`. After `helm plugin uninstall valuetrace`, remove `~/.local/bin/vt` yourself.
+Delete `~/.config/valuetrace-tui/` too if you used session memory.
