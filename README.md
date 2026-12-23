@@ -180,8 +180,11 @@ replaced, and the winner.
 
 ![--explain: the chart default 1.25 is replaced by prod.yaml line 4](https://raw.githubusercontent.com/aboodcs/helm-valuetrace/main/docs/images/png/cli-explain.png)
 
-All of Helm's value flags work (`--set`, `--set-string`, `--set-json`, `--set-file`,
-`--set-literal`), including list indexes such as `list[1]=x` and escaped dots such as `a\.b=1`.
+Helm's value flags work as in Helm: `-f` (repeated, comma lists such as `-f a.yaml,b.yaml`, and
+`-f -` for standard input), `--set`, `--set-string`, `--set-json` (with Helm 4, also a whole
+JSON object), `--set-file` and `--set-literal`, including list indexes such as `list[1]=x` and
+escaped dots such as `a\.b=1`. Differences: `-f` reads local files only (Helm also downloads
+URLs), and `-f -` may be given once. See [Values files](docs/engine-cli.md#values-files).
 
 ### 2. Which values does the chart never use?
 

@@ -45,6 +45,7 @@
   the terminal app: commas separate files (quotes keep a comma in a name, as Helm's CSV
   reading does), and `-` reads standard input, shown as `<stdin>`. A second `-` is refused,
   because it would be empty. A file named with a comma must now be quoted, as in Helm.
+  A URL after `-f` (which Helm downloads) is refused with "reads local files only".
 - **`--set-json '{...}'` under Helm 4 (B2).** A whole JSON object was always refused. With Helm 4
   (detected, or `--helm-major-version 4`) it is now merged as Helm 4 merges it, in the main
   command, `diff` and the terminal app; tests compare thirteen cases with real Helm 4. Helm 3

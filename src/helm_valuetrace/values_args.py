@@ -14,6 +14,7 @@ from __future__ import annotations
 import argparse
 import atexit
 import os
+import re
 import shutil
 import sys
 import tempfile
@@ -110,6 +111,11 @@ class ValuesFiles(argparse.Action):
                     )
                 namespace._values_stdin_taken = True
                 current.append(_read_stdin())
+            elif re.match(r"[A-Za-z][A-Za-z0-9+.\-]*://", name):
+                # Helm downloads these; ValueTrace never fetches anything.
+                raise ValueTraceError(
+                    "-f: ValueTrace reads local files only; download the file and pass its path"
+                )
             elif name == "":
                 # Helm fails too ("open : no such file or directory").
                 raise ValueTraceError("-f: empty file name (a comma at the start or end?)")

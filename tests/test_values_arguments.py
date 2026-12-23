@@ -198,3 +198,9 @@ def test_stdin_file_is_removed_at_exit(chart, tmp_path):
     )
     assert done.returncode == 0, done.stderr
     assert list(env_tmp.iterdir()) == []
+
+
+def test_urls_are_refused_clearly(chart):
+    done = run("helm_valuetrace.cli", str(chart), "-f", "https://example.invalid/v.yaml")
+    assert done.returncode == 1
+    assert "reads local files only" in done.stderr and "https:/example" not in done.stderr
