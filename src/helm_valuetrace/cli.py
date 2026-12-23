@@ -764,7 +764,7 @@ def _template_diagnostics(
     template_locations: dict[str, list[tuple[str, int]]],
     result: TraceResult,
 ) -> dict[str, Any]:
-    """Build the additive structured form of the static template analysis (Line A).
+    """Build the structured form of the static template analysis (--template-analysis).
 
     The scanner supplies paths and relative template filenames only.  This
     deliberately does not imply that Helm evaluates a reference at runtime.
@@ -840,9 +840,9 @@ def _resolve_captured(
 ) -> tuple[TraceResult, list[DeniedSource], list[Any]]:
     """Resolve and validate values for an already captured chart snapshot.
 
-    Line B's resolution code, moved out of _run_with_chart_dir unchanged so the
-    diff command (Line A) can reuse it; callers own presentation and exit policy.
-    The keyword hooks are Line A's: display labels, policy paths, explicit major.
+    Shared by the main command and diff; callers own presentation and exit policy.
+    The keyword arguments are for diff: display labels for the sources, the paths
+    --deny-source checks, an explicit Helm major version, and a schema validator.
     """
     chart_yaml = chart / "Chart.yaml"
     if not chart_yaml.is_file():
@@ -975,7 +975,7 @@ def _resolve_captured_values(
     from .analysis.schema import load_schema
     from .analysis.schema import validate_values as validate_schema_values
 
-    # Line A hook: the snapshot worker supplies its budgeted validator.
+    # A caller may pass its own validator (for example one with a time budget).
     validate: Callable[[dict[str, Any], dict[str, Any]], list[Any]] = (
         schema_validator or validate_schema_values
     )
@@ -1026,7 +1026,7 @@ def _resolve_captured_values(
 def _captured_chart_inputs(
     args: argparse.Namespace, chart: Path, *, archive: bool = False
 ) -> Iterator[tuple[Path, tuple[Path, ...]]]:
-    """Line B's bounded input capture (snapshot + explicit values), as a context."""
+    """Capture the chart and the values files with size limits (a snapshot), as a context."""
     from .rendering.contracts import ExecutionLimits, RenderFailure
     from .rendering.inputs import capture_inputs
     from .subcharts import LocalDependencyError
@@ -1091,7 +1091,7 @@ def _resolve_with_chart_dir(
     policy_source_paths: list[Path] | None = None,
     schema_validator: Callable[[dict[str, Any], dict[str, Any]], list[Any]] | None = None,
 ) -> tuple[TraceResult, list[DeniedSource], list[Any]]:
-    """Line A's entry point (used by diff): capture inputs, then resolve without printing."""
+    """Capture the inputs, then resolve without printing; used by diff."""
     with _captured_chart_inputs(args, chart, archive=archive) as (snapshot, values):
         return _resolve_captured(
             args,
@@ -1101,15 +1101,15 @@ def _resolve_with_chart_dir(
             source_labels=source_labels,
             policy_source_paths=policy_source_paths,
             schema_validator=schema_validator,
-            # Line A semantics for Line A callers (diff, snapshot/git analysis):
-            # dependency discovery only with --experimental-subcharts. Trace keeps B's.
+            # Here (diff) subcharts are discovered only with --experimental-subcharts;
+            # the main command always discovers them (the default, True).
             subchart_discovery=bool(getattr(args, "experimental_subcharts", False)),
         )
 
 
 @contextmanager
 def _chart_directory(chart_path: Path) -> Iterator[Path]:
-    """Line A: validate a local chart and reuse bounded archive loading (diff command)."""
+    """Validate a local chart folder, or unpack an archive with size limits; for diff."""
     if _is_archive_path(chart_path):
         from .parsers.chart_loader import TgzChartLoader
 
@@ -1182,7 +1182,7 @@ def _run_with_chart_dir(
     else:
         template_diagnostics = None
         if args.template_analysis:
-            # Line A: additive structured findings (comment/string-aware, with lines).
+            # Structured findings with file and line (comments and strings skipped).
             from .analysis.templates import find_value_reference_locations
 
             locations = find_value_reference_locations(chart)
@@ -1488,7 +1488,7 @@ def run(args: argparse.Namespace) -> int:
 
 
 def _selected_paths(args: argparse.Namespace) -> list[PathKey]:
-    """Parse --path selectors (Line A); absent attribute means no selection."""
+    """Parse --path selectors; no attribute means no selection."""
     from .parsers.set_parser import _parse_key_path
 
     return [

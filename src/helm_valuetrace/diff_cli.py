@@ -227,8 +227,8 @@ def _resolve_side(
     _check_side_paths(args, side)
     try:
         adapted = _side_arguments(args, side)
-        # Merge: Line B's snapshot capture reports a missing values file as a chart
-        # error (exit 3); Line A's diff classifies it as configuration input (exit 1).
+        # A missing values file is a mistake in the command (exit 1). Checked here,
+        # because the snapshot capture below would report it as a chart error (exit 3).
         if any(not path.is_file() for path in adapted.values):
             raise ValueTraceError("values file not found")
         with _chart_directory(getattr(args, side + "_chart")) as chart:

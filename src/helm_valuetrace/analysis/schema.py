@@ -24,7 +24,7 @@ MAX_SCHEMA_ERRORS = 1000
 SCHEMA_TIMEOUT = 10
 # Helm 3 and 4 validate charts whose $schema is the versionless
 # "json-schema.org/schema" URI with Draft 7 semantics; jsonschema does not
-# recognise that URI. (Fix ported from Line A.)
+# recognise that URI, so it is mapped to Draft 7 here.
 VERSIONLESS_DRAFT7_SCHEMA_URIS = frozenset(
     {
         "http://json-schema.org/schema#",

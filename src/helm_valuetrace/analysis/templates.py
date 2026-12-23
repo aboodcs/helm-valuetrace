@@ -35,9 +35,10 @@ LIMITATIONS: list[str] = [
 ]
 
 
-# Merged from Line A: location-aware scan used only by --template-analysis's
-# structured "template_diagnostics" output. find_value_references below is
-# Line B's scanner, unchanged, and still drives the human report.
+# The static scan of templates for .Values references. One scanner, with file and line:
+# find_value_reference_locations. find_value_references (files only), referenced_keys
+# and is_referenced are built on it, for the report, --template-analysis, unknown keys
+# and the terminal app.
 TEMPLATE_COMMENT_PATTERN = re.compile(r"{{-?\s*/\*.*?\*/\s*-?}}", re.DOTALL)
 TEMPLATE_ACTION_PATTERN = re.compile(r"{{-?(?P<body>.*?)-?}}", re.DOTALL)
 TEMPLATE_STRING_PATTERN = re.compile(r'"(?:\\.|[^"\\])*"|`[^`]*`|\'(?:\\.|[^\'\\])*\'', re.DOTALL)
@@ -64,10 +65,9 @@ def _without_template_strings(text: str) -> str:
 def find_value_reference_locations(chart_dir: Path) -> dict[str, list[tuple[str, int]]]:
     """Return static reference locations as ``{path: [(template, line), ...]}``.
 
-    Line A's scanner: one-based lines of direct matches inside Go-template
-    actions only; template comments and quoted action strings are excluded.
-    Reads files through Line B's bounded ``iter_text_files`` with the same
-    occurrence limit as ``find_value_references``.
+    One-based lines of direct matches inside Go-template actions only; template
+    comments and quoted action strings are excluded. Files are read through the
+    bounded ``iter_text_files``, and at most 100,000 matches are read.
     """
     refs: dict[str, list[tuple[str, int]]] = {}
     templates_dir = chart_dir / "templates"
@@ -91,7 +91,7 @@ def find_value_reference_locations(chart_dir: Path) -> dict[str, list[tuple[str,
 
 
 def find_value_references(chart_dir: Path) -> dict[str, list[str]]:
-    """Return ``{key: [template_file, ...]}`` for each static reference (Line A scanner)."""
+    """Return ``{key: [template_file, ...]}`` for each static reference."""
     return {
         key: sorted({template for template, _line in locations})
         for key, locations in find_value_reference_locations(chart_dir).items()

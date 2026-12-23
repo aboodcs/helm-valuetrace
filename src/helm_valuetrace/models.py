@@ -61,10 +61,10 @@ def path_text(path: PathKey) -> str:
 
 
 def canonical_path_text(path: PathKey) -> str:
-    """Render a PathKey using canonical Helm-style escaping (Line A; used by diff).
+    """Render a PathKey using canonical Helm-style escaping; used by diff.
 
-    Merge note: Line A made this the global ``path_text``. Here it is separate so
-    trace/explain/TUI keep Line B's ``path_text`` output unchanged.
+    Separate from ``path_text``, whose output trace, explain and the terminal app
+    show and which stays as it is.
 
     This is the single human-facing representation of a path. It is
     compatible with ``_parse_key_path`` so structurally distinct paths cannot
