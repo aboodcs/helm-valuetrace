@@ -1,8 +1,10 @@
 name: CI
-# Runs on every push to main, and by hand from the Actions tab.
+# Runs on every push to main, on pull requests (also from forks: read-only, no secrets),
+# and by hand from the Actions tab.
 on:
   push:
     branches: [main]
+  pull_request:
   workflow_dispatch:
 permissions:
   contents: read
@@ -100,6 +102,7 @@ jobs:
         run: HELM_BIN="$(command -v helm)" python -m pytest
   # The README's install command, from GitHub, pinned to the commit being tested: without
   # --version Helm takes the default branch, which may not have this commit's changes yet.
+  # On a pull request that is the pull request's own head commit, from its own repository.
   plugin-from-github:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -125,8 +128,8 @@ jobs:
       - name: Install the plugin from GitHub
         env:
           FLAGS: ${{ matrix.flags }}
-          REPOSITORY: ${{ github.repository }}
-          COMMIT: ${{ github.sha }}
+          REPOSITORY: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
+          COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           helm version --short
           helm plugin install "https://github.com/$REPOSITORY" --version "$COMMIT" $FLAGS

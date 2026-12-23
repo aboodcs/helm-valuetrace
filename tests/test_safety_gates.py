@@ -118,3 +118,22 @@ def test_ci_runs_every_test_on_every_supported_python_and_helm():
     assert "./tui" in engine
     assert "hypothesis" in (ROOT / "tui" / "pyproject.toml").read_text()
     assert "tui[dev]" in _install_before_tests(workflow["jobs"]["tui"])
+
+
+def _workflow(name):
+    import yaml
+
+    document = yaml.safe_load((ROOT / ".github" / "workflows" / name).read_text())
+    return document, document.get("on", document.get(True))
+
+
+def test_ci_runs_on_pull_requests_read_only():
+    # D1: outside contributors' pull requests run the suite, with no secrets and no write.
+    workflow, triggers = _workflow("test.yaml")
+    assert "pull_request" in triggers and "pull_request_target" not in triggers
+    assert workflow["permissions"] == {"contents": "read"}
+    plugin = workflow["jobs"]["plugin-from-github"]
+    env = next(
+        s["env"] for s in plugin["steps"] if s.get("name") == "Install the plugin from GitHub"
+    )
+    assert "github.event.pull_request.head.sha" in env["COMMIT"]  # the PR's own commit
