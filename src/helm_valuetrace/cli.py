@@ -1214,22 +1214,19 @@ def _is_archive_path(chart_path: Path) -> bool:
 def _schema_permits_key(schema: dict[str, Any], dotted_key: str) -> bool:
     """Return True if the JSON Schema explicitly permits *dotted_key*.
 
-    Walks the schema tree along each segment of the dotted key.  At each
-    level, a segment is considered permitted when:
+    Walks the schema along each segment of the key. A segment is permitted only
+    when the schema says so explicitly:
 
-    * it matches a ``properties`` entry in the current schema node, OR
-    * it matches any ``patternProperties`` regex pattern in the node, OR
-    * ``additionalProperties`` is ``True`` or absent (JSON Schema default).
+    * it is a ``properties`` entry, OR
+    * it matches a ``patternProperties`` regex, OR
+    * ``additionalProperties`` is ``true`` or a schema object.
 
-    If ``additionalProperties`` is ``False`` or a sub-schema dict **and** the
-    key segment does not match ``properties`` or ``patternProperties``, the
-    key is NOT permitted and the heuristic unknown report is kept.
-
-    Array-index segments (integers) are always considered permitted.
-
-    This is used by the MEGA-F-001 v2 fix to filter ``result.unknown``
-    individually per key rather than suppressing all unknowns based solely on
-    the root-level ``additionalProperties`` value.
+    A key the schema does not mention (no ``additionalProperties``, or a node with
+    no properties such as ``{"type": "object"}``) is not permitted, so the unknown
+    report based on the chart defaults is kept. Local ``$ref`` (``#/...``) is
+    resolved, and ``allOf``, ``anyOf`` and ``oneOf`` branches are searched; a
+    remote ``$ref`` is never fetched and permits nothing. Array indexes are
+    permitted: arrays are compared whole.
     """
     segments = dotted_key.replace("\\.", "\x00").split(".")
     return _schema_permits_path(schema, tuple(s.replace("\x00", ".") for s in segments))
@@ -1241,68 +1238,109 @@ def _schema_permits_path(schema: dict[str, Any], segments: tuple[str | int, ...]
     Works on path segments, so a literal dotted key such as ``"literal.map"``
     stays one segment; display text is never parsed back into a path here.
     """
+    return _schema_node_permits(schema, tuple(segments), schema, 0)
+
+
+_SCHEMA_DEPTH_LIMIT = 64
+
+
+def _schema_node_permits(node: Any, segments: tuple[str | int, ...], root: Any, depth: int) -> bool:
+    """True if one of the schema branches at *node* explicitly allows *segments*."""
+    if not segments:
+        return True
+    if depth > _SCHEMA_DEPTH_LIMIT:
+        return False
     import re as _re
 
-    node: dict[str, Any] | None = schema
-
-    for seg in segments:
-        if node is None:
+    segment, rest = segments[0], segments[1:]
+    for branch in _schema_branches(node, root):
+        if branch is True:
             return True
-
-        if not isinstance(node, dict):
+        if not isinstance(branch, dict):
+            continue
+        if isinstance(segment, int) or segment.lstrip("-").isdigit():
+            items = branch.get("items", branch.get("prefixItems"))
+            if items is None or items is True:
+                return True  # arrays are compared whole; nothing to check inside
+            if isinstance(items, list):
+                if any(_schema_node_permits(item, rest, root, depth + 1) for item in items):
+                    return True
+            elif _schema_node_permits(items, rest, root, depth + 1):
+                return True
+            continue
+        properties = branch.get("properties")
+        if isinstance(properties, dict) and segment in properties:
+            if _schema_node_permits(properties[segment], rest, root, depth + 1):
+                return True
+            continue
+        pattern_properties = branch.get("patternProperties")
+        matched = False
+        if isinstance(pattern_properties, dict):
+            for pattern, child in pattern_properties.items():
+                try:
+                    found = _re.search(pattern, segment)
+                except (_re.error, TypeError):
+                    continue
+                if found:
+                    matched = True
+                    if _schema_node_permits(child, rest, root, depth + 1):
+                        return True
+        if matched:
+            continue
+        extra = branch.get("additionalProperties")
+        if extra is True:
             return True
+        if isinstance(extra, dict) and _schema_node_permits(extra, rest, root, depth + 1):
+            return True
+    return False
 
-        node = _resolve_schema_refs(node)
 
-        props = node.get("properties", {})
-        pattern_props = node.get("patternProperties", {})
-        ap = node.get("additionalProperties", None)
-
-        if isinstance(seg, int) or seg.lstrip("-").isdigit():
-            node = node.get("items") or node.get("prefixItems")
+def _schema_branches(node: Any, root: Any) -> list[Any]:
+    """*node* and every schema it stands for: local ``$ref`` targets and the branches of
+    ``allOf``, ``anyOf`` and ``oneOf``, flattened. A remote or broken ``$ref`` adds
+    nothing, so the key it would cover stays reported. Reference loops end."""
+    found: list[Any] = []
+    seen: set[int] = set()
+    pending = [node]
+    while pending and len(found) < 1000:
+        current = pending.pop()
+        if isinstance(current, bool):
+            found.append(current)
             continue
-
-        if seg in props:
-            node = props[seg] if isinstance(props[seg], dict) else None
+        if not isinstance(current, dict) or id(current) in seen:
             continue
-
-        pattern_match = False
-        for pattern, pschema in pattern_props.items():
-            try:
-                if _re.search(pattern, seg):
-                    pattern_match = True
-                    node = pschema if isinstance(pschema, dict) else None
-                    break
-            except _re.error:
-                pass
-
-        if pattern_match:
-            continue
-
-        return ap is True or ap is None
-
-    return True
+        seen.add(id(current))
+        found.append(current)
+        ref = current.get("$ref")
+        if isinstance(ref, str):
+            target = _local_schema_ref(root, ref)
+            if target is not None:
+                pending.append(target)
+        for combinator in ("allOf", "anyOf", "oneOf"):
+            branches = current.get(combinator)
+            if isinstance(branches, list):
+                pending.extend(reversed(branches))
+    return found
 
 
-def _resolve_schema_refs(node: dict[str, Any]) -> dict[str, Any]:
-    """Shallow best-effort $ref/allOf resolver for structural inspection.
+def _local_schema_ref(root: Any, ref: str) -> Any:
+    """Resolve ``#`` or ``#/a/b`` (JSON Pointer) inside *root*; None for anything else."""
+    if ref == "#":
+        return root
+    if not ref.startswith("#/"):
+        return None
+    from urllib.parse import unquote
 
-    We only need to detect additionalProperties/properties/patternProperties.
-    Full $ref resolution happens inside jsonschema during validation.
-    This function handles the common pattern of wrapping via allOf.
-    """
-    if not isinstance(node, dict):
-        return node
-
-    if "allOf" in node:
-        merged: dict[str, Any] = {}
-        for sub in node.get("allOf", []):
-            if isinstance(sub, dict) and "$ref" not in sub:
-                merged.update(sub)
-        merged.update({k: v for k, v in node.items() if k != "allOf"})
-        return merged
-
-    return node
+    target = root
+    for token in ref[2:].split("/"):
+        token = unquote(token).replace("~1", "/").replace("~0", "~")
+        if isinstance(target, dict) and token in target:
+            target = target[token]
+        elif isinstance(target, list) and token.isdigit() and int(token) < len(target):
+            target = target[int(token)]
+        else:
+            return None
+    return target
 
 
 def _require_chart_directory(chart: Path, typed: str) -> None:

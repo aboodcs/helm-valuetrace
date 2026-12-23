@@ -459,7 +459,9 @@ def test_schema_pattern_properties_suppresses_matching_unknowns(tmp_path):
             {
                 "type": "object",
                 "additionalProperties": False,
-                "patternProperties": {"^svc-[0-9]+$": {"type": "object"}},
+                "patternProperties": {
+                    "^svc-[0-9]+$": {"type": "object", "properties": {"port": {}}}
+                },
                 "properties": {"replicaCount": {"type": "integer"}},
             }
         )
@@ -481,6 +483,10 @@ def test_schema_pattern_properties_suppresses_matching_unknowns(tmp_path):
     code, out = run(["--set", "badKey=x", "--strict-unknown"])
     assert code == 2, f"badKey should be unknown (no pattern match), got exit={code}"
     assert "badKey" in out
+
+    # A3: below the matched key only what the schema lists is allowed; ``host`` is not.
+    code, out = run(["--set", "svc-123.host=x", "--strict-unknown"])
+    assert code == 2 and "svc-123.host" in out
 
 
 def test_schema_root_ap_true_nested_ap_false_nested_key_flagged(tmp_path):

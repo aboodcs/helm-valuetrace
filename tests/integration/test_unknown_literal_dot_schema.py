@@ -65,6 +65,7 @@ def test_path_form_keeps_literal_dots_as_one_segment():
     schema = {"allOf": [{"properties": {"literal.map": {"additionalProperties": False}}}, {}]}
     assert _schema_permits_path(schema, ("literal.map", "bad")) is False
     assert _schema_permits_key(schema, r"literal\.map.bad") is False
-    # Unescaped display text is a different path and is permitted by this schema.
-    assert _schema_permits_path(schema, ("literal", "map", "bad")) is True
-    assert _schema_permits_path({"items": False}, ("list", 0)) is True
+    # Unescaped display text is a different path. The schema does not mention
+    # ``literal``, so it does not permit it either (A3: only explicit permission counts).
+    assert _schema_permits_path(schema, ("literal", "map", "bad")) is False
+    assert _schema_permits_path({"properties": {"list": {"items": False}}}, ("list", 0)) is True

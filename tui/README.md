@@ -173,8 +173,10 @@ launched in a real pseudo-terminal. Helm-dependent tests are skipped when no `he
 * It does not edit values, read remote or OCI charts, or run on Windows.
 * An analysis cannot be stopped halfway.
 * Names are sorted alphabetically, not in file order.
-* If the chart's JSON schema allows extra keys, an unknown key gives no warning. The engine
-  behaves the same.
+* An unknown key gives no warning only when the chart's JSON schema allows it explicitly:
+  it is listed under `properties`, matches `patternProperties`, or `additionalProperties` is
+  `true` or a schema. A schema that just does not mention the key still gets a warning. The
+  engine behaves the same.
 * This is a preview: keys and wording may still change.
 
 ## From the Helm plugin

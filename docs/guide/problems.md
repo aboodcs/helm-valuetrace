@@ -30,9 +30,13 @@ The engine has the same checks as options: `--strict-unknown`, `--strict-schema`
 
 ## Common mistakes
 
-- **A schema that allows extra keys.** If `values.schema.json` says
-  `"additionalProperties": true`, an unknown key is allowed, so no warning is given. Without
-  a schema, or with `false`, the typo is reported.
+- **A schema that allows extra keys.** A key that is not in the chart's `values.yaml` is
+  allowed, with no warning, only when `values.schema.json` allows it explicitly: it is listed
+  under `properties`, matches `patternProperties`, or `additionalProperties` is `true` or a
+  schema. Local `$ref` (`#/$defs/...`) and `allOf`/`anyOf`/`oneOf` are followed; a remote
+  `$ref` is never fetched. A schema that just does not mention the key (no
+  `additionalProperties`, or `{"type": "object"}` with no properties) does not allow it, so
+  the typo is reported.
 - **Expecting `--fail-on error` to catch typos.** Unknown keys are warnings; use
   `--fail-on warning`.
 - **Quoting fixes.** `country: "NO"` keeps the text; the report shows the exact line to change.

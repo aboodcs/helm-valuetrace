@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+### Changed behaviour
+
+- **Unknown keys and the schema (A3).** A key that is not in the chart's `values.yaml` is now
+  reported as unknown unless `values.schema.json` allows it explicitly: listed under
+  `properties`, matching `patternProperties`, or under `additionalProperties` that is `true` or
+  a schema. Before, a schema that did not mention a key (no `additionalProperties`) silenced the
+  warning, so typos such as `image.tga` passed `--strict-unknown`. Local `$ref` (`#/...`, with
+  loop protection) and `allOf`/`anyOf`/`oneOf` are followed; a remote `$ref` is never fetched.
+  **CI that passed before can now fail with `--strict-unknown`** when values use keys the schema
+  does not list; add them to the schema or fix the typo.
+
 ### Security
 
 - Redaction finds more secrets (A1): the names `passphrase`, `pwd`, `pass` (as the last word:

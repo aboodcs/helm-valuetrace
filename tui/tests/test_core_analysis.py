@@ -274,6 +274,14 @@ class TestUnknownKeysUnderLiteralDottedKeys:
         assert [u.key for u in a.result.unknown] == [f"{key}.bad"]
 
     def test_wrapper_prefers_the_structured_path(self):
-        schema = {"allOf": [{"properties": {"literal.map": {"additionalProperties": False}}}]}
+        # The root allows other keys, so only the structured path can be refused.
+        schema = {
+            "allOf": [
+                {
+                    "properties": {"literal.map": {"additionalProperties": False}},
+                    "additionalProperties": True,
+                }
+            ]
+        }
         assert eng.schema_permits_key(schema, "literal.map.bad", ("literal.map", "bad")) is False
         assert eng.schema_permits_key(schema, "literal.map.bad") is True
