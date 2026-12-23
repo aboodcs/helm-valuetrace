@@ -13,7 +13,6 @@ Supports:
 
 from __future__ import annotations
 
-import copy
 import re
 import tempfile
 from pathlib import Path
@@ -29,7 +28,6 @@ MAX_PACKAGES = 128
 __all__ = [
     "SubchartInfo",
     "discover_subcharts",
-    "load_subchart_values",
 ]
 
 
@@ -43,23 +41,6 @@ def _dependency_entries(charts_dir: Path):
     if entries is None:
         return None
     return [(p, d) for p, d in entries if not p.name.startswith((".", "_"))]
-
-
-def _load_yaml_file(path: Path) -> dict[str, Any]:
-    """Load bounded YAML, retaining the legacy empty result for a missing file."""
-    return load_values_file(path, missing_ok=True)[0]
-
-
-def _get_dependencies(chart_dir: Path) -> list[dict[str, Any]]:
-    """Return the list of dependencies from Chart.yaml."""
-    chart_yaml = chart_dir / "Chart.yaml"
-    with open_local(chart_dir, directory=True):
-        pass
-    if not chart_yaml.exists() and not chart_yaml.is_symlink():
-        return []
-    data = _load_yaml_file(chart_yaml)
-    deps = data.get("dependencies", [])
-    return deps if isinstance(deps, list) else []
 
 
 def _validate_dependencies_metadata(chart_dir: Path) -> list[dict[str, Any]] | None:
@@ -298,73 +279,6 @@ def discover_subcharts(
         if len(subcharts) > 512:
             raise ChartError("Subchart count limit exceeded")
     return subcharts
-
-
-def load_subchart_values(
-    parent_chart_dir: Path,
-    parent_values: dict[str, Any],
-) -> dict[str, tuple[dict[str, Any], str]]:
-    """Load and merge subchart values following Helm's coalescing semantics.
-
-    Preserved for backward compatibility with existing tests and CLI.
-    """
-    charts_dir = parent_chart_dir / "charts"
-    checked_entries = _dependency_entries(charts_dir)
-    if checked_entries is None:
-        return {}
-
-    dependencies = _get_dependencies(parent_chart_dir)
-    alias_map: dict[str, str] = {}
-    for dep in dependencies:
-        if isinstance(dep, dict):
-            name = dep.get("name", "")
-            alias = dep.get("alias", name)
-            alias_map[name] = alias
-
-    global_values = parent_values.get("global", {}) or {}
-    result: dict[str, tuple[dict[str, Any], str]] = {}
-
-    for subchart_dir, is_directory in checked_entries:
-        if not is_directory:
-            continue
-        with open_local(subchart_dir / "Chart.yaml", missing_ok=True) as metadata_fd:
-            if metadata_fd is None:
-                continue
-
-        subchart_name = subchart_dir.name
-        effective_name = alias_map.get(subchart_name, subchart_name)
-
-        subchart_values = _load_yaml_file(subchart_dir / "values.yaml")
-        parent_override = parent_values.get(effective_name, {}) or {}
-
-        merged = _merge_subchart_values(subchart_values, parent_override, global_values)
-        source_label = f"charts/{subchart_name}/values.yaml"
-        result[effective_name] = (merged, source_label)
-
-    return result
-
-
-def _merge_subchart_values(
-    subchart_defaults: dict[str, Any],
-    parent_override: dict[str, Any],
-    global_values: dict[str, Any],
-) -> dict[str, Any]:
-    """Merge subchart values following Helm coalescing order."""
-    merged = copy.deepcopy(subchart_defaults)
-    _deep_merge(merged, parent_override)
-    if global_values:
-        merged.setdefault("global", {})
-        _deep_merge(merged["global"], global_values)
-    return merged
-
-
-def _deep_merge(target: dict[str, Any], source: dict[str, Any]) -> None:
-    """In-place deep merge: source wins over target for scalar/list values."""
-    for key, value in source.items():
-        if isinstance(value, dict) and isinstance(target.get(key), dict):
-            _deep_merge(target[key], value)
-        else:
-            target[key] = copy.deepcopy(value)
 
 
 # The audited opt-in slice is metadata/shape validation and orchestration of the
