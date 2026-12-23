@@ -51,7 +51,19 @@ ROWS = {
     "--check": ("--check", 0, "engine", None),
     "--version": ("--version", 0, r"valuetrace-tui \d", None),
     "--clear-session": ("--clear-session", 0, "(?i)session", None),
+    # Each renders a ConfigMap only under its own condition (CTX/templates/a.yaml).
+    "--namespace": ("--usage CTX -n prod", 0, r"used +ns ", "--usage CTX"),
+    "--release-name": ("--usage CTX --release-name shop", 0, r"used +rel ", "--usage CTX"),
+    "--kube-version": ("--usage CTX --kube-version 1.19.0", 0, r"used +kube ", "--usage CTX"),
+    "--api-versions": (
+        "--usage CTX --api-versions example.com/v9",
+        0,
+        r"used +api ",
+        "--usage CTX",
+    ),
 }
+RENDERS = {"--usage", "--where", "--fail-on-unused", "--namespace", "--release-name"}
+RENDERS |= {"--kube-version", "--api-versions"}
 OPENS_THE_SCREEN = {"--analyze", "--no-session"}
 
 
@@ -69,7 +81,7 @@ def run(capsys, words: list[str]) -> tuple[int, str]:
 @pytest.mark.parametrize("option", ROWS)
 def test_option(option, tmp_path, capsys, monkeypatch):
     arguments, code, shows, without = ROWS[option]
-    if option in ("--usage", "--where", "--fail-on-unused") and not detect_helm().binary:
+    if option in RENDERS and not detect_helm().binary:
         pytest.skip("finding unused values renders with Helm")
     files = {
         "TEXT": "FROM-FILE",
@@ -81,6 +93,18 @@ def test_option(option, tmp_path, capsys, monkeypatch):
     files["CHART/values.yaml"] = "name: web\nforgotten: something\n"
     files["CHART/templates/a.yaml"] = (
         "apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: {{ .Values.name }}\n"
+    )
+    files["CTX/Chart.yaml"] = "apiVersion: v2\nname: ctx\nversion: 1.0.0\n"
+    files["CTX/values.yaml"] = "ns: a\nrel: b\nkube: c\napi: d\n"
+    files["CTX/templates/a.yaml"] = "".join(
+        f"{{{{- if {test} }}}}\n---\napiVersion: v1\nkind: ConfigMap\n"
+        f"metadata: {{name: {key}}}\ndata: {{v: {{{{ .Values.{key} | quote }}}}}}\n{{{{- end }}}}\n"
+        for key, test in (
+            ("ns", 'eq .Release.Namespace "prod"'),
+            ("rel", 'eq .Release.Name "shop"'),
+            ("kube", 'semverCompare "<1.20.0" .Capabilities.KubeVersion.Version'),
+            ("api", '.Capabilities.APIVersions.Has (print "example.com/" "v9")'),
+        )
     )
     for name, text in files.items():
         (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)

@@ -433,6 +433,8 @@ def _main(argv: list[str] | None = None) -> int:
         )
     )
     with contextlib.ExitStack() as stack:
+        # Reset on return, so one call (a test, a library user) never leaks into the next.
+        stack.callback(set_render_context, RenderContext())
         if chart_arg is not None and engine_api.is_chart_archive(Path(chart_arg)):
             # B13: unpack with the engine's bounded loader; the folder lives until we return.
             try:
