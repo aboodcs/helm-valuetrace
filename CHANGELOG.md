@@ -35,6 +35,9 @@
   `PATH is a folder; -f needs a values file`.
 
 ### Changed behaviour
+- **Pilot documents no longer installed (D5).** The wheel installed `docs/pilot/*` and
+  `docs/pilot-compatibility.md` under `share/helm-valuetrace/docs`; they describe a pilot kit
+  that was never released. They stay in the repository.
 - **Links inside a chart (B12).** Every symlink in a chart was refused, though Helm follows them.
   A link whose final target is a file or folder inside the same chart is now followed by the
   trace, `render-check` and the other render commands, and the terminal app. Links that leave

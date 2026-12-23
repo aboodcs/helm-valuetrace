@@ -73,18 +73,12 @@ helm_valuetrace = ["py.typed"]
     "docs/input-security.md",
     "docs/versioning.md",
     "docs/commands.md",
-    "docs/pilot-compatibility.md",
     "docs/render-check.md",
     "docs/impact.md",
     "docs/local-dependencies.md",
     "docs/diagnose.md",
     "docs/whynot.md",
     "docs/autopsy.md",
-]
-
-"share/helm-valuetrace/docs/pilot" = [
-    "docs/pilot/START-HERE.md", "docs/pilot/INSTALL.md", "docs/pilot/LIMITATIONS.md",
-    "docs/pilot/FEEDBACK.md", "docs/pilot/EXPECTED-RESULTS.md",
 ]
 
 # ---------------------------------------------------------------------------

@@ -120,18 +120,21 @@ class TestPackagingArtifacts(unittest.TestCase):
                 self.assertIsNotNone(member, relative)
                 self.assertEqual(member.read(), module.read_bytes(), relative)
 
-    def test_pilot_fixture_and_guides_in_wheel(self) -> None:
+    def test_example_fixture_and_guides_in_wheel(self) -> None:
         with zipfile.ZipFile(self.whl_path) as wheel:
             prefix = f"helm_valuetrace-{__version__}.data/data/share/helm-valuetrace/"
             for path in sorted((REPO_ROOT / "examples/investigation").rglob("*")):
                 if path.is_file():
                     relative = path.relative_to(REPO_ROOT).as_posix()
                     self.assertEqual(wheel.read(prefix + relative), path.read_bytes())
-            for guide in ("commands.md", "pilot-compatibility.md"):
+            for guide in ("commands.md", "render-check.md"):
                 self.assertEqual(
                     wheel.read(prefix + "docs/" + guide),
                     (REPO_ROOT / "docs" / guide).read_bytes(),
                 )
+            # D5: the old pilot kit (never released) is not installed any more.
+            names = wheel.namelist()
+            self.assertFalse([n for n in names if "/docs/pilot" in n], names)
 
     def test_sdist_preserves_test_inputs_and_executable_installers(self) -> None:
         with tarfile.open(self.sdist_path) as sdist:
