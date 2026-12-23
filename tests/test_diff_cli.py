@@ -98,9 +98,26 @@ def test_fail_on_changes_exit_is_opt_in(charts, fail, changed):
 
 @pytest.mark.parametrize("output", ["table", "json", "yaml"])
 def test_source_only_changes_are_displayed_and_gate_exit(charts, output):
+    # B7: by default diff compares values; equal values from other sources are no change.
     before, _ = charts
     status, stdout, stderr = invoke(
         before, before, "--after-set", "replicas=1", "--fail-on-changes", "-o", output
+    )
+    assert status == 0 and stderr == ""
+    if output != "table":
+        report = json.loads(stdout) if output == "json" else yaml.safe_load(stdout)
+        assert report["changes"] == []
+        assert report["metadata"]["include_source_changes"] is False
+    # With --include-source-changes they are shown and count for --fail-on-changes.
+    status, stdout, stderr = invoke(
+        before,
+        before,
+        "--after-set",
+        "replicas=1",
+        "--fail-on-changes",
+        "--include-source-changes",
+        "-o",
+        output,
     )
     assert status == 5 and stderr == ""
     if output == "table":
@@ -236,6 +253,7 @@ def test_contributor_change_with_same_value_and_winner(charts):
         "ports[0]=80",
         "--path",
         "ports",
+        "--include-source-changes",  # B7: source-only changes are off by default
     )
     entry = report["changes"][0]
     assert entry["changes"] == ["CONTRIBUTING_SOURCES_CHANGED"]

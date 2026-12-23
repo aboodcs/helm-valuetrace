@@ -134,6 +134,14 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Return 5 when selected changes exist; real failures take precedence",
     )
+    parser.add_argument(
+        "--include-source-changes",
+        action="store_true",
+        help=(
+            "Also report keys whose value is the same but comes from a different file or "
+            "line; they then count for --fail-on-changes (default: values only)"
+        ),
+    )
     for option, help_text in (
         ("strict-unknown", "Return 2 for unknown override keys on either side"),
         ("strict-schema", "Require and enforce values.schema.json on both sides"),
@@ -283,6 +291,7 @@ def run(args: argparse.Namespace) -> int:
         redact_patterns=args.redact_pattern,
         redact_paths=redactions,
         selected_paths=selectors,
+        include_source_changes=args.include_source_changes,
     )
     document = result.to_dict()
     document["metadata"].update(
@@ -293,6 +302,7 @@ def run(args: argparse.Namespace) -> int:
             "after_helm_major_version": majors[1],
             "path_filter_count": len(selectors),
             "fail_on_changes": args.fail_on_changes,
+            "include_source_changes": args.include_source_changes,
             "redaction_enabled": True,
             "experimental_subcharts": True,
         }

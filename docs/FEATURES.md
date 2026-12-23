@@ -86,6 +86,7 @@ for the terminal UI, in `tui/tests/test_every_flag.py`.
 | `--redact-pattern` | Additional sensitive key-name glob; repeatable | `test_option[diff --redact-pattern]` | works |
 | `-o, --output table\|json\|yaml` | Output format: table, json or yaml (default: table) | `test_option[diff --output]` | works |
 | `--fail-on-changes` | Return 5 when selected changes exist; real failures take precedence | `test_option[diff --fail-on-changes]` | works |
+| `--include-source-changes` | Also report keys whose value is the same but comes from a different file or line; they then count for --fail-on-changes (default: values only) | `test_option[diff --include-source-changes]` | works |
 | `--strict-unknown` | Return 2 for unknown override keys on either side | `test_option[diff --strict-unknown]` | works |
 | `--strict-schema` | Require and enforce values.schema.json on both sides | `test_option[diff --strict-schema]` | works |
 | `--strict-reference` | Enforce both --before-reference-values and --after-reference-values | `test_option[diff --strict-reference]` | works |

@@ -203,6 +203,14 @@ def _diff() -> list[Case]:
     row("--redact-pattern", f"{both} --redact-pattern na*", "redacted", without=f"{base} {both}")
     row("--output", "-o json", r"\A\s*\{")
     row("--fail-on-changes", f"{both} --fail-on-changes", "2 changed", 5, f"{base} {both} -o json")
+    # B7: port=80 equals the default, so only its source changes; shown only with the option.
+    row(
+        "--include-source-changes",
+        "--after-set port=80 --include-source-changes --fail-on-changes",
+        "WINNING_SOURCE_CHANGED",
+        5,
+        f"{base} --after-set port=80 --fail-on-changes",
+    )
     rows.append(
         Case(
             "diff",

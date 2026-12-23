@@ -212,6 +212,11 @@ def _provenance(
     return winner, contributors, complete
 
 
+_VALUE_CHANGES = frozenset(
+    (DiffChange.ADDED, DiffChange.REMOVED, DiffChange.MODIFIED, DiffChange.TYPE_CHANGED)
+)
+
+
 def compare_traces(
     before: TraceResult,
     after: TraceResult,
@@ -220,6 +225,7 @@ def compare_traces(
     redact_paths: Iterable[str | PathKey] = (),
     selected_paths: Iterable[PathKey] = (),
     redact_literals: Iterable[str] = (),
+    include_source_changes: bool = True,
 ) -> DiffResult:
     """Compare raw effective values; return only detached, redacted comparison data.
 
@@ -229,6 +235,8 @@ def compare_traces(
     Extra redaction rules extend automatic protection and cannot disable it.
     Optional typed selectors match descendants and atomic/replaced ancestors
     before path scrubbing; protection still examines both complete input trees.
+    With ``include_source_changes=False`` a path whose value and type are equal on
+    both sides is not reported even if its sources differ (the diff command's default).
     """
     if not isinstance(before, TraceResult) or not isinstance(after, TraceResult):
         raise ValueTraceError("Diff requires two resolved TraceResult instances")
@@ -375,6 +383,8 @@ def compare_traces(
                 changes.append(DiffChange.CONTRIBUTING_SOURCES_CHANGED)
         if not changes:
             return
+        if not include_source_changes and not set(changes) & _VALUE_CHANGES:
+            return  # only the sources differ; the value is the same
         left_view = snapshot(before, left, path)
         right_view = snapshot(after, right, path)
         safe_path = tuple(scrub(p) if isinstance(p, str) else p for p in path)

@@ -35,6 +35,10 @@
   `PATH is a folder; -f needs a values file`.
 
 ### Changed behaviour
+- **`diff` compares values by default (B7).** Two files with different names and equal values
+  reported every key as changed, and `--fail-on-changes` failed. A key whose value is the same
+  is now no change; `--include-source-changes` brings back source-only changes, which then count
+  for `--fail-on-changes`. JSON and YAML gain `metadata.include_source_changes`.
 - **Keys the templates use are not unknown (B6).** `--strict-unknown` failed on many public
   charts' own CI values, because a key used in templates was missing from `values.yaml`. A key a
   template names directly, or one inside a section a template names, now counts as known, in

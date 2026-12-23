@@ -17,14 +17,20 @@ helm-valuetrace diff --before-chart . --after-chart . --after-values prod.yaml -
 `--fail-on-changes` exits with status 5 when something changed. In the terminal app,
 `:compare` puts your setup next to the chart defaults or another set of files.
 
+By default `diff` compares values: a key whose value is the same on both sides is not a
+change, even when it now comes from another file or line. `--include-source-changes` reports
+those too (`WINNING_SOURCE_CHANGED`, `CONTRIBUTING_SOURCES_CHANGED`), and then they count for
+`--fail-on-changes`.
+
 ## Common mistakes
 
 - **Two checkouts without source roots.** When before and after are two folders (for
   example two `git worktree` checkouts of a pull request), every value seems to come from a
-  new file, because the paths differ. Give `--before-source-root DIR` and
-  `--after-source-root DIR` (the two checkout folders): files are then named from there, and
-  only real changes remain.
-- **Expecting rendered manifests.** `diff` compares values, with their sources. For the
+  new file, because the paths differ. This matters with `--include-source-changes`. Give
+  `--before-source-root DIR` and `--after-source-root DIR` (the two checkout folders): files
+  are then named from there, and only real changes remain.
+- **Expecting rendered manifests.** `diff` compares values (and, with
+  `--include-source-changes`, their sources). For the
   rendered resources see `impact` in [advanced.md](../advanced.md).
 - **Different Helm versions on the two sides.** Both sides follow the same Helm unless you
   give `--before-helm-major-version` or `--after-helm-major-version`.
