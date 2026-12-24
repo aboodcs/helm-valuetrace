@@ -51,7 +51,8 @@ _CURL_LONG = ("--user", "--proxy-user")
 _CURL_SHORT = re.compile(r"-[a-zA-Z0-9#]{0,20}?[uU](?P<value>.*)", re.DOTALL)
 _CURL_SWITCHES = frozenset("sSfLkvigGNnqjJaIlOR#0123456")
 
-_BREAK = re.compile(r"[;|&\n]")
+_BREAKS = frozenset(";|&\n")
+_NAME_START = re.compile(r"[/\\(=`]")
 _WORD = re.compile(r"[;|&\n]|[^\s;|&]+")
 _EXEC_COMMA = re.compile(r"[\"'][ \t]{0,8},[ \t]{0,8}[\"']")
 _PORTS = re.compile(r"(?:[\d.]{1,15}:)?\d{1,5}:\d{1,5}(?:/\w{1,4})?")
@@ -92,6 +93,8 @@ class _Reader:
 
     def read(self, word: str) -> bool:
         program = self.program
+        if program is None and word.isalnum() and word.lower() not in _PROGRAMS:
+            return False  # by far the most words
         if self.waiting and program is not None:
             self.waiting = False
             return _is_pair(word) if program.pair else _is_password(word)
@@ -100,7 +103,9 @@ class _Reader:
             self.reset()
             return False
         if not bare.startswith("-"):
-            name = re.split(r"[/\\(=`]", bare[-160:])[-1].lower()
+            name = bare.lower()
+            if name not in _PROGRAMS:  # ``/usr/bin/mysql``, ``$(mysql``
+                name = _NAME_START.split(name[-160:])[-1]
             if name in _PROGRAMS:
                 self.program = _PROGRAMS[name]
                 self.ready = not self.program.after
@@ -113,6 +118,9 @@ class _Reader:
 
     def _option(self, word: str, program: _Program) -> bool:
         if program is _CURL:
+            if word in ("-u", "-U"):
+                self.waiting = True
+                return False
             name, equals, value = word.partition("=")
             if name.rstrip(_EDGE) in _CURL_LONG:
                 self.waiting = not equals
@@ -143,7 +151,7 @@ def _words(text: str) -> Iterable[str]:
 
 def _read_text(reader: _Reader, text: str) -> bool:
     for word in _words(text):
-        if _BREAK.fullmatch(word):
+        if word in _BREAKS:
             reader.reset()
         elif reader.read(word):
             return True
