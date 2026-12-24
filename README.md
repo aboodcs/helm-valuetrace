@@ -10,6 +10,7 @@
 ![Helm 3 and 4](https://img.shields.io/badge/helm-3%20%7C%204-0f1689)
 [![License: MIT](https://img.shields.io/badge/license-MIT-2ea44f)](https://github.com/aboodcs/helm-valuetrace/blob/main/LICENSE)
 
+[Watch](#watch-it-work) ·
 [Quick start](#quick-start) ·
 [Features](#features) ·
 [Use it in CI](#use-it-in-ci) ·
@@ -26,6 +27,15 @@ wrong image tag. Helm shows you the result, but not which file caused it.
 **ValueTrace does.** It merges your values with the same rules as your Helm, remembers where each
 one was set, and points at the line. It only reads files and never contacts a cluster.
 
+## Watch it work
+
+Real commands on a real terminal, step by step, with voice and captions. Click a picture to get the full video.
+
+| ▶ The terminal app · 7 minutes | ▶ The command line · 9 minutes |
+| :---: | :---: |
+| <a href="https://github.com/aboodcs/helm-valuetrace/releases/download/v0.3.0rc7/helm-valuetrace-tui-tour.mp4"><img src="https://raw.githubusercontent.com/aboodcs/helm-valuetrace/main/docs/media/tui-preview.gif" width="400" alt="Preview of the terminal app video"></a> | <a href="https://github.com/aboodcs/helm-valuetrace/releases/download/v0.3.0rc7/helm-valuetrace-cli-tour.mp4"><img src="https://raw.githubusercontent.com/aboodcs/helm-valuetrace/main/docs/media/demo.gif" width="400" alt="Preview of the command line video"></a> |
+| Pick a chart, browse the values, open files, compare setups | Find who set a value, catch mistakes, use it in CI |
+
 <a name="install"></a>
 
 ## Quick start
@@ -35,7 +45,14 @@ pip install helm-valuetrace
 vt                            # opens the terminal app; pick the built-in demo
 ```
 
-Then ask about your own chart:
+Does pip say `externally-managed-environment`? Use pipx:
+
+```bash
+sudo apt install pipx && pipx ensurepath
+pipx install helm-valuetrace
+```
+
+Open a new terminal, and you are ready. Now ask about your own chart:
 
 ```bash
 helm-valuetrace CHART -f values-prod.yaml --explain image.tag
@@ -60,8 +77,8 @@ helm plugin install https://github.com/aboodcs/helm-valuetrace --verify=false   
 helm plugin install https://github.com/aboodcs/helm-valuetrace                  # Helm 3
 ```
 
-You need Linux and Python 3.10 or newer. pipx, uv, installing from a clone and fixes for common
-errors are in the [install guide](https://github.com/aboodcs/helm-valuetrace/blob/main/docs/install.md).
+You need Linux and Python 3.10 or newer. More ways to install are in the
+[install guide](https://github.com/aboodcs/helm-valuetrace/blob/main/docs/install.md).
 
 ## Features
 
@@ -164,9 +181,6 @@ valuetrace-tui . -f prod.yaml --report          # what is wrong
 valuetrace-tui . -f prod.yaml                   # all of it in the terminal app (q quits)
 ```
 
-Rather watch? Two narrated tours: [the command line](https://github.com/aboodcs/helm-valuetrace/releases/download/v0.3.0rc7/helm-valuetrace-cli-tour.mp4)
-(9 minutes) and [the terminal app](https://github.com/aboodcs/helm-valuetrace/releases/download/v0.3.0rc7/helm-valuetrace-tui-tour.mp4) (7 minutes).
-
 ## Safe by design
 
 - **Read-only.** It never edits your charts or values and never reads your kubeconfig.
@@ -186,9 +200,28 @@ More in [SECURITY.md](https://github.com/aboodcs/helm-valuetrace/blob/main/SECUR
 | [The terminal app](https://github.com/aboodcs/helm-valuetrace/blob/main/docs/guide/terminal-app.md) | [Install guide](https://github.com/aboodcs/helm-valuetrace/blob/main/docs/install.md) |
 | [Comparing two setups](https://github.com/aboodcs/helm-valuetrace/blob/main/docs/guide/compare.md) | [Changelog](https://github.com/aboodcs/helm-valuetrace/blob/main/CHANGELOG.md) |
 
-### Troubleshooting
+## Troubleshooting
 
-Common messages and their fixes are in the [install guide](https://github.com/aboodcs/helm-valuetrace/blob/main/docs/install.md#troubleshooting).
+Copy, paste, done. Every other message is in the [install guide](https://github.com/aboodcs/helm-valuetrace/blob/main/docs/install.md#troubleshooting).
+
+**`vt: command not found`**
+
+```bash
+export PATH="$HOME/.local/bin:$PATH"
+vt --check
+```
+
+**`vt` opens another program** (VirusTotal uses the same name)
+
+```bash
+valuetrace-tui --check        # the long name; with the Helm plugin: helm valuetrace tui
+```
+
+**Something is old or broken**
+
+```bash
+pip install --upgrade --force-reinstall helm-valuetrace
+```
 
 ## Status
 
