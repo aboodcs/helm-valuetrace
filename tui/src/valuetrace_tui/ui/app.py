@@ -2,9 +2,14 @@
 
 from __future__ import annotations
 
+import asyncio
+import contextlib
 import os
+import signal
+from collections.abc import Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 from textual.app import App
 
@@ -44,6 +49,43 @@ class ValueTraceApp(App[None]):
         self.initial_sets = tuple(options.sets)
         self.autorun = options.autorun
         self.no_color_mode = bool(os.environ.get("NO_COLOR")) or self.no_color
+        self.ended_by: int | None = None  # the signal that closed the app
+
+    async def run_async(self, *args: Any, **kwargs: Any) -> None:
+        with self._close_on_signals():
+            await super().run_async(*args, **kwargs)
+
+    @contextlib.contextmanager
+    def _close_on_signals(self) -> Iterator[None]:
+        """Let Ctrl+C from outside, ``kill`` and a closed terminal close the app like ``q``.
+
+        An ordinary signal handler raises its exception inside whatever part of the app is
+        running. When that is a view, the clean-up stops half way: the terminal is not
+        restored, and the thread that reads the keyboard keeps the program alive for ever.
+        """
+        loop = asyncio.get_running_loop()
+        old = {}
+        for name in ("SIGINT", "SIGTERM", "SIGHUP"):
+            number = getattr(signal, name, None)  # no SIGHUP on Windows
+            handler = number and signal.getsignal(number)
+            if callable(handler):  # a signal that is ignored (nohup) stays ignored
+                with contextlib.suppress(NotImplementedError, RuntimeError, ValueError):
+                    loop.add_signal_handler(number, self._close_by, number)
+                    old[number] = handler
+        try:
+            yield
+        finally:
+            for number, handler in old.items():
+                loop.remove_signal_handler(number)
+                signal.signal(number, handler)
+
+    def _close_by(self, number: int) -> None:
+        from ..core.usage import stop_all
+
+        self.ended_by = number
+        signal.signal(number, signal.SIG_DFL)  # the same signal again ends it at once
+        stop_all()
+        self.exit()
 
     def on_mount(self) -> None:
         if self.options.chart is None:

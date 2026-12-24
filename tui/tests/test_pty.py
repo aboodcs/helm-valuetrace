@@ -237,6 +237,52 @@ def test_quitting_does_not_wait_for_the_unused_check(launch, tmp_path, monkeypat
     assert time.monotonic() - started < 5
 
 
+INTERRUPTED_APP = """
+import os, pathlib, signal, sys, time
+from valuetrace_tui.cli import main
+from valuetrace_tui.ui.main_screen import MainScreen
+
+def show(self, name):
+    os.kill(os.getpid(), int(os.environ["END"]))
+    time.sleep(0.01)
+    pathlib.Path(os.environ["MARK"]).write_text("the view finished its work")
+
+MainScreen.action_goto = show
+sys.exit(main())
+"""
+
+
+@pytest.mark.parametrize("end", [signal.SIGINT, signal.SIGTERM, signal.SIGHUP])
+def test_a_signal_does_not_interrupt_a_view_in_the_middle(tmp_path, end):
+    # An exception raised inside a view left the app running for ever in about one of 200
+    # runs: the clean-up stopped half way. The app must close itself instead, as with q.
+    mark = tmp_path / "mark"
+    env = dict(os.environ, TERM="xterm-256color", XDG_CONFIG_HOME=str(tmp_path / "cfg"))
+    env |= {"END": str(int(end)), "MARK": str(mark)}
+    term = Terminal([sys.executable, "-c", INTERRUPTED_APP, *demo_args()], env)
+    try:
+        assert " welcome " in term.wait_for(lambda t: " welcome " in t), term.text()
+        term.send("\x1b", 0.1)
+        term.wait_for(lambda t: " welcome " not in t)
+        term.send("4", 0.1)
+        assert term.wait_exit() == (0 if end == signal.SIGINT else 128 + end), term.state()
+    finally:
+        term.kill()
+    assert mark.exists()
+
+
+def test_closing_the_terminal_window_ends_the_app(launch):
+    term = launch(*demo_args())
+    assert " welcome " in term.wait_for(lambda t: " welcome " in t), term.text()
+    os.close(term.fd)
+    end = time.monotonic() + 8
+    done = 0
+    while not done and time.monotonic() < end:
+        done, _status = os.waitpid(term.pid, os.WNOHANG)
+        time.sleep(0.05)
+    assert done, term.state()
+
+
 @pytest.mark.parametrize("end", ["quit", signal.SIGTERM])
 def test_values_from_a_pipe_open_in_the_app_and_leave_nothing(launch, tmp_path, monkeypatch, end):
     # N3: `vt CHART -f <(command)` said that the file does not exist.

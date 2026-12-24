@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import contextlib
 import re
+import signal
 import sys
 from pathlib import Path
 
@@ -535,8 +536,9 @@ def _launch(args: argparse.Namespace, chart_arg: Path | None, sets: list[SetOpti
         return 1
 
     session = SessionStore(default_session_path(), enabled=not args.no_session)
+    app = ValueTraceApp(options, session)
     try:
-        ValueTraceApp(options, session).run()
+        app.run()
     except KeyboardInterrupt:
         # Python 3.11+ asyncio turns SIGINT into cancellation of the app's
         # main task and Textual quits normally (exit 0). On 3.10 the interrupt
@@ -549,6 +551,8 @@ def _launch(args: argparse.Namespace, chart_arg: Path | None, sets: list[SetOpti
         from .core.usage import stop_all
 
         stop_all()
+    if app.ended_by is not None and app.ended_by != signal.SIGINT:
+        return 128 + app.ended_by
     return 0
 
 
