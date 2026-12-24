@@ -477,7 +477,9 @@ class ConfigScreen(Screen[None]):
         if bundle is None:
             self._message(f"Analysis failed: {error}", ERR)
             return
-        self.app.session.remember(request.chart, request.values_files)  # type: ignore[attr-defined]
+        # The copy of a pipe is gone after this run: nothing to open next time.
+        kept = tuple(f for f in request.values_files if not eng.is_piped(f))
+        self.app.session.remember(request.chart, kept)  # type: ignore[attr-defined]
         self._message("")
         self.app.push_screen(MainScreen(bundle, self.app.redaction))  # type: ignore[attr-defined]
 

@@ -227,3 +227,35 @@ def test_quitting_does_not_wait_for_the_unused_check(launch, tmp_path, monkeypat
     code = term.wait_exit()
     assert code == 0, f"exit {code}\n{term.state()}\n{term.text()}"
     assert time.monotonic() - started < 5
+
+
+@pytest.mark.parametrize("end", ["quit", signal.SIGTERM])
+def test_values_from_a_pipe_open_in_the_app_and_leave_nothing(launch, tmp_path, monkeypatch, end):
+    # N3: `vt CHART -f <(command)` said that the file does not exist.
+    private = tmp_path / "private"
+    private.mkdir()
+    monkeypatch.setenv("TMPDIR", str(private))
+    reader, writer = os.pipe()
+    os.set_inheritable(reader, True)
+    os.write(writer, b"replicaCount: 7654\n")
+    os.close(writer)
+    try:
+        term = launch(str(DEMO / "chart"), "-f", f"/dev/fd/{reader}", "--helm-major", "4")
+    finally:
+        os.close(reader)
+    term.pump(4.0)
+    term.send("\x1b", 1.0)
+    assert "7654" in term.text(), term.text()
+    term.send("4", 1.0)  # Sources
+    text = term.text()
+    assert "<pipe 1>" in text, text
+    assert "valuetrace-values-" not in text and "/dev/fd" not in text
+    assert len(list(private.glob("valuetrace-values-*"))) == 1
+    if end == "quit":
+        term.send("q", 0.5)
+    else:
+        os.kill(term.pid, end)
+    assert term.wait_exit() == (0 if end == "quit" else 128 + end), term.state()
+    assert list(private.iterdir()) == []
+    saved = "".join(p.read_text() for p in (tmp_path / "cfg").rglob("*.json"))
+    assert "valuetrace-values-" not in saved

@@ -12,6 +12,7 @@ from helm_valuetrace.cli_errors import SafeArgumentParser
 from helm_valuetrace.rendering.cli import add_render_context_arguments, render_request
 from helm_valuetrace.rendering.contracts import HelmOverride
 from helm_valuetrace.status_help import explain_status
+from helm_valuetrace.values_args import refuse_piped_export
 
 from .engine import WhyNotEngine
 from .export import ExportFailure, export_witnesses
@@ -83,6 +84,8 @@ def build_whynot_parser() -> SafeArgumentParser:
 
 def run_whynot(argv: list[str]) -> int:
     args = parse_cli_args(build_whynot_parser(), argv)
+    if args.export_witnesses:
+        refuse_piped_export("--export-witnesses", args.values)
     overrides = tuple(
         HelmOverride(flag, value)
         for flag, values in (

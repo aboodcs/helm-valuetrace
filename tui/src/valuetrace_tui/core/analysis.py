@@ -217,6 +217,8 @@ def _stamp(path: Path) -> FileStamp | None:
 
 
 def short_path(path: Path, chart_dir: Path) -> str:
+    if eng.is_piped(path):
+        return eng.values_label(path)
     candidates = [str(path)]
     with contextlib.suppress(ValueError):
         candidates.append(str(path.relative_to(chart_dir)))
@@ -504,7 +506,7 @@ def _run(request: AnalysisRequest, redaction: RedactionPolicy, helm: HelmInfo) -
     reference_values = reference_source = None
     if request.reference_values is not None:
         reference_values, _, _ = eng.load_values_file(request.reference_values.resolve())
-        reference_source = str(request.reference_values)
+        reference_source = eng.values_label(request.reference_values)
 
     groups = _set_groups(request)
     set_entries = eng.parse_all_set_arguments(

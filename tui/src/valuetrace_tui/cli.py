@@ -70,7 +70,7 @@ def build_parser() -> argparse.ArgumentParser:
         )
     p.add_argument(
         "--reference-values",
-        type=Path,
+        action=engine_api.ValuesFile,
         metavar="FILE",
         help="report keys that are missing from this values file",
     )
@@ -520,7 +520,7 @@ def _launch(args: argparse.Namespace, chart_arg: Path | None, sets: list[SetOpti
         return _usage(options, args.fail_on_unused)
     if args.where:
         return _where(options, args.where)
-    if any(engine_api.values_label(f) != str(f) for f in args.values):
+    if any(engine_api.values_label(f) == engine_api.STDIN_LABEL for f in args.values):
         print(
             "-f - (standard input) works with --report, --usage or --where; "
             "the interactive app needs the terminal on standard input.",

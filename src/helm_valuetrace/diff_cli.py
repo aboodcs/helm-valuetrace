@@ -22,7 +22,7 @@ from .models import TraceResult
 from .output.diff import render_diff
 from .output.safety import terminal_safe
 from .parsers.set_parser import _parse_key_path
-from .values_args import ValuesFiles, values_label
+from .values_args import ValuesFile, ValuesFiles, is_piped, values_label
 
 SET_FAMILIES = ("set", "set-string", "set-file", "set-json", "set-literal")
 
@@ -83,7 +83,7 @@ def build_parser() -> argparse.ArgumentParser:
         )
         group.add_argument(
             f"--{side}-reference-values",
-            type=Path,
+            action=ValuesFile,
             metavar="FILE",
             help="Existing allowed-key/reference validation input",
         )
@@ -192,12 +192,12 @@ def _source_labels(files: list[Path], chart: Path, source_root: Path | None) -> 
         raise ValueTraceError("Source root must be a local directory")
     labels = {}
     for path in files:
+        if is_piped(path):
+            labels[path] = values_label(path)  # <stdin>
+            continue
         try:
             relative = path.resolve().relative_to(root)
         except ValueError:
-            if values_label(path) != str(path):
-                labels[path] = values_label(path)  # <stdin>
-                continue
             if source_root is not None:
                 raise ValueTraceError("Values file lies outside its source root") from None
             labels[path] = str(path)

@@ -80,7 +80,13 @@ try:  # pragma: no cover - exercised implicitly by every test
     from helm_valuetrace.rendering.contracts import UnsafeChartLink
     from helm_valuetrace.rendering.inputs import chart_file
     from helm_valuetrace.subcharts import discover_subcharts
-    from helm_valuetrace.values_args import ValuesFiles, values_label
+    from helm_valuetrace.values_args import (
+        STDIN_LABEL,
+        ValuesFile,
+        ValuesFiles,
+        is_piped,
+        values_label,
+    )
 
     ENGINE_IMPORT_ERROR: str | None = None
 except ImportError as exc:  # pragma: no cover
@@ -102,6 +108,8 @@ REQUIRED_FEATURES: tuple[tuple[str, str], ...] = (
     ("helm_valuetrace.core", "final_assignment"),
     ("helm_valuetrace.core", "removed_by_null"),
     ("helm_valuetrace.values_args", "ValuesFiles"),
+    ("helm_valuetrace.values_args", "ValuesFile"),
+    ("helm_valuetrace.values_args", "is_piped"),
     ("helm_valuetrace.parsers.chart_loader", "TgzChartLoader"),
     ("helm_valuetrace.cli", "_is_archive_path"),
     ("helm_valuetrace.analysis.templates", "referenced_keys"),

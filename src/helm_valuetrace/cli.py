@@ -34,7 +34,7 @@ from .core import (
 from .models import DeniedSource, PathKey, SourceType
 from .output.safety import contributor_rows, escaped_path, terminal_safe
 from .parsers.set_parser import parse_all_set_arguments
-from .values_args import ValuesFiles, values_label
+from .values_args import ValuesFile, ValuesFiles, values_label
 
 
 def add_value_source_arguments(parser: argparse.ArgumentParser, *, reference: bool = True) -> None:
@@ -93,7 +93,7 @@ def add_value_source_arguments(parser: argparse.ArgumentParser, *, reference: bo
     if reference:
         value_sources.add_argument(
             "--reference-values",
-            type=Path,
+            action=ValuesFile,
             metavar="FILE",
             help="Use FILE as the allowed-key structure without merging its values",
         )
@@ -484,6 +484,7 @@ def _find_denied_sources(
     for value_path in value_paths:
         resolved = value_path.resolve()
         candidates = {
+            values_label(value_path),
             str(value_path),
             value_path.as_posix(),
             value_path.name,
@@ -492,7 +493,7 @@ def _find_denied_sources(
         }
         for pattern in patterns:
             if any(fnmatch.fnmatchcase(candidate, pattern) for candidate in candidates):
-                denied.append(DeniedSource(source=str(value_path), pattern=pattern))
+                denied.append(DeniedSource(source=values_label(value_path), pattern=pattern))
                 break
     return denied
 
@@ -914,7 +915,7 @@ def _resolve_captured_values(
         reference_path = args.reference_values.resolve()
         # A ValueTrace-only input, not a Helm values file: documents always merge.
         reference_values, _, _ref_cols = load_values_file(reference_path, first_document_only=False)
-        reference_source = str(args.reference_values)
+        reference_source = values_label(args.reference_values)
 
     all_set_entries = parse_all_set_arguments(
         set_args=args.set_values or [],

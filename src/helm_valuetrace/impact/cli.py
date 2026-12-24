@@ -10,6 +10,7 @@ from helm_valuetrace.cli_errors import SafeArgumentParser
 from helm_valuetrace.rendering.cli import add_render_context_arguments, render_request
 from helm_valuetrace.status_help import explain_status
 from helm_valuetrace.subcharts import LOCAL_DEPENDENCY_HINTS
+from helm_valuetrace.values_args import ValuesFile
 
 from .engine import ImpactEngine
 from .models import Classification, ImpactRequest
@@ -35,16 +36,14 @@ def build_impact_parser(command: str = "impact"):
     )
     parser.add_argument(
         "--before-values",
-        action="append",
-        type=Path,
+        action=ValuesFile,
         default=[],
         metavar="FILE",
         help="Values file of the old configuration; repeatable, later files win",
     )
     parser.add_argument(
         "--after-values",
-        action="append",
-        type=Path,
+        action=ValuesFile,
         default=[],
         metavar="FILE",
         help="Values file of the new configuration; repeatable, later files win",

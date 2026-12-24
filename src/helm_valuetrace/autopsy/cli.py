@@ -7,6 +7,7 @@ from helm_valuetrace.cli_errors import SafeArgumentParser
 from helm_valuetrace.diagnostics.models import RuleId
 from helm_valuetrace.impact.cli import build_impact_parser, impact_request_from_args
 from helm_valuetrace.status_help import explain_status
+from helm_valuetrace.values_args import refuse_piped_export
 
 from .engine import AutopsyEngine
 from .export import ExportFailure, export_reduction
@@ -57,6 +58,8 @@ def build_autopsy_parser() -> SafeArgumentParser:
 
 def run_autopsy(argv: list[str]) -> int:
     args = parse_cli_args(build_autopsy_parser(), argv)
+    if args.export_reduction is not None:
+        refuse_piped_export("--export-reduction", (*args.before_values, *args.after_values))
     request = AutopsyRequest(
         impact_request_from_args(args),
         RuleId(args.rule),
