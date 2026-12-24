@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.3.0rc8 (not released yet; valuetrace-tui 0.2.0a5)
+## 0.3.0rc8 (2026-12-24; valuetrace-tui 0.2.0a5)
 
 **Upgrade from 0.3.0rc7.** That version has two serious mistakes, both fixed here: its
 unused-values check can use all memory (N1), and it hides real typos (N2).
