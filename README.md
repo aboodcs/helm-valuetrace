@@ -1,383 +1,206 @@
 <div align="center">
 
-# Helm ValueTrace
+<h1>Helm ValueTrace</h1>
 
-**Know where every Helm value comes from, which ones your chart never uses, and what is wrong with them, before you deploy.**
+**Find the file and line behind every Helm value, before you deploy.**
 
-![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3776ab)
+[![CI](https://github.com/aboodcs/helm-valuetrace/actions/workflows/test.yaml/badge.svg)](https://github.com/aboodcs/helm-valuetrace/actions/workflows/test.yaml)
+[![PyPI](https://img.shields.io/pypi/v/helm-valuetrace?color=3776ab)](https://pypi.org/project/helm-valuetrace/)
+[![Artifact Hub](https://img.shields.io/badge/Artifact%20Hub-helm--valuetrace-417598)](https://artifacthub.io/packages/helm-plugin/helm-valuetrace/valuetrace)
 ![Helm 3 and 4](https://img.shields.io/badge/helm-3%20%7C%204-0f1689)
-![Tested on Linux](https://img.shields.io/badge/tested%20on-linux-555)
-![Read-only](https://img.shields.io/badge/changes%20your%20files-never-2ea44f)
-![License MIT](https://img.shields.io/badge/license-MIT-blue)
-![Status: preview](https://img.shields.io/badge/status-preview-orange)
+[![License: MIT](https://img.shields.io/badge/license-MIT-2ea44f)](https://github.com/aboodcs/helm-valuetrace/blob/main/LICENSE)
 
-[Install](#install) ·
-[Try it in 60 seconds](#try-it-in-60-seconds) ·
-[Video tour](#video-tour) ·
+[Quick start](#quick-start) ·
 [Features](#features) ·
-[Which command?](#which-command-do-i-need) ·
-[Docs](#documentation) ·
-[FAQ](#faq)
+[Use it in CI](#use-it-in-ci) ·
+[Compare](#how-it-compares) ·
+[Docs](#documentation)
 
-![A 30-second demo: where each value comes from, values the chart never uses, problems with fixes, the terminal app, and comparing two setups](https://raw.githubusercontent.com/aboodcs/helm-valuetrace/main/docs/media/demo.gif)
+<img src="https://raw.githubusercontent.com/aboodcs/helm-valuetrace/main/docs/images/hero.svg" width="100%" alt="Lines of values.yaml and prod.yaml traced to three answers: image.tag is 1.26, set by prod.yaml line 4; country is false, because YAML reads NO as false; imaage.pullPolicy changes nothing, because it is a typo of image">
 
 </div>
 
-> **Preview.** Version 0.3.0rc8 (engine) and 0.2.0a5 (terminal app). It is tested on Linux
-> with Helm 3 and 4 and is safe to use (read-only), but options and output may still change
-> before 1.0. Feedback and bug reports are very welcome.
+You deploy with `values.yaml`, two or three `-f` files and a few `--set` flags. Production gets the
+wrong image tag. Helm shows you the result, but not which file caused it.
 
----
+**ValueTrace does.** It merges your values with the same rules as your Helm, remembers where each
+one was set, and points at the line. It only reads files and never contacts a cluster.
 
-## Why
+<a name="install"></a>
 
-A real chart is deployed with a stack of values: the chart's `values.yaml`, then
-`-f common.yaml -f prod.yaml`, then a few `--set` flags from CI. When something is wrong in
-production, Helm shows you the final result and nothing else. You are left asking:
-
-- **Where did this value come from?** Which file, which line, and what did it replace?
-- **Is this value even used?** Or did a typo like `imaage:` make Helm ignore it, without a word?
-- **What is wrong?** `country: NO` is the boolean `false` in YAML. A port is a string in one file
-  and a number in another. A key the chart does not know.
-
-Helm ValueTrace answers these three questions with one command. It merges the values **exactly
-like the Helm you have installed** (Helm 3 or Helm 4 rules), keeps the file and line of every
-assignment, and explains each problem in plain words.
-
-![How it works: your values files and flags go in; ValueTrace merges them like Helm, traces each assignment, checks for problems, tests what the chart uses, and hides secrets; out come the answers](https://raw.githubusercontent.com/aboodcs/helm-valuetrace/main/docs/images/png/overview.png)
-
-It is **local and read-only**: it never changes your files, never reads your kubeconfig, and never
-contacts a cluster. Secrets are hidden by default.
-
-## Install
-
-You need **Python 3.10 or newer** on **Linux** (macOS should work but is not tested yet).
-**Helm 3 or 4** is needed for:
-
-- the unused-values check: `--usage`, the Unused view, and the "used in" part of `--where`
-  (they run `helm template`);
-- the Helm plugin (`helm valuetrace ...`) and its `vt` command;
-- the advanced commands `render-check`, `impact`, `diagnose`, `whynot` and `autopsy` (without
-  Helm they stop with status 3 and say `INCONCLUSIVE`).
-
-Everything else works without Helm, and then follows Helm 3 rules unless you pass
-`--helm-major-version 4`.
-
-**Option 1: from PyPI.** The quickest start. One install gives you both programs:
+## Quick start
 
 ```bash
 pip install helm-valuetrace
-helm-valuetrace CHART -f values-prod.yaml      # commands: where each value comes from
-vt CHART -f values-prod.yaml                   # the terminal app, full screen (Ctrl+Q quits)
+vt                            # opens the terminal app; pick the built-in demo
 ```
 
-This is new in 0.3.0rc7; older versions on PyPI have only `helm-valuetrace`. `valuetrace-tui`
-is the long name of `vt`. VirusTotal's command-line tool is also called `vt`: if you use it, install
-ValueTrace in its own virtual environment, so that it does not take that name, and run
-`valuetrace-tui`.
-
-**Option 2: clone and install.** Recommended for the walkthrough, because it includes the demo
-chart used below.
+Then ask about your own chart:
 
 ```bash
-git clone https://github.com/aboodcs/helm-valuetrace.git
-cd helm-valuetrace
-python3 -m venv .venv && . .venv/bin/activate
-pip install .
+helm-valuetrace CHART -f values-prod.yaml --explain image.tag
 ```
 
-**Option 3: install the commands for your user with [pipx](https://pipx.pypa.io).** No clone needed.
+```text
+Final value:
+  1.26
 
-```bash
-pipx install "helm-valuetrace @ git+https://github.com/aboodcs/helm-valuetrace.git"
+Source history:
+  values.yaml:5: 1.25 (default, overridden; image.tag)
+  prod.yaml:4: 1.26 (values-file, contributing; image.tag)
+
+Final winner:
+  prod.yaml:4
 ```
 
-**Option 4: as a Helm plugin** (`helm valuetrace ...`), from a clone. It brings its own copy
-of everything, the terminal app included:
-
-```bash
-./install-local.sh            # remove it again with ./uninstall-local.sh
-helm valuetrace CHART -f values-prod.yaml      # where each value comes from
-helm valuetrace tui                            # the terminal app, full screen (Ctrl+Q quits)
-vt                                             # the same, shorter
-```
-
-The plugin install also puts a small `vt` command in `~/.local/bin` (or in
-`$VALUETRACE_BIN_DIR`), so `vt` and `vt CHART -f FILE` work from any folder. It never replaces
-a `vt` that is not its own, and `./uninstall-local.sh` removes it. After
-`helm plugin uninstall valuetrace`, a `vt` left behind says how to remove it. VirusTotal's
-command-line tool is also called `vt`: if one is on your PATH, the plugin leaves it alone and
-you use `helm valuetrace tui` instead.
-
-Or let Helm fetch it from GitHub. Helm 4 checks plugin signatures and a Git source has
-none, so it needs `--verify=false`; Helm 3 has no such flag, so leave it out there:
+Prefer a Helm plugin? Then the command is `helm valuetrace`:
 
 ```bash
 helm plugin install https://github.com/aboodcs/helm-valuetrace --verify=false   # Helm 4
 helm plugin install https://github.com/aboodcs/helm-valuetrace                  # Helm 3
-helm plugin update valuetrace                  # later, to get the newest version
 ```
 
-Check the install:
-
-| You installed | Check with |
-| --- | --- |
-| Option 1, pip | `helm-valuetrace --version` and `vt --check` |
-| Option 2, clone (with its virtualenv active) | `helm-valuetrace --version` and `valuetrace-tui --check` |
-| Option 3, pipx | `helm-valuetrace --version` and `vt --check` |
-| Option 4, Helm plugin | `helm valuetrace --version` and `vt --check` (or `helm valuetrace tui --check`) |
-
-You can also download the code as a ZIP from the green **Code** button on GitHub, unpack it, and
-follow option 2 from the unpacked folder.
-
-## Try it in 60 seconds
-
-The repository has a small demo chart, `shop`, with mistakes that Helm accepts in silence.
-From the cloned folder:
-
-<!-- quickstart: tui/tests/test_readme.py runs every command of this block -->
-```bash
-cd tui/src/valuetrace_tui/demo/shop
-helm-valuetrace . -f prod.yaml                  # where each value comes from
-valuetrace-tui . -f prod.yaml --usage           # which values the chart never uses
-valuetrace-tui . -f prod.yaml --report          # what is wrong
-valuetrace-tui . -f prod.yaml                   # the same in the terminal app (q quits)
-```
-<!-- /quickstart -->
-
-`prod.yaml` has two classic mistakes: a typo (`imaage`) that Helm accepts without a word, and
-`country: NO`, which YAML reads as `false`. Every view finds both.
-
-## Video tour
-
-Two narrated tours with captions (9 and 7 minutes), recorded from the real programs on the
-demo chart, the examples and a real public chart. Every command and key press really runs.
-
-| Tour | What it shows |
-| --- | --- |
-| **[The command line](https://github.com/aboodcs/helm-valuetrace/releases/download/v0.3.0rc7/helm-valuetrace-cli-tour.mp4)** | Install, where values come from, layered files, every `--set` flag, Helm 3 vs Helm 4, CI policies, secrets, JSON, unused values, the report, `diff`, a real chart, the Helm plugin, and the advanced investigations |
-| **[The terminal app](https://github.com/aboodcs/helm-valuetrace/releases/download/v0.3.0rc7/helm-valuetrace-tui-tour.mp4)** | Choosing a chart and files, the five views, filters, the tree, opening files, commands, comparing two setups, tricky merges, a real chart, and safety |
-
-![The terminal app in action: the five views and the filter](https://raw.githubusercontent.com/aboodcs/helm-valuetrace/main/docs/media/tui-preview.gif)
+You need Linux and Python 3.10 or newer. pipx, uv, installing from a clone and fixes for common
+errors are in the [install guide](https://github.com/aboodcs/helm-valuetrace/blob/main/docs/install.md).
 
 ## Features
 
-### 1. Where does each value come from?
+### Browse everything in one screen
 
-Every final value, with the file and line that set it. Give the files in the same order as to
-`helm -f`: a later file beats an earlier one, and `--set` beats every file.
-
-```bash
-helm-valuetrace CHART -f values-prod.yaml
-helm-valuetrace CHART -f values-prod.yaml --explain image.tag
-helm-valuetrace CHART -f values-prod.yaml --set replicaCount=7 --explain replicaCount
-```
-
-![helm-valuetrace: every final value with the file and line that set it](https://raw.githubusercontent.com/aboodcs/helm-valuetrace/main/docs/images/png/cli-trace.png)
-
-`--explain KEY` tells the full story of one value: every assignment in order, which ones were
-replaced, and the winner.
-
-![--explain: the chart default 1.25 is replaced by prod.yaml line 4](https://raw.githubusercontent.com/aboodcs/helm-valuetrace/main/docs/images/png/cli-explain.png)
-
-Helm's value flags work as in Helm: `-f` (repeated, comma lists such as `-f a.yaml,b.yaml`, and
-`-f -` for standard input), `--set`, `--set-string`, `--set-json` (with Helm 4, also a whole
-JSON object), `--set-file` and `--set-literal`, including list indexes such as `list[1]=x` and
-escaped dots such as `a\.b=1`. Differences: `-f` reads local files only (Helm also downloads
-URLs), and `-f -` may be given once. See [Values files](https://github.com/aboodcs/helm-valuetrace/blob/main/docs/engine-cli.md#values-files).
-
-### 2. Which values does the chart never use?
-
-ValueTrace renders the chart with your own `helm template` and follows every value into the
-rendered Kubernetes objects. A value marked **NOT SEEN** changes no rendered field: it is a typo,
-a leftover, or it is used only under a condition that is off. Check before you delete it.
+Every value, who set it, what it replaced, and the Kubernetes field it ends up in. Press `Enter`
+to open the file at that line, `/` to filter, `q` to quit.
 
 ```bash
-valuetrace-tui CHART -f values-prod.yaml --usage
-valuetrace-tui CHART -f values-prod.yaml --where image.tag
+vt CHART -f values-prod.yaml
 ```
 
-![--usage: where each value ends up in the rendered objects, and the ones that are NOT SEEN](https://raw.githubusercontent.com/aboodcs/helm-valuetrace/main/docs/images/png/usage.png)
+![The terminal app: every value on the left; on the right, who set the selected one, its history and where the chart uses it](https://raw.githubusercontent.com/aboodcs/helm-valuetrace/main/docs/images/png/tui-values.png)
 
-`--where KEY` answers both questions for one value: who sets it, and which Kubernetes field it
-ends up in.
+### Find values that do nothing
 
-### 3. What is wrong?
-
-A report of every value, who set it, and each problem with a plain explanation and a fix:
-YAML booleans (`NO`, `yes`, `on`), unknown keys and typos, types that change between files,
-JSON-schema errors, and more.
+ValueTrace renders the chart with your own `helm template` and follows each value into the
+output. **NOT SEEN** means the value changed nothing: a typo, a leftover, or a setting behind a
+switch that is off.
 
 ```bash
-valuetrace-tui CHART -f values-prod.yaml --report
-valuetrace-tui CHART -f values-prod.yaml --report --fail-on warning
+vt CHART -f values-prod.yaml --usage
 ```
 
-![--report: every value, who set it, and the problems with a plain explanation](https://raw.githubusercontent.com/aboodcs/helm-valuetrace/main/docs/images/png/report.png)
+![--usage: each value with the Kubernetes field it reaches, and three values marked NOT SEEN](https://raw.githubusercontent.com/aboodcs/helm-valuetrace/main/docs/images/png/usage.png)
 
-**In CI**, `--fail-on warning` (or `error`) exits with status **2** when a problem is found, so the
-pipeline stops before a broken value reaches production.
+### Catch mistakes that Helm accepts
 
-### 4. The terminal app
+Typos such as `imaage`, `NO` turning into `false`, a port that is a number in one file and text in
+the next, schema errors. Each one comes with the line and a fix.
 
-Everything on one screen, driven by the keyboard. Run `valuetrace-tui CHART -f FILE`, or just
-`valuetrace-tui` to pick a chart and its files. With the Helm plugin, the same is
-`helm valuetrace tui` (and `helm valuetrace tui CHART -f FILE`), or just `vt`.
+```bash
+vt CHART -f values-prod.yaml --report
+```
 
-| Key | View | What you see |
-| --- | --- | --- |
-| `1` | **Values** | Every value; the details show its type, source, history and where it is used |
-| `2` | **Unused** | Only the values that change nothing in the rendered chart |
-| `3` | **Problems** | Each problem, why it matters, and where it is |
-| `4` | **Sources** | The files in the order Helm reads them |
-| `5` | **Help** | Every key on one page |
+![--report: every value with its source, and three problems with an explanation and a fix](https://raw.githubusercontent.com/aboodcs/helm-valuetrace/main/docs/images/png/report.png)
 
-`/` filters, `Enter` opens the file at the line that set the value, `Tab` moves to the details,
-`Esc` goes back, and `q` quits.
+### Compare two setups
 
-![View 1, Values: every value on the left; on the right, the file and line that set the selected one, its history and where the chart uses it](https://raw.githubusercontent.com/aboodcs/helm-valuetrace/main/docs/images/png/tui-values.png)
-
-<table>
-<tr>
-<td><img src="https://raw.githubusercontent.com/aboodcs/helm-valuetrace/main/docs/images/png/tui-unused.png" alt="View 2, Unused: the values that change nothing in the rendered chart"></td>
-<td><img src="https://raw.githubusercontent.com/aboodcs/helm-valuetrace/main/docs/images/png/tui-problems.png" alt="View 3, Problems: each problem with why it matters and where it is"></td>
-</tr>
-<tr>
-<td align="center"><b>2 Unused</b></td>
-<td align="center"><b>3 Problems</b></td>
-</tr>
-</table>
-
-### 5. Compare two setups
-
-`diff` shows what changes between two sets of values (staging and production, or a branch
-before and after a pull request), with the winning source on each side.
+See what changes between staging and production, or before and after a pull request, with the
+source on both sides.
 
 ```bash
 helm-valuetrace diff --before-chart CHART --after-chart CHART --after-values values-prod.yaml
 ```
 
-![diff: each changed key with its value and source before and after](https://raw.githubusercontent.com/aboodcs/helm-valuetrace/main/docs/images/png/cli-diff.png)
-
-### 6. For scripts and other tools
-
-```bash
-helm-valuetrace CHART -f values-prod.yaml -o json
-helm-valuetrace CHART -f values-prod.yaml --path image -o yaml
-```
-
-`-o json` and `-o yaml` give the same answers in a stable format; `--path` limits the output to
-one part of the values, for scripts and CI jobs.
-
-### Advanced
-
-`render-check`, `impact`, `diagnose`, `whynot` and `autopsy` go deeper into rendered output and
-into what a values change does. See [docs/advanced.md](https://github.com/aboodcs/helm-valuetrace/blob/main/docs/advanced.md).
-
-## Which command do I need?
+### And when you need more
 
 | I want to | Command |
 | --- | --- |
-| Find who set a value, and what it replaced | `helm-valuetrace CHART -f values-prod.yaml --explain image.tag` |
-| See only the values that were overridden | `helm-valuetrace CHART -f values-prod.yaml --only-overridden` |
-| See long values in full (key names are never shortened) | `helm-valuetrace CHART --wide` |
-| Catch a typo such as `imaage` before deploying | `helm-valuetrace CHART -f values-prod.yaml --strict-unknown` |
-| Block `--set` overrides in CI | `helm-valuetrace CHART -f values-prod.yaml --deny-cli-overrides` |
-| Find values that change nothing in the chart | `vt CHART -f values-prod.yaml --usage` |
-| Stop the pipeline when there is a problem | `vt CHART -f values-prod.yaml --report --fail-on warning` |
-| Browse everything on one screen | `vt CHART -f values-prod.yaml` |
+| See only what was overridden | `helm-valuetrace CHART -f values-prod.yaml --only-overridden` |
+| Know where one value ends up | `vt CHART -f values-prod.yaml --where image.tag` |
+| Refuse `--set` overrides | `helm-valuetrace CHART -f values-prod.yaml --deny-cli-overrides` |
+| Feed another tool | `helm-valuetrace CHART -f values-prod.yaml -o json` |
+| Test a rendered change in depth | [`render-check`, `impact`, `diagnose`, `whynot`, `autopsy`](https://github.com/aboodcs/helm-valuetrace/blob/main/docs/advanced.md) |
 
-`--strict-unknown`, `--deny-cli-overrides` and `--fail-on` exit with status **2** when they
-find something, so a CI job stops there. `vt` is the terminal app's command; every
-[install option](#install) includes it.
+## Use it in CI
 
-## Safety
+Stop a broken value before it is merged. The command exits with status **2** when it finds a problem.
 
-- **Read-only.** It never edits your charts or values files. Besides temporary files for
-  rendering, the only write is the terminal app's optional session memory
-  (`~/.config/valuetrace-tui/session.json`: chart paths and file order, never values). Turn it off
-  with `--no-session`; delete it with `--clear-session`.
-- **Secrets are hidden by default** (`<redacted>`) everywhere: by key name (`password`,
-  `token`, `pwd`, `dsn`, `tls.key`...), by an env entry's `name` (`DB_PASSWORD`), and by value
-  (a URL with a password, a private key). Booleans and `existingSecret` names stay visible. Add
-  your own with `--redact-path` and `--redact-pattern`. `--no-redact` turns this off (the terminal app
-  then shows a `REDACTION OFF` warning); do not use it when sharing output.
-- **No cluster contact.** No kubeconfig is read and nothing talks to Kubernetes.
-- **Only run it on charts you trust.** `--usage`, `--where` and the Unused view run
-  `helm template`, which executes the chart's templates (functions such as `getHostByName` can
-  make DNS lookups).
+```yaml
+# .github/workflows/values.yaml
+name: Check Helm values
+on: pull_request
+jobs:
+  values:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-helm@v4
+      - run: pip install helm-valuetrace
+      - run: vt ./chart -f values-prod.yaml --report --fail-on warning
+```
 
-Details: [SECURITY.md](https://github.com/aboodcs/helm-valuetrace/blob/main/SECURITY.md) and [docs/THREAT-MODEL.md](https://github.com/aboodcs/helm-valuetrace/blob/main/docs/THREAT-MODEL.md).
+## How it compares
+
+These tools answer different questions, and they work well together.
+
+| | `helm get values` | `helm template` | [helm-diff](https://github.com/databus23/helm-diff) | ValueTrace |
+| --- | :---: | :---: | :---: | :---: |
+| Final values | ✅ | | | ✅ |
+| Rendered manifests | | ✅ | | |
+| What an upgrade changes in the cluster | | | ✅ | |
+| **File and line behind each value** | | | | ✅ |
+| **What each value replaced** | | | | ✅ |
+| **Values the chart never uses** | | | | ✅ |
+| **Typos and YAML traps, explained** | | | | ✅ |
+
+## Try the demo from the command line
+
+The repository has a small chart with two classic mistakes in `prod.yaml`
+(`valuetrace-tui` is the long name of `vt`):
+
+```bash
+git clone https://github.com/aboodcs/helm-valuetrace.git
+cd helm-valuetrace/tui/src/valuetrace_tui/demo/shop
+helm-valuetrace . -f prod.yaml                  # where each value comes from
+valuetrace-tui . -f prod.yaml --usage           # which values the chart never uses
+valuetrace-tui . -f prod.yaml --report          # what is wrong
+valuetrace-tui . -f prod.yaml                   # all of it in the terminal app (q quits)
+```
+
+Rather watch? Two narrated tours: [the command line](https://github.com/aboodcs/helm-valuetrace/releases/download/v0.3.0rc7/helm-valuetrace-cli-tour.mp4)
+(9 minutes) and [the terminal app](https://github.com/aboodcs/helm-valuetrace/releases/download/v0.3.0rc7/helm-valuetrace-tui-tour.mp4) (7 minutes).
+
+## Safe by design
+
+- **Read-only.** It never edits your charts or values and never reads your kubeconfig.
+- **Secrets are hidden by default** in every view and report. They are found by rules, so check a report
+  before you share it, and add your own rules with `--redact-path` and `--redact-pattern`.
+- **Use it on charts you trust.** The unused-values check runs the chart's templates with `helm template`.
+
+More in [SECURITY.md](https://github.com/aboodcs/helm-valuetrace/blob/main/SECURITY.md) and the [threat model](https://github.com/aboodcs/helm-valuetrace/blob/main/docs/THREAT-MODEL.md).
 
 ## Documentation
 
-| Topic | Page |
+| Guides | Reference |
 | --- | --- |
-| Where a value comes from | [docs/guide/where-values-come-from.md](https://github.com/aboodcs/helm-valuetrace/blob/main/docs/guide/where-values-come-from.md) |
-| Unused values | [docs/guide/unused-values.md](https://github.com/aboodcs/helm-valuetrace/blob/main/docs/guide/unused-values.md) |
-| Problems and CI | [docs/guide/problems.md](https://github.com/aboodcs/helm-valuetrace/blob/main/docs/guide/problems.md) |
-| The terminal app | [docs/guide/terminal-app.md](https://github.com/aboodcs/helm-valuetrace/blob/main/docs/guide/terminal-app.md) |
-| Comparing two setups | [docs/guide/compare.md](https://github.com/aboodcs/helm-valuetrace/blob/main/docs/guide/compare.md) |
-| Every command, option and key | [docs/FEATURES.md](https://github.com/aboodcs/helm-valuetrace/blob/main/docs/FEATURES.md) |
-| Helm plugin and engine reference | [docs/engine-cli.md](https://github.com/aboodcs/helm-valuetrace/blob/main/docs/engine-cli.md) |
-| Advanced commands | [docs/advanced.md](https://github.com/aboodcs/helm-valuetrace/blob/main/docs/advanced.md) |
-| Where everything is in this repository | [docs/LAYOUT.md](https://github.com/aboodcs/helm-valuetrace/blob/main/docs/LAYOUT.md) |
+| [Where values come from](https://github.com/aboodcs/helm-valuetrace/blob/main/docs/guide/where-values-come-from.md) | [Every command, option and key](https://github.com/aboodcs/helm-valuetrace/blob/main/docs/FEATURES.md) |
+| [Unused values](https://github.com/aboodcs/helm-valuetrace/blob/main/docs/guide/unused-values.md) | [Command line and Helm plugin](https://github.com/aboodcs/helm-valuetrace/blob/main/docs/engine-cli.md) |
+| [Problems and CI](https://github.com/aboodcs/helm-valuetrace/blob/main/docs/guide/problems.md) | [Advanced commands](https://github.com/aboodcs/helm-valuetrace/blob/main/docs/advanced.md) |
+| [The terminal app](https://github.com/aboodcs/helm-valuetrace/blob/main/docs/guide/terminal-app.md) | [Install guide](https://github.com/aboodcs/helm-valuetrace/blob/main/docs/install.md) |
+| [Comparing two setups](https://github.com/aboodcs/helm-valuetrace/blob/main/docs/guide/compare.md) | [Changelog](https://github.com/aboodcs/helm-valuetrace/blob/main/CHANGELOG.md) |
 
-## FAQ
+### Troubleshooting
 
-**Does it change my files or my cluster?** No. It only reads your chart and values files, and it
-never contacts a cluster.
+Common messages and their fixes are in the [install guide](https://github.com/aboodcs/helm-valuetrace/blob/main/docs/install.md#troubleshooting).
 
-**Is it the same as `helm template`?** No. `helm template` shows the result; ValueTrace shows how
-each value got there and which ones have no effect. Its merged values were compared with real
-Helm 3 and Helm 4 on public charts such as argo-cd, cert-manager, traefik and
-kube-prometheus-stack.
+## Status
 
-**Which Helm rules does it use?** The rules of the `helm` on your `PATH`. Choose another binary with
-`HELM_BIN=/path/to/helm`, or force the rules with `--helm-major-version 3` or `4`.
-
-**Can it read a chart archive (`.tgz`)?** Yes, both: `helm-valuetrace chart-1.0.0.tgz -f
-prod.yaml` and `vt chart-1.0.0.tgz -f prod.yaml`. The archive is unpacked, with size and path
-checks, into a private temporary folder that is removed when the command ends.
-
-**Does it work on macOS or Windows?** It is tested on Linux. macOS should work but is not tested
-yet. On Windows, use WSL.
-
-## Troubleshooting
-
-| Message or symptom | Fix |
-| --- | --- |
-| `valuetrace-tui` or `vt`: `ValueTrace engine not importable (ModuleNotFoundError: No module named 'helm_valuetrace')` | Install the engine in the same environment: `pip install helm-valuetrace`. For development, from a clone: `pip install -e .`. Then run `valuetrace-tui --check`. |
-| `vt: command not found` after the plugin install, which said `vt: ... is not on your PATH` | Add the folder as the install says (`echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.profile`, then open a new terminal), or use `helm valuetrace tui`. |
-| `vt` opens another program, such as VirusTotal's. The install said `vt: another program called vt is on your PATH (...), perhaps VirusTotal's` | ValueTrace left that program alone. Use `helm valuetrace tui`. |
-| `vt: the Helm ValueTrace plugin is not installed, so there is nothing to open.` | The plugin was removed with `helm plugin uninstall`. Install it again, or delete the shortcut with the `rm` command that `vt` prints. |
-| `valuetrace-tui: command not found` (or `vt`) after `pip install helm-valuetrace` | Versions before 0.3.0rc7 on PyPI have only the command-line tool. Update with `pip install --upgrade helm-valuetrace`. |
-| `valuetrace-tui needs an interactive terminal (stdin and stdout must be a TTY).` | Run it in a real terminal, or use `--report`, `--usage` or `--where`, which print text. |
-| `Cannot map values: The chart could not be rendered: Error: ...` | Run `helm template CHART -f ...` yourself and fix the error it shows: ValueTrace renders with the same Helm. |
-| `Cannot map values: Helm is not installed, so values cannot be rendered.` | Install Helm 3 or 4, or point `HELM_BIN` at it. |
-| The wrong Helm version is used: `valuetrace-tui CHART --report` shows `Helm: v4.3.0` but you deploy with Helm 3, or `Error: Cannot determine configured Helm version` | Set `HELM_BIN=/path/to/helm`, or pass `--helm-major-version 3` or `4` (to `helm-valuetrace` and to the terminal app). |
-| Helm 4: `Error: plugin source does not support verification. Use --verify=false to skip verification` | A Git source has no signature: add `--verify=false`. Helm 3 has no such flag. |
-| pip: `Ignored the following versions that require a different python version: ... Requires-Python >=3.10` | Python 3.10 or newer is required. Check with `python3 --version`. |
-
-More: [docs/engine-cli.md](https://github.com/aboodcs/helm-valuetrace/blob/main/docs/engine-cli.md#troubleshooting).
+**Preview.** Version 0.3.0rc8 (engine) and 0.2.0a5 (terminal app). Every change is tested on Linux with
+Python 3.10 to 3.14 and Helm 3 and 4. macOS should work but is not tested yet; on Windows, use WSL.
+Options and output may still change before 1.0.
 
 ## Contributing
 
-Bug reports and pull requests are welcome. See [CONTRIBUTING.md](https://github.com/aboodcs/helm-valuetrace/blob/main/CONTRIBUTING.md) for the
-development setup. In short:
+Found a value it gets wrong? [Open an issue](https://github.com/aboodcs/helm-valuetrace/issues) with a small chart: that is the most useful report there
+is. To work on the code, start with [CONTRIBUTING.md](https://github.com/aboodcs/helm-valuetrace/blob/main/CONTRIBUTING.md).
 
-```bash
-pip install -e ".[dev]"
-pytest -q                     # engine, from the repository root
-cd tui && pytest -q           # terminal app (several minutes)
-ruff check src tests tui scripts && ruff format --check src tests tui scripts
-```
+If ValueTrace saved you a debugging session, a ⭐ helps other people find it.
 
-The pictures and the videos are made from the real programs by `scripts/make_screenshots.py`,
-`scripts/make_media.py`, `scripts/make_tours.py` and `scripts/make_demo_gif.py`. Release notes are in
-[CHANGELOG.md](https://github.com/aboodcs/helm-valuetrace/blob/main/CHANGELOG.md).
-
-## License
-
-[MIT](https://github.com/aboodcs/helm-valuetrace/blob/main/LICENSE). Made by Abdulrehman Abulaban. If Helm ValueTrace saved you an hour of
-debugging, a star on GitHub helps other people find it.
+[MIT](https://github.com/aboodcs/helm-valuetrace/blob/main/LICENSE) · Made by [Abdulrehman Abulaban](https://github.com/aboodcs)
