@@ -183,7 +183,8 @@ def _usage_lines(path: PathKey, usage) -> list[tuple[str, str]]:
     if usage.why.get(path) == ADDED_BY_HELM:
         return [("dim", f"Used in: not tested. {ADDED_BY_HELM}.")]
     if verdict == "not probed" or not uses:
-        return [("dim", "Used in: not tested (empty, null or decimal value).")]
+        reason = usage.why.get(path, "empty, null or decimal value")
+        return [("dim", f"Used in: not tested ({reason}).")]
     out: list[tuple[str, str]] = []
     cond = f"  [{usage.when[path]}]" if path in usage.when else ""
     for i, u in enumerate(uses[:3]):

@@ -309,7 +309,7 @@ def test_the_app_stays_small_too(measured):
         options.helm = helm
         async with main_screen(options) as (app, pilot):
             await press(pilot, "2")
-            await wait_for_text(app, pilot, "Unused 4 of")  # Helm adds worker.global: {}
+            await wait_for_text(app, pilot, "Unused 3 of")  # Helm adds worker.global: {}
 
     run(scenario)
     peaks = [json.loads(line)[0] for line in log.read_text().splitlines()]

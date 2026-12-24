@@ -35,7 +35,7 @@ import tempfile
 import threading
 import time
 from collections import Counter
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from concurrent.futures import Future, ThreadPoolExecutor, wait
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -58,6 +58,7 @@ MAX_LEAVES = 20_000
 MAX_FLIPS = 200
 EMPTY_BUDGET = 150  # renders spent finding the empty maps and lists that a chart refuses
 NESTED_BUDGET = 40  # renders spent flipping a switch with its parent switches on
+TEXT_BUDGET = 200  # renders spent on empty texts, after everything else
 MAX_SELECTORS = 8
 SELECTOR_BUDGET = 80  # renders spent looking for selector values
 RENDER_TIMEOUT = 60
@@ -133,6 +134,8 @@ class UsageReport:
 NUMBERS_REFUSED = "number: the chart refuses a changed number"
 NUMBER_TOO_LARGE = "number: too large to show a small change"
 ADDED_BY_HELM = "Helm adds an empty global to every subchart"
+TEXT_NOT_SEEN = "empty text: a text put there did not show up"
+TEXT_REFUSED = "empty text: the chart does not accept a probe text in it"
 HOOK_VALUE = "Helm hook setting: Helm accepts only its own words there"
 EMPTY_UNSURE = "not seen, but with a switch turned on the chart refused an entry in it"
 EMPTY_REFUSED = "empty map or list: the chart did not accept a probe entry in it"
@@ -152,6 +155,7 @@ class _Probe:
         self.leaves: list[tuple[PathKey, Any]] = []
         self.bools: list[PathKey] = []
         self.numbers: dict[PathKey, int] = {}
+        self.texts: list[PathKey] = []  # empty texts: see _Texts
         self.skipped: list[PathKey] = []
         self.why: dict[PathKey, str] = {}
 
@@ -177,9 +181,12 @@ class _Probe:
         if isinstance(node, bool):
             self.bools.append(path)
             return node
-        if isinstance(node, str) and node != "":
+        if isinstance(node, str):
             if str(path[-1]).startswith("helm.sh/"):
                 return self._skip(path, node, HOOK_VALUE)
+            if not node:
+                self.texts.append(path)
+                return node
             n = len(self.leaves)
             self.leaves.append((path, node))
             return f"VTZ{n:05d}Z"
@@ -190,14 +197,18 @@ class _Probe:
             return node  # changed later, by a few units
         if node is None:
             return self._skip(path, node, "null: nothing to mark")
-        if isinstance(node, str):
-            return self._skip(path, node, "empty text: nothing to mark")
         return self._skip(path, node, "decimal number: cannot carry a marker")
 
     @property
     def values(self) -> list[PathKey]:
         """Every value, each once."""
-        return [*(p for p, _v in self.leaves), *self.bools, *self.numbers, *self.skipped]
+        return [
+            *(p for p, _v in self.leaves),
+            *self.bools,
+            *self.numbers,
+            *self.texts,
+            *self.skipped,
+        ]
 
 
 _EXTRA_FLAGS: contextvars.ContextVar[tuple[str, ...]] = contextvars.ContextVar(
@@ -545,6 +556,8 @@ def _b64_text(s: str) -> str | None:
 
 
 ALL_ON = "only when several switches are on together"
+OTHER_TEXTS = "other empty texts are set"
+SEVERAL_ON = f"several switches are on together and {OTHER_TEXTS}"
 
 
 @dataclass(frozen=True)
@@ -555,6 +568,7 @@ class _State:
     docs: list[_Doc]
     when: str
     bare: bool = False  # rendered without the entries in empty maps and lists
+    texts: tuple[PathKey, ...] = ()  # empty texts that have a marker
 
 
 @dataclass
@@ -768,11 +782,13 @@ def _flip_effects(
     states: list[_State],
     bare: Any,
     bare_fp: dict[str, str],
+    real_docs: list[_Doc],
 ) -> tuple[dict[int, list[Use]], dict[int, str]]:
     """Flip switches one at a time. Returns (markers seen, ``{leaf: condition}``).
 
     A switch can turn on a part that refuses an entry in an empty map: such a switch is
-    flipped again in ``bare``, the values without those entries.
+    flipped again in ``bare``, the values without those entries. A part can also refuse any
+    marker, in a version for example: then the switch alone is tested, in the real values.
 
     What each switch rendered is added to ``states``, to look for numbers behind it.
     """
@@ -789,6 +805,8 @@ def _flip_effects(
     results = flip(marked, switches)
     failed = [b for b, (out, _err) in zip(switches, results, strict=True) if out is None]
     again = dict(zip(failed, flip(bare, failed), strict=True)) if bare != marked else {}
+    failed = [b for b in failed if again.get(b, (None, ""))[0] is None]
+    real_uses = _flip_real_values(helm, a, failed, flip, real_docs, work, report, known)
     for bpath, (out, _err) in zip(switches, results, strict=True):
         used_bare = out is None and bpath in again
         if used_bare:
@@ -796,6 +814,14 @@ def _flip_effects(
             report.empties_refused |= out is not None
         current = a.raw_at(bpath)
         label = ".".join(str(s) for s in bpath)
+        if out is None and bpath in real_uses:
+            report.incomplete = True  # what is behind the switch was not tested
+            report.uses[bpath] = [
+                Use(r, f"when {label} = {str(not current).lower()}", HOW_FLIP)
+                for r in real_uses[bpath]
+            ]
+            report.verdict[bpath] = USED if real_uses[bpath] else UNUSED
+            continue
         if out is None:
             report.incomplete = True
             report.verdict[bpath] = NOT_PROBED
@@ -816,6 +842,36 @@ def _flip_effects(
                 when[n] = f"{label}={state}"
                 seen[n] = uses
     return seen, when
+
+
+def _flip_real_values(
+    helm: str,
+    a: Analysis,
+    switches: list[PathKey],
+    flip: Callable[[Any, list[PathKey]], list[tuple[str | None, str]]],
+    real_docs: list[_Doc],
+    work: Path,
+    report: UsageReport,
+    known: dict[str, _Doc],
+) -> dict[PathKey, list[str]]:
+    """The resources that each switch changes in the real values, if they render at all."""
+    found: dict[PathKey, list[str]] = {}
+    if not switches or not real_docs:
+        return found
+    values = a.result.values
+    answers = flip(values, switches)
+    ((again, _err),) = _render_all(report, helm, a.chart.path, work, [values])
+    if again is None:
+        return found
+    base = _field_map(real_docs)
+    noise = _changes(base, _field_map(_parse(again, known)))  # random, or the time
+    for bpath, (out, _err) in zip(switches, answers, strict=True):
+        if out is not None:
+            docs = _parse(out, known)
+            names = _real_names(docs) | _real_names(real_docs)
+            changed = _changes(base, _field_map(docs)) - noise
+            found[bpath] = sorted({_clean(names[place[0]]) for place in changed})
+    return found
 
 
 def _all_on_pass(
@@ -1066,6 +1122,278 @@ class _Numbers:
         """The change of the digits: -3 changed by 1 shows as 3 -> 2."""
         value = self.numbers[path]
         return abs(value + step) - abs(value)
+
+
+class _Texts:
+    """Would an empty text be used if somebody set it? Put a marker there and look.
+
+    This is the last step and changes no other verdict: a text can hide other values
+    (``override | default name``). Only what shows counts: the marker in a field, or a
+    manifest that differs. A text that shows nothing stays "not tested", because another
+    text, or a check in the chart, can be the reason.
+
+    All texts together first. Those that show are taken out and the rest is tried again; a
+    group that the chart refuses, or that changes something else, is split in halves.
+
+    An empty text can also be what turns a part of the chart on (a license, a token). So all
+    texts that go together are set at once, and the switches that did nothing are tried again
+    there. ``others`` collects the markers of other values that show only then.
+    """
+
+    def __init__(self, tester: _Numbers, probe: _Probe) -> None:
+        self.tester, self.report = tester, tester.report
+        first = len(probe.leaves)
+        self.marks = {first + i: path for i, path in enumerate(probe.texts)}
+        self.left = dict.fromkeys(probe.texts, TEXT_NOT_SEEN)  # and why, if that stays so
+        self.others: dict[int, tuple[list[Use], str]] = {}
+        self.probe = probe
+        self.renders = 0
+        self.limited = first + len(self.marks) > 99_999  # a marker has five digits
+
+    def test(self, docs: list[_Doc], states: list[_State]) -> None:
+        self._work([(_State((), docs, ""), list(self.left))])
+        if not self.marks:
+            return
+        company = self._together(docs)
+        # Renders are limited, so first the switches that make the chart show something new.
+        base = _field_map(docs).keys()
+        new = [state for state in states if _field_map(state.docs).keys() - base]
+        old = [state for state in states if state not in new]
+        if company is not None:
+            self._switched_on(company)
+            self._behind(new, company.texts)
+            self._switches(company)
+            self._behind(old, company.texts)
+        alone = tuple(p for p, why in self.left.items() if why != TEXT_REFUSED)
+        self._behind([*new, *old], alone)  # one of those texts can hide the others
+        self._without_others(states)
+        for path, why in self.left.items():
+            self.report.verdict[path] = NOT_PROBED
+            limit = self.limited and why == TEXT_NOT_SEEN
+            self.report.why[path] = f"empty text: {LIMIT_REACHED}" if limit else why
+
+    def _together(self, docs: list[_Doc]) -> _State | None:
+        """The chart with every text filled that goes with the others."""
+        state = _State((), docs, "")
+        refused = {p for p, why in self.left.items() if why == TEXT_REFUSED}
+        shown = [p for p in self.marks.values() if p not in self.left]
+        groups = [shown, [p for p in self.left if p not in refused]]
+        while groups:
+            group = groups.pop(0)
+            if not group:
+                continue
+            answers = self._render([self._filled(state, group)])
+            if not answers:
+                return None
+            if answers[0][0] is not None:
+                read = self.tester._read(answers[0][0])
+                state = _State((), read, OTHER_TEXTS, False, (*state.texts, *group))
+            elif len(group) > 1:
+                groups[:0] = _split(group)
+        if not state.texts:
+            return None
+        self._shown(state, state.docs)
+        return state
+
+    def _switched_on(self, company: _State) -> None:
+        """Turn on every switch that goes with the others, and look once behind all of them.
+
+        A chart often refuses some pairs, so turning on really everything fails.
+        """
+        state = _State((), [], "", False, company.texts)
+        groups = [[b for b in self.probe.bools if self.tester.a.raw_at(b) is False]]
+        docs: list[_Doc] = []
+        refused: list[PathKey] = []
+        for again in (False, True):  # a switch can need one that comes after it
+            while groups:
+                group = groups.pop(0)
+                if not group:
+                    continue
+                more = (*state.switches, *((b, True) for b in group))
+                trial = _State(more, [], "", False, company.texts)
+                answers = self._render([self._filled(trial, [])])
+                if not answers:
+                    groups = []
+                elif answers[0][0] is not None:
+                    state, docs = trial, self.tester._read(answers[0][0])
+                elif len(group) > 1 and not again:
+                    groups[:0] = _split(group)
+                elif not again:
+                    refused += group
+            groups = [[b] for b in refused]
+        if docs:
+            self._shown(_State(state.switches, docs, SEVERAL_ON, False, company.texts), docs)
+
+    def _behind(self, states: list[_State], texts: tuple[PathKey, ...]) -> None:
+        """One look behind each switch with those texts; nothing is claimed if it fails."""
+        for at in range(0, len(states), 2 * WORKERS):
+            if not texts or not (self.left or self._vague()):
+                return
+            part = [
+                _State(state.switches, [], _both(state.when), state.bare, texts)
+                for state in states[at : at + 2 * WORKERS]
+            ]
+            answers = self._render([self._filled(state, []) for state in part])
+            for state, (out, _err) in zip(part, answers, strict=False):
+                if out is not None:
+                    self._shown(state, self.tester._read(out))
+
+    def _without_others(self, states: list[_State]) -> None:
+        """Leave "and other empty texts" out of a condition when they are not needed."""
+        when = self.report.when
+        todo = [
+            (state, found)
+            for state in states
+            if (found := [p for p in self.marks.values() if when.get(p) == _only(state)])
+        ]
+        for at in range(0, len(todo), 2 * WORKERS):
+            part = todo[at : at + 2 * WORKERS]
+            answers = self._render([self._filled(state, found) for state, found in part])
+            for (state, found), (out, _err) in zip(part, answers, strict=False):
+                shown = set() if out is None else _scan(self.tester._read(out)).keys()
+                for n in shown & self.marks.keys():
+                    if self.marks[n] in found:
+                        text = state.when
+                        when[self.marks[n]] = text if text == ALL_ON else f"only when {text}"
+
+    def _switches(self, state: _State) -> None:
+        """Flip the switches without effect again, now with those texts."""
+        verdict, why = self.report.verdict, self.report.why
+        switches = [
+            b
+            for b in self.probe.bools
+            if verdict.get(b) == UNUSED
+            or (verdict.get(b) == NOT_PROBED and why.get(b, "").startswith("switch: Helm could"))
+        ]
+        noise: set[_Place] | None = None
+        flipped = [((b, not self.tester.a.raw_at(b)),) for b in switches]
+        groups = [tuple(x for one in flipped for x in one)] if len(flipped) > 1 else []
+        groups += flipped
+        for at in range(0, len(groups), 2 * WORKERS):
+            some = [
+                _State(group, [], "", False, state.texts) for group in groups[at : at + 2 * WORKERS]
+            ]
+            answers = self._render([self._filled(one, []) for one in some])
+            for one, (out, _err) in zip(some, answers, strict=False):
+                if out is None:
+                    continue
+                docs = self.tester._read(out)
+                changed = _changes(_field_map(state.docs), _field_map(docs))
+                if changed and noise is None:
+                    noise = self._noise(state)
+                changed -= noise or set()
+                if not changed:
+                    if len(one.switches) > 1:
+                        return  # all of them together change nothing
+                    continue
+                if len(one.switches) > 1:
+                    continue
+                ((path, value),) = one.switches
+                label = ".".join(str(x) for x in path)
+                when = f"{label}={str(value).lower()} and {OTHER_TEXTS}"
+                names = _real_names(docs) | _real_names(state.docs)
+                resources = sorted({_clean(names[place[0]]) for place in changed})
+                self.report.uses[path] = [
+                    Use(r, f"when {label} = {str(value).lower()}", HOW_FLIP) for r in resources
+                ]
+                self.report.verdict[path] = CONDITIONAL
+                self.report.when[path] = f"only when {OTHER_TEXTS}"
+                self.report.why.pop(path, None)
+                self._shown(_State(one.switches, docs, when, False, state.texts), docs)
+
+    def _work(self, queue: list[tuple[_State, list[PathKey]]]) -> None:
+        noise: dict[int, set[_Place]] = {}
+        while queue and self.left and not self.limited:
+            batch = [(s, [p for p in g if p in self.left]) for s, g in queue[: 2 * WORKERS]]
+            batch = [(state, group) for state, group in batch if group]
+            queue = queue[2 * WORKERS :]
+            answers = self._render([self._filled(state, group) for state, group in batch])
+            for (state, group), (out, err) in zip(batch, answers, strict=False):
+                if out is None:
+                    if len(group) > 1:
+                        queue += [(state, half) for half in _split(group)]
+                    elif not state.when and "limit" not in err:
+                        self.left[group[0]] = TEXT_REFUSED
+                    continue
+                docs = self.tester._read(out)
+                shown = self._shown(state, docs)
+                rest = [p for p in group if p not in shown and p in self.left]
+                if shown:
+                    queue.append((state, rest))
+                    continue
+                changed = _changes(_field_map(state.docs), _field_map(docs))
+                if changed and rest and id(state) not in noise:
+                    noise[id(state)] = self._noise(state)
+                changed -= noise.get(id(state), set())
+                if changed and len(rest) == 1:
+                    names = _real_names(docs) | _real_names(state.docs)
+                    names = {key: _clean(name) for key, name in names.items()}
+                    self._found(state, rest[0], _changed_uses(changed, names))
+                elif changed and rest:
+                    queue += [(state, half) for half in _split(rest)]
+
+    def _render(self, trees: list[Any]) -> list[tuple[str | None, str]]:
+        """Nothing at all when the limit is near: it must not end the check for others."""
+        self.renders += len(trees)
+        report = self.report
+        late = time.monotonic() - report.started > MAX_SECONDS * 0.8
+        if self.renders > TEXT_BUDGET or report.renders + len(trees) > MAX_RENDERS or late:
+            self.limited = True
+            return []
+        return self.tester._render(trees)
+
+    def _filled(self, state: _State, group: list[PathKey]) -> Any:
+        tree = self.tester._switched(state)
+        chosen = {*group, *state.texts}
+        for n, path in self.marks.items():
+            if path in chosen:
+                _set_at(tree, path, f"VTZ{n:05d}Z")
+        return tree
+
+    def _shown(self, state: _State, docs: list[_Doc]) -> set[PathKey]:
+        hits = _scan(docs)
+        if state.texts:
+            for n in hits.keys() - self.marks.keys():
+                if n not in self.others or self.others[n][1] == SEVERAL_ON:
+                    self.others[n] = (hits[n], state.when)
+        shown = {self.marks[n]: uses for n, uses in hits.items() if n in self.marks}
+        for path, uses in shown.items():
+            if path in self.left or path in self._vague():
+                self._found(state, path, uses)
+        return set(shown)
+
+    def _found(self, state: _State, path: PathKey, uses: list[Use]) -> None:
+        self.left.pop(path, None)
+        self.report.uses[path] = uses
+        self.report.verdict[path] = CONDITIONAL if state.when else USED
+        if state.when:
+            when = state.when
+            self.report.when[path] = when if when == ALL_ON else f"only when {when}"
+
+    def _vague(self) -> set[PathKey]:
+        """Texts that showed behind several switches; one switch alone says more."""
+        when = self.report.when
+        return {p for p in self.marks.values() if when.get(p) == f"only when {SEVERAL_ON}"}
+
+    def _noise(self, state: _State) -> set[_Place]:
+        """What differs when the same values are rendered again: random, or the time."""
+        answers = self._render([self._filled(state, [])])
+        if not answers or answers[0][0] is None:
+            return set(_field_map(state.docs))
+        return _changes(_field_map(state.docs), _field_map(self.tester._read(answers[0][0])))
+
+
+def _both(when: str) -> str:
+    return f"{when.removeprefix('only when ')} and {OTHER_TEXTS}"
+
+
+def _only(state: _State) -> str:
+    return f"only when {_both(state.when)}"
+
+
+def _split(group: list[PathKey]) -> list[list[PathKey]]:
+    middle = len(group) // 2
+    return [group[:middle], group[middle:]]
 
 
 def _steps(index: int) -> tuple[int, int, int]:
@@ -1464,7 +1792,19 @@ def build_usage(a: Analysis, max_flips: int = MAX_FLIPS) -> UsageReport:
         states: list[_State] = []
         base_fp = _doc_fingerprints(base_docs)
         flip_seen, flip_when = _flip_effects(
-            helm, a, marked, probe, base_fp, work, report, known, max_flips, states, bare, bare_fp
+            helm,
+            a,
+            marked,
+            probe,
+            base_fp,
+            work,
+            report,
+            known,
+            max_flips,
+            states,
+            bare,
+            bare_fp,
+            real_docs,
         )
         nested_seen, nested_when = _nested_flips(
             helm, a, marked, probe, work, report, known, states
@@ -1473,6 +1813,8 @@ def build_usage(a: Analysis, max_flips: int = MAX_FLIPS) -> UsageReport:
         all_on = _all_on_pass(helm, a, marked, probe, work, report, known, with_all_on, bare)
         tester = _Numbers(helm, a, marked, probe.numbers, work, report, known, bare)
         tester.test(base_docs, [*states, *with_all_on])
+        texts = _Texts(tester, probe)
+        texts.test(base_docs, [*states, *with_all_on])
 
     for n, (path, _orig) in enumerate(probe.leaves):
         if path in probe.why:  # an empty map or list that the chart refused
@@ -1496,6 +1838,10 @@ def build_usage(a: Analysis, max_flips: int = MAX_FLIPS) -> UsageReport:
             report.uses[path] = all_on[n]
             report.verdict[path] = CONDITIONAL
             report.when[path] = ALL_ON
+        elif n in texts.others:
+            report.uses[path], when_shown = texts.others[n]
+            report.verdict[path] = CONDITIONAL
+            report.when[path] = f"only when {when_shown}"
         elif n in probe.empties and report.empties_refused:
             report.verdict[path], report.why[path] = UNSURE, EMPTY_UNSURE
         else:
