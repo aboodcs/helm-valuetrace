@@ -12,6 +12,7 @@ import struct
 import sys
 import termios
 import time
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -51,6 +52,13 @@ class Terminal:
     def send(self, text: str, wait: float = 0.8) -> None:
         os.write(self.fd, text.encode())
         self.pump(wait)
+
+    def wait_for(self, check: Callable[[str], bool], timeout: float = 30.0) -> str:
+        """Pump until the screen is as wanted, or the time is over; a busy machine is slow."""
+        end = time.monotonic() + timeout
+        while not check(self.text()) and time.monotonic() < end:
+            self.pump(0.1)
+        return self.text()
 
     def text(self) -> str:
         return "\n".join(line.rstrip() for line in self.screen.display)
@@ -243,11 +251,15 @@ def test_values_from_a_pipe_open_in_the_app_and_leave_nothing(launch, tmp_path, 
         term = launch(str(DEMO / "chart"), "-f", f"/dev/fd/{reader}", "--helm-major", "4")
     finally:
         os.close(reader)
-    term.pump(4.0)
-    term.send("\x1b", 1.0)
-    assert "7654" in term.text(), term.text()
-    term.send("4", 1.0)  # Sources
-    text = term.text()
+    # The first run shows the welcome box, which takes the first key. Each step waits for the
+    # one before: Esc and 4 that arrive together would be read as Alt+4.
+    text = term.wait_for(lambda t: " welcome " in t)
+    assert " welcome " in text, text
+    term.send("\x1b", 0.1)
+    text = term.wait_for(lambda t: " welcome " not in t and "7654" in t)
+    assert "7654" in text and " welcome " not in text, text
+    term.send("4", 0.1)  # Sources
+    text = term.wait_for(lambda t: "<pipe 1>" in t)
     assert "<pipe 1>" in text, text
     assert "valuetrace-values-" not in text and "/dev/fd" not in text
     assert len(list(private.glob("valuetrace-values-*"))) == 1

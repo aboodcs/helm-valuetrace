@@ -1338,8 +1338,9 @@ def build_usage(a: Analysis, max_flips: int = MAX_FLIPS) -> UsageReport:
     probe = _Probe()
     bare = probe.build(copy.deepcopy(a.result.values))
     report.secret_numbers = [n for p, n in probe.numbers.items() if a.is_sensitive(p)]
-    if len(probe.leaves) > MAX_LEAVES:
-        return UsageReport(False, f"Too many values to probe ({len(probe.leaves)}).")
+    count = len(probe.leaves) + len(probe.numbers)
+    if count > MAX_LEAVES:
+        return UsageReport(False, f"Too many values to probe ({count}).")
     with tempfile.TemporaryDirectory(prefix="vt-usage-") as tmp:
         work = Path(tmp)
         vfile = work / "probe.yaml"

@@ -297,6 +297,7 @@ def _matches_name(leaf: str, patterns: list[str]) -> bool:
     return _matches_custom(leaf, patterns) or _matches_default(leaf, patterns) or _is_own_word(leaf)
 
 
+@lru_cache(maxsize=65536)
 def _is_own_word(name: str) -> bool:
     return (_words(name) or [""])[-1] in _SENSITIVE_OWN_WORDS
 
@@ -364,15 +365,14 @@ def is_secret_entry(entry: Iterable[tuple[Any, Any]], patterns: list[str] | None
 def _path_hits_name_rule(path: PathKey, patterns: list[str]) -> bool:
     """A default name rule matches some segment (or ``key`` under a TLS section)."""
     previous = ""
-    names = [segment for segment in path if isinstance(segment, str)]
-    describes = bool(names) and (_words(names[-1]) or [""])[-1] in _PROPERTY_WORDS
+    globs = tuple(patterns)
+    own = next((at for at in range(len(path) - 1, -1, -1) if isinstance(path[at], str)), 0)
     for at, segment in enumerate(path):
         if isinstance(segment, str):
-            below = any(isinstance(s, str) for s in path[at + 1 :])
-            if _default_name_hit(segment, tuple(patterns), section=below):
+            if _default_name_hit(segment, globs, section=at < own):
                 # ``authentication.type`` is a setting; ``authentication.other`` may be secret.
-                section = at < len(path) - 1 and _is_auth_section(segment, tuple(patterns))
-                if not (section and describes):
+                section = at < len(path) - 1 and _is_auth_section(segment, globs)
+                if not (section and (_words(str(path[own])) or [""])[-1] in _PROPERTY_WORDS):
                     return True
             if segment.lower() == "key" and previous.lower() in _CERTIFICATE_WORDS:
                 return True

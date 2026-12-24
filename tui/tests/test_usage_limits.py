@@ -119,7 +119,8 @@ def test_a_number_that_makes_helm_pass_a_limit_is_not_tested_never_not_seen(tmp_
         "size: 3\nother: 4\ndead: 5\n",
         "apiVersion: v1\nkind: ConfigMap\nmetadata: {name: x}\n"
         'data: {o: {{ .Values.other | quote }}, n: "'
-        '{{ if ne (int .Values.size) 3 }}{{ repeat 30000000 "x" }}{{ end }}"}\n',
+        # Only a little over 16 MB: with 30 MB Helm sometimes met the memory limit first.
+        '{{ if ne (int .Values.size) 3 }}{{ repeat 17000000 "x" }}{{ end }}"}\n',
     )
     report = usage.build_usage(_analysis(chart, helm_info))
     assert report.ok, report.reason
@@ -474,3 +475,12 @@ def test_two_empty_values_refused_only_together_leave_the_third_tested(tmp_path,
         "second": usage.NOT_PROBED,
         "third": usage.USED,
     }
+
+
+@pytest.mark.parametrize("value", ["7", "text", "{}"])
+def test_too_many_values_of_any_kind_are_refused_before_helm_runs(tmp_path, helm_info, value):
+    # For a while only texts were counted: 26,000 numbers then cost a hundred renders.
+    chart = _chart(tmp_path, "".join(f"k{i}: {value}\n" for i in range(20_001)), "")
+    report = usage.build_usage(_analysis(chart, helm_info))
+    assert not report.ok and report.renders == 0
+    assert report.reason == "Too many values to probe (20001)."
