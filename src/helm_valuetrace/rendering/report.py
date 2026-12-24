@@ -80,7 +80,8 @@ def safe_field_path(path: tuple[str | int, ...]) -> str:
             if part in {"data", "stringData", "labels", "annotations"}:
                 break
     # Reuse the default redaction policy for sensitive structural names too.
-    if redact_value("visible", path) == REDACTED:
+    # ``/data`` alone names no key, so there is nothing more to hide in it.
+    if len(parts) > 1 and redact_value("visible", path) == REDACTED:
         return "/" + "/".join(parts[:1]) + "/" + REDACTED
     return "/" + "/".join(parts)
 

@@ -16,7 +16,13 @@ import yaml
 from yaml.nodes import MappingNode, Node, ScalarNode, SequenceNode
 
 from .analysis import REDACTED_TEXT, FileStamp
-from .engine_api import PathKey, is_secret_name, looks_like_secret, terminal_safe
+from .engine_api import (
+    PathKey,
+    hides_next_item,
+    is_secret_entry,
+    looks_like_secret,
+    terminal_safe,
+)
 
 MAX_BYTES = 8 * 1024 * 1024
 MAX_LINES = 20000
@@ -104,12 +110,10 @@ class _Masker:
         that only the outermost sensitive node is rewritten (offsets stay valid)."""
         if isinstance(node, MappingNode):
             flow = bool(node.flow_style)
-            env_secret = self.enabled and any(
-                isinstance(k, ScalarNode)
-                and k.value == "name"
-                and isinstance(v, ScalarNode)
-                and is_secret_name(v.value)
+            env_secret = self.enabled and is_secret_entry(
+                (k.value, v.value)
                 for k, v in node.value
+                if isinstance(k, ScalarNode) and isinstance(v, ScalarNode)
             )
             for key, value in node.value:
                 if not isinstance(key, ScalarNode):
@@ -140,11 +144,28 @@ class _Masker:
                     not masked
                     and self.enabled
                     and isinstance(item, ScalarNode)
-                    and looks_like_secret(item.value)
+                    and (
+                        looks_like_secret(item.value)
+                        or self.is_sensitive(item_path)
+                        or (index and self._after_secret_option(node.value[index - 1], item))
+                    )
                 ):
                     self._mask_item(item, bool(node.flow_style))
                 self.seen.add(id(item))
                 self.walk(item, item_path, masked)
+
+    @staticmethod
+    def _after_secret_option(before: Node, item: ScalarNode) -> bool:
+        return isinstance(before, ScalarNode) and hides_next_item(before.value, item.value)
+
+    def mask_comments(self) -> None:
+        """A commented-out secret (``# password: x``) is still a secret."""
+        for number, line in enumerate(self.lines):
+            start = 0 if line.lstrip().startswith("#") else line.find(" #")
+            if start >= 0 and looks_like_secret(line[start:]):
+                hash_at = line.index("#", start)
+                self.lines[number] = line[: hash_at + 1] + " " + REDACTED_TEXT
+                self.masked.add(number)
 
 
 def stale_check(file: Path, stamp: FileStamp | None) -> bool:
@@ -189,6 +210,8 @@ def load_source(
             if document is not None:
                 masker.seen.add(id(document))
                 masker.walk(document, ())
+        if masker.enabled:
+            masker.mask_comments()
     except (yaml.YAMLError, RecursionError):
         if is_sensitive is not None:
             # Cannot locate secrets reliably in unparsable text: refuse to show it.

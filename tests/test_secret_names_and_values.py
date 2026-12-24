@@ -12,6 +12,7 @@ from pathlib import Path
 import pytest
 
 from helm_valuetrace.analysis.secrets import (
+    DEFAULT_SENSITIVE_PATTERNS,
     REDACTED,
     context_patterns,
     is_sensitive,
@@ -298,3 +299,72 @@ def test_booleans_are_never_hidden_but_explicit_rules_still_win():
     assert redact_value(True, ("flag",), ["path:flag"]) == REDACTED
     assert redact_value(True, ("flag",), ["*fla*"]) == REDACTED
     assert redact_value("ref", ("existingSecret",), ["*existing*"]) == REDACTED
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "--set token.ttl=5",
+        "password: ${DB_PASSWORD}",
+        "password: $(DB_PASSWORD)",
+        "password: {{ .Values.db.password }}",
+        "password: ",
+        'password: ""',
+        "token: null",
+        "--enable-auth=true",
+        "the password must have eight letters",
+        "maxTokens: 5",
+        "tokenizer=basic",
+        "secretName: tls",
+        "passwordFile: /run/x",
+        "ssh://git@github.com/a/b",
+        "https://git@github.com/a/b",
+        "https://host/path@v1",
+        "https://host:8080/a",
+        "registry.example.com/app@sha256:abcdef",
+        "https://hooks.example.com/services/x",
+        "bypass: 5",
+        "compass=north",
+    ],
+)
+def test_texts_without_a_secret_stay_visible(value):
+    # N4: the rules for longer texts must not hide settings and references.
+    assert not looks_like_secret(value)
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "password: ${X}real",
+        'password: {{ "literal" }}',
+        "password=>x",
+        "<password>x</password>",
+        "PASSWORD : x",
+        '\\"token\\": \\"x\\"',
+        "clientSecret=x",
+        "--db-password x",
+        "sh -c 'run --token x'",
+        "https://u:" + "x" * 600 + "@host",
+        "git+https://" + "x" * 40 + "@host/r",
+        "HTTPS://Abc@host",
+    ],
+)
+def test_close_shapes_are_hidden_too(value):
+    assert looks_like_secret(value)
+
+
+def test_a_pattern_of_the_user_also_covers_env_names_and_arguments():
+    patterns = [*DEFAULT_SENSITIVE_PATTERNS, "*custom*"]
+    tree = {"env": [{"name": "MY_CUSTOM", "value": "x1"}], "args": ["--custom-id", "x2", "ok"]}
+    found = context_patterns(((), tree), patterns=patterns)
+    assert found == ["ctx:args[1]", "ctx:env[0].value"]
+    assert redact_value(tree, (), patterns) == {
+        "env": [{"name": "MY_CUSTOM", "value": REDACTED}],
+        "args": ["--custom-id", REDACTED, "ok"],
+    }
+
+
+def test_a_section_named_jwt_is_not_hidden():
+    tree = {"jwt": {"issuer": "x", "enabled": True}}
+    assert redact_value(tree, ()) == tree
+    assert redact_value("x", ("jwt",)) == REDACTED

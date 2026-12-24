@@ -8,6 +8,7 @@ or supply ``--no-redact`` on the CLI to disable it.
 from __future__ import annotations
 
 import re
+from collections.abc import Iterable
 from fnmatch import translate
 from functools import lru_cache
 from typing import Any
@@ -46,6 +47,18 @@ DEFAULT_SENSITIVE_PATTERNS: list[str] = [
     "*tlskey*",
     "*jwt_key*",
     "*jwtkey*",
+    "*session_key*",
+    "*sessionkey*",
+    "*master_key*",
+    "*masterkey*",
+    "*license_key*",
+    "*licensekey*",
+    "*licence_key*",
+    "*licencekey*",
+    "*account_key*",
+    "*accountkey*",
+    "*shared_key*",
+    "*sharedkey*",
     "*hmac_key*",
     "*hmackey*",
     "*credential*",
@@ -62,6 +75,9 @@ DEFAULT_SENSITIVE_PATTERNS: list[str] = [
 # visible. ``pass`` counts only as the last word (``passThrough`` is a setting, not a secret).
 _SENSITIVE_WORDS: frozenset[str] = frozenset({"pwd", "dsn", "passphrase"})
 _SENSITIVE_LAST_WORDS: frozenset[str] = frozenset({"pass"})
+# Secret as the last word of the value's own name (``JWT``, ``GITHUB_PAT``), not of a section
+# around it: ``jwt.issuer`` is a setting.
+_SENSITIVE_OWN_WORDS: frozenset[str] = frozenset({"jwt", "pat"})
 
 # A plain ``key`` is secret only in a TLS or certificate section (``tls.key``).
 _CERTIFICATE_WORDS: frozenset[str] = frozenset(
@@ -80,13 +96,55 @@ _SECRET_REFERENCE_NAMES: frozenset[str] = frozenset(
     }
 )
 
-# Secrets recognised by the value itself, whatever the key is called.
-_SECRET_VALUE_PATTERNS: tuple[re.Pattern[str], ...] = (
-    # scheme://user:password@ (bounded, so a megabyte value is still read in linear time)
-    re.compile(r"[A-Za-z][A-Za-z0-9+.\-]{0,31}://[^\s/@:]{0,256}:[^\s/@]{1,256}@"),
-    re.compile(r"-----BEGIN (?:[A-Z0-9]{1,16} ){0,3}PRIVATE KEY-----"),  # PEM private key
-    re.compile(r"(?i)(?:^|[;\s])(?:password|pwd)\s*=\s*[^;\s]"),  # Password=... in a DSN
+# Names inside a longer text, at the end of a word: ``DB_PASSWORD=``, ``"token":``. Texts are
+# searched in lower case, which is much faster than ignoring case; ``dbPass=`` is looked for
+# in the text as it is.
+_TEXT_NAMES = (
+    r"(?:passwd|password|passphrase|secret|token"
+    r"|(?:api|access|private|secret|account|shared|signing|encryption|master|session|licen[sc]e)"
+    r"[_-]?key"
+    r"|(?<![a-z])(?:pwd|pass|jwt|pat))"
 )
+_CAMEL_NAMES = r"(?<=[a-z])(?:Pwd|Pass|Jwt|Pat)"
+# What may stand after the name without being a secret: nothing, a switch, a comment, or
+# only a reference to a value that is kept elsewhere.
+_NOT_A_SECRET = (
+    r"(?!(?:true|false|null|nil|none|yes|no|~)(?![\w\-]))(?!\#\s)"
+    r"(?!(?:\$\{\w{1,99}\}|\$\(\w{1,99}\)|\{\{[^\"'`{}]{0,199}\}\})(?:[\s\"',;&]|$))"
+)
+# name=value, name: value, "name": "value", <name>value
+_ASSIGNED = (
+    r"(?:\\?[\"'])?(?:[ \t]{0,8}(?:=>|[:=])[ \t]{0,8}|>)"
+    rf"(?:\\?[\"'])?{_NOT_A_SECRET}[^\s\"',;&<\\]"
+)
+
+# Secrets recognised by the value itself, whatever the key is called. Every pattern starts at
+# a fixed text and its repeats are bounded or cannot run over another start, so a hostile
+# megabyte is still read in linear time.
+_SECRET_VALUE_PATTERNS: tuple[re.Pattern[str], ...] = (
+    re.compile(r"://[^\s/@:]*:[^\s/@]+@"),  # scheme://user:password@
+    # https://TOKEN@host, but not a short plain user name such as git@
+    re.compile(r"[hH][tT]{2}[pP][sS]?://(?![a-z]{1,8}@)[^\s/@:?#]+@"),
+    re.compile(r"-----BEGIN (?:[A-Z0-9]{1,16} ){0,3}PRIVATE KEY-----"),  # PEM private key
+    re.compile(_CAMEL_NAMES + _ASSIGNED),
+    re.compile(r"(?:AKIA|ASIA)(?<![A-Za-z0-9]....)[A-Z0-9]"),  # AWS access key id
+    re.compile(r"\.eyJ(?<=[\w\-]....)[\w\-]"),  # a JSON web token
+)
+_SECRET_LOWER_PATTERNS: tuple[re.Pattern[str], ...] = (
+    re.compile(_TEXT_NAMES + _ASSIGNED),
+    re.compile(
+        r"authorization\\?[\"']?[ \t]{0,8}[:=][ \t]{0,8}\\?[\"']?(?:bearer|basic)[ \t]+[^\s$]"
+    ),
+    re.compile(r"[?&](?:sig|x-amz-signature)=\w"),  # signed Azure and AWS links
+    re.compile(r"hooks\.slack(?:-gov)?\.com/(?:services|workflows|triggers)/\w"),
+    re.compile(r"(?<![a-z0-9])(?:gh[pousr]_|github_pat_|glpat-|xox[a-z]-|xapp-)\w"),
+)
+# ``--password x`` in one text: the name must be an option, checked in _has_secret_option.
+_TEXT_OPTION = re.compile(rf"{_TEXT_NAMES}[ \t]+{_NOT_A_SECRET}[^\s\-]")
+_OPTION = re.compile(rf"(?i){_TEXT_NAMES}[ \t]+{_NOT_A_SECRET}[^\s\-]")
+_OPTION = re.compile(r"--?([A-Za-z][\w.\-]{0,127})")
+_OPTION_WITH_VALUE = re.compile(r"--?([A-Za-z][\w.\-]{0,127})=(.+)", re.DOTALL)
+_SWITCH_TEXTS: frozenset[str] = frozenset({"true", "false", "null", "none", "yes", "no"})
 
 _SAFE_LEAF_WORDS: frozenset[str] = frozenset(
     {
@@ -194,6 +252,8 @@ def _default_name_hit(name: str, patterns: tuple[str, ...]) -> bool:
     words = _words(name)
     if any(word in _SENSITIVE_WORDS for word in words):
         return True
+    if "-" in lower and expression and expression.match(lower.replace("-", "_")):
+        return True  # api-key is api_key
     if words and words[-1] in _SENSITIVE_LAST_WORDS:
         return True
     return any(
@@ -204,7 +264,11 @@ def _default_name_hit(name: str, patterns: tuple[str, ...]) -> bool:
 
 def _matches_name(leaf: str, patterns: list[str]) -> bool:
     """Match one complete mapping-key name, without interpreting its punctuation."""
-    return _matches_custom(leaf, patterns) or _matches_default(leaf, patterns)
+    return _matches_custom(leaf, patterns) or _matches_default(leaf, patterns) or _is_own_word(leaf)
+
+
+def _is_own_word(name: str) -> bool:
+    return (_words(name) or [""])[-1] in _SENSITIVE_OWN_WORDS
 
 
 def is_secret_name(name: str, patterns: list[str] = DEFAULT_SENSITIVE_PATTERNS) -> bool:
@@ -213,9 +277,58 @@ def is_secret_name(name: str, patterns: list[str] = DEFAULT_SENSITIVE_PATTERNS) 
 
 
 def looks_like_secret(value: Any) -> bool:
-    """True for a value that is a secret whatever its key: a URL with ``user:password@``,
-    a PEM private key, or ``Password=`` in a connection string."""
-    return isinstance(value, str) and any(p.search(value) for p in _SECRET_VALUE_PATTERNS)
+    """True for a text that shows a secret whatever its key: a URL with ``user:password@``,
+    a PEM private key, ``password=...`` or ``--token ...`` inside it, or a well-known token."""
+    if not isinstance(value, str):
+        return False
+    lower = value.lower()
+    return (
+        any(p.search(value) for p in _SECRET_VALUE_PATTERNS)
+        or any(p.search(lower) for p in _SECRET_LOWER_PATTERNS)
+        or _is_secret_option(value)
+        or _has_secret_option(lower)
+    )
+
+
+def _is_secret_option(text: str) -> bool:
+    """``--redis-auth=x``: one command argument with a secret name."""
+    match = _OPTION_WITH_VALUE.fullmatch(text)
+    if match is None or match[2].strip("\"' ").lower() in {"", *_SWITCH_TEXTS}:
+        return False
+    return is_secret_name(match[1])
+
+
+def _has_secret_option(text: str) -> bool:
+    """``run --password x``: the word that holds the name starts with a dash."""
+    for match in _TEXT_OPTION.finditer(text):
+        before = text[max(0, match.start() - 64) : match.start()]
+        word = re.split(r"[\s\"',\[]", before)[-1]
+        if word.startswith("-"):
+            return True
+    return False
+
+
+def hides_next_item(item: Any, following: Any, patterns: list[str] | None = None) -> bool:
+    """True for ``--password`` in a list of arguments, when *following* is its value."""
+    if not isinstance(item, str) or isinstance(following, (bool, dict, list)):
+        return False
+    match = _OPTION.fullmatch(item)
+    if match is None or following is None:
+        return False
+    text = str(following)
+    if text.startswith("--") or text.lower() in {"", *_SWITCH_TEXTS}:
+        return False
+    return is_secret_name(match[1], patterns or DEFAULT_SENSITIVE_PATTERNS)
+
+
+def is_secret_entry(entry: Iterable[tuple[Any, Any]], patterns: list[str] | None = None) -> bool:
+    """True for ``{name: DB_PASSWORD, value: x}`` (or ``key:``): its ``value`` is secret."""
+    return any(
+        field in ("name", "key")
+        and isinstance(text, str)
+        and is_secret_name(text, patterns or DEFAULT_SENSITIVE_PATTERNS)
+        for field, text in entry
+    )
 
 
 def _path_hits_name_rule(path: PathKey, patterns: list[str]) -> bool:
@@ -236,11 +349,12 @@ def _leaf_is_reference(path: PathKey) -> bool:
     return leaf.lower().replace("_", "").replace("-", "") in _SECRET_REFERENCE_NAMES
 
 
-def context_patterns(*trees: tuple[PathKey, Any]) -> list[str]:
+def context_patterns(*trees: tuple[PathKey, Any], patterns: list[str] | None = None) -> list[str]:
     """Redaction entries for values that are secret because of their neighbours.
 
     An ``env``-style entry ``{name: DB_PASSWORD, value: x}`` hides ``value`` because of the
-    text of ``name``. Each tree is ``(path, value)``; pass the final values and every
+    text of ``name``, and the item after ``--password`` in a list of arguments is hidden
+    too. Each tree is ``(path, value)``; pass the final values and every
     assignment, so a partial path such as ``env[0].value`` is hidden too. The entries are
     added to the redaction patterns (``ctx:`` + path).
     """
@@ -248,17 +362,21 @@ def context_patterns(*trees: tuple[PathKey, Any]) -> list[str]:
 
     found: set[str] = set()
 
+    def hide(path: PathKey) -> None:
+        text = canonical_path_text(path)
+        if text:
+            found.add("ctx:" + text)
+
     def walk(path: PathKey, value: Any) -> None:
         if isinstance(value, dict):
-            name = value.get("name")
-            if "value" in value and isinstance(name, str) and is_secret_name(name):
-                text = canonical_path_text((*path, "value"))
-                if text:
-                    found.add("ctx:" + text)
+            if "value" in value and is_secret_entry(value.items(), patterns):
+                hide((*path, "value"))
             for key, child in value.items():
                 walk((*path, key), child)
         elif isinstance(value, list):
             for index, child in enumerate(value):
+                if index and hides_next_item(value[index - 1], child, patterns):
+                    hide((*path, index))
                 walk((*path, index), child)
 
     for path, value in trees:
@@ -310,27 +428,33 @@ def _prefixed_paths_cached(patterns: tuple[str, ...], prefix: str) -> tuple[Path
 
 
 def _redact_default(value: Any, path: PathKey, patterns: list[str]) -> Any:
-    named = _path_hits_name_rule(path, patterns) or any(
+    own = next((s for s in reversed(path) if isinstance(s, str)), "")
+    named = (not isinstance(value, dict) and _is_own_word(own)) or any(
         path[: len(p)] == p for p in _prefixed_paths(patterns, "ctx:")
     )
+    named = named or _path_hits_name_rule(path, patterns)
     if named and not isinstance(value, bool) and not _leaf_is_reference(path):
         # A whole mapping under a secret name is hidden: its keys can be data too.
         return REDACTED
     if looks_like_secret(value):
         return REDACTED
     if isinstance(value, dict):
-        name = value.get("name")
-        env_secret = "value" in value and isinstance(name, str) and is_secret_name(name, patterns)
+        env_secret = "value" in value and is_secret_entry(value.items(), patterns)
         result = {}
         for child_key, child in value.items():
             child_path = (*path, child_key)
-            if env_secret and child_key == "value" and not isinstance(child, (bool, dict, list)):
+            if env_secret and child_key == "value" and not isinstance(child, bool):
                 result[child_key] = REDACTED
             else:
                 result[child_key] = redact_value(child, child_path, patterns)
         return result
     if isinstance(value, list):
-        return [redact_value(v, (*path, i), patterns) for i, v in enumerate(value)]
+        return [
+            REDACTED
+            if i and hides_next_item(value[i - 1], v, patterns)
+            else redact_value(v, (*path, i), patterns)
+            for i, v in enumerate(value)
+        ]
     return value
 
 
@@ -339,4 +463,4 @@ def with_context(patterns: list[str], result: Any) -> list[str]:
     trees: list[tuple[PathKey, Any]] = [((), result.values)]
     for path, assignments in getattr(result, "history", {}).items():
         trees.extend((path, assignment.value) for assignment in assignments)
-    return [*patterns, *context_patterns(*trees)]
+    return [*patterns, *context_patterns(*trees, patterns=patterns)]
