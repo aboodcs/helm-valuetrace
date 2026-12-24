@@ -1,0 +1,7 @@
+{{- range $i := until (int .Values.shards) }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: worker-{{ $i }}
+{{- end }}

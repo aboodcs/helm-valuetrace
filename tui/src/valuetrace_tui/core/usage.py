@@ -1,11 +1,12 @@
 """Where does each value end up? Observed by rendering, not guessed from templates.
 
 Method (sentinel probing). The resolved values are written to a temporary file in which
-every leaf is replaced by a unique marker (strings -> ``VTZ00042Z``, integers -> a unique
-large number). ``helm template`` renders the chart with that file and we look for the
-markers in the rendered manifests. A marker found in ``Deployment/app`` at
-``spec.replicas`` proves that this value reaches that field. Booleans cannot carry a
-marker, so each one is flipped in a separate render and the manifests are compared.
+every text is replaced by a unique marker (``VTZ00042Z``). ``helm template`` renders the
+chart with that file and we look for the markers in the rendered manifests. A marker found
+in ``Deployment/app`` at ``spec.type`` proves that this value reaches that field. Booleans
+and integers cannot carry a marker: a boolean is flipped and an integer is changed by a few
+units (never a large number: a chart may loop that many times), and the manifests are
+compared.
 
 What it proves: a value that shows up is really used there (for the probe values).
 What it does not prove: a value that does *not* show up is only "not seen". It can be
@@ -13,7 +14,8 @@ used through a function that hides the marker (a hash, ``tpl`` with computed nam
 only under a condition we did not flip. Every result therefore carries a confidence.
 
 Privacy and isolation: only paths and resource/field names leave this module, never a
-value. ``helm template`` runs without a kubeconfig, from a temporary directory.
+value. ``helm template`` runs without a kubeconfig, from a temporary directory, with a
+limit on its memory, its output and its time.
 """
 
 from __future__ import annotations
@@ -26,11 +28,14 @@ import copy
 import json
 import os
 import re
+import selectors
 import signal
 import subprocess
 import tempfile
 import threading
+import time
 from collections import Counter
+from collections.abc import Iterable, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -38,12 +43,17 @@ from typing import Any
 
 import yaml
 
+try:
+    import resource
+except ImportError:  # not on this system: no memory limit there
+    resource = None  # type: ignore[assignment]
+
 from .analysis import Analysis
 from .engine_api import PathKey
 from .helm import find_helm
 
 SENTINEL_RE = re.compile(r"vtz(\d{5})z", re.IGNORECASE)
-INT_BASE = 710_000_000
+_DIGITS = re.compile(r"\d+(?:\.\d+)?(?:[eE][+-]?\d+)?")
 MAX_LEAVES = 20_000
 MAX_FLIPS = 60
 NESTED_BUDGET = 40  # renders spent flipping a switch with its parent switches on
@@ -51,7 +61,13 @@ MAX_SELECTORS = 8
 SELECTOR_BUDGET = 80  # renders spent looking for selector values
 RENDER_TIMEOUT = 60
 WORKERS = min(4, os.cpu_count() or 1)  # Helm processes at the same time
-INT_PROBE_TIMEOUT = 5  # a chart looping over a huge probe number must fail fast
+MAX_RENDERS = 600  # all renders of one check together
+MAX_SECONDS = 120  # and all the time it may take
+HELM_MEMORY = 400 * 1024 * 1024  # the memory one Helm process may allocate
+HELM_OUTPUT = 16 * 1024 * 1024  # the manifests one Helm process may print
+MAX_STEP = 9  # a number is changed by at most this much
+NUMBER_GROUP = MAX_STEP**3  # numbers changed together: each has its own three steps
+LARGEST_NUMBER = 2**52  # beyond this Helm's floats cannot show a change of a few units
 
 # per-key verdicts
 USED = "used"
@@ -67,6 +83,7 @@ HOW_B64 = "base64"
 HOW_PART = "part of a longer text"
 HOW_FLIP = "switches this on or off"
 HOW_SELECT = "decides what is rendered"
+HOW_CHANGE = "changes this"
 
 
 @dataclass(frozen=True)
@@ -91,6 +108,9 @@ class UsageReport:
     notes: list[str] = field(default_factory=list)
     incomplete: bool = False  # some switch tests failed or were skipped: "not seen" is weaker
     why: dict[PathKey, str] = field(default_factory=dict)  # not probed / not sure: the reason
+    started: float = field(default_factory=time.monotonic)
+    limit_reached: bool = False  # MAX_RENDERS or MAX_SECONDS ended the check early
+    secret_numbers: list[int] = field(default_factory=list, repr=False)  # not in any message
 
     def of(self, path: PathKey) -> str:
         return self.verdict.get(path, NOT_PROBED)
@@ -99,23 +119,24 @@ class UsageReport:
         return sum(1 for v in self.verdict.values() if v == verdict)
 
 
-NUMBERS_REFUSED = "number: the chart did not accept probe numbers"
+NUMBERS_REFUSED = "number: the chart refuses a changed number"
+NUMBER_TOO_LARGE = "number: too large to show a small change"
 EMPTY_REFUSED = "empty map or list: the chart did not accept a probe entry in it"
 
 
 class _Probe:
     """Numbered leaves: ``leaves[n] = (path, original)``.
 
-    Every value gets one place: a marker (``leaves``), a switch to flip (``bools``) or
-    ``skipped`` with the reason in ``why``. Empty maps and lists get one marked entry,
-    so ``resources: {}`` shows up where the chart writes it.
+    Every value gets one place: a marker (``leaves``), a switch to flip (``bools``), a number
+    to change (``numbers``) or ``skipped`` with the reason in ``why``. Empty maps and lists
+    get one marked entry, so ``resources: {}`` shows up where the chart writes it.
     """
 
-    def __init__(self, probe_ints: bool = True, probe_empty: bool = True) -> None:
-        self.probe_ints = probe_ints
+    def __init__(self, probe_empty: bool = True) -> None:
         self.probe_empty = probe_empty
         self.leaves: list[tuple[PathKey, Any]] = []
         self.bools: list[PathKey] = []
+        self.numbers: dict[PathKey, int] = {}
         self.skipped: list[PathKey] = []
         self.why: dict[PathKey, str] = {}
 
@@ -145,12 +166,11 @@ class _Probe:
             n = len(self.leaves)
             self.leaves.append((path, node))
             return f"VTZ{n:05d}Z"
-        if isinstance(node, int) and not self.probe_ints:
-            return self._skip(path, node, NUMBERS_REFUSED)
         if isinstance(node, int):
-            n = len(self.leaves)
-            self.leaves.append((path, node))
-            return INT_BASE + n
+            if abs(node) > LARGEST_NUMBER:
+                return self._skip(path, node, NUMBER_TOO_LARGE)
+            self.numbers[path] = node
+            return node  # changed later, by a few units
         if node is None:
             return self._skip(path, node, "null: nothing to mark")
         if isinstance(node, str):
@@ -160,7 +180,7 @@ class _Probe:
     @property
     def values(self) -> list[PathKey]:
         """Every value, each once."""
-        return [*(p for p, _v in self.leaves), *self.bools, *self.skipped]
+        return [*(p for p, _v in self.leaves), *self.bools, *self.numbers, *self.skipped]
 
 
 _EXTRA_FLAGS: contextvars.ContextVar[tuple[str, ...]] = contextvars.ContextVar(
@@ -242,8 +262,8 @@ def _write_values(path: Path, data: Any) -> None:
 
 # Quitting must not wait for a render that can take minutes: stop_all() ends them.
 _STOP = threading.Event()
-_RUNNING: set[subprocess.Popen[str]] = set()
-_LOCK = threading.Lock()
+_RUNNING: set[subprocess.Popen[bytes]] = set()
+_LOCK = threading.RLock()  # a signal handler may call stop_all() while it is held
 STOPPED = "stopped before it was finished"
 
 
@@ -255,36 +275,88 @@ def stop_all() -> None:
             _kill(proc)
 
 
-def _kill(proc: subprocess.Popen[str]) -> None:
+def _kill(proc: subprocess.Popen[bytes]) -> None:
     """End helm and everything it started; a child would keep the output open."""
     with contextlib.suppress(ProcessLookupError, PermissionError):
         os.killpg(proc.pid, signal.SIGKILL)
 
 
+class HelmLimitError(Exception):
+    """Helm passed a limit; the text says which one."""
+
+
+def _limit_memory(proc: subprocess.Popen[bytes]) -> None:
+    """Refuse Helm more than HELM_MEMORY, whatever a template asks for (Linux).
+
+    Set right after the start, before Helm has read the chart. RLIMIT_DATA counts memory
+    that is really allocated; Go reserves far more address space than it uses.
+    """
+    if resource is None or not hasattr(resource, "prlimit"):
+        return
+    # The process can be gone already, and a stricter limit of the user stays.
+    with contextlib.suppress(OSError, ValueError):
+        soft, hard = resource.prlimit(proc.pid, resource.RLIMIT_DATA)
+        limit = min([HELM_MEMORY, *(x for x in (soft, hard) if x != resource.RLIM_INFINITY)])
+        resource.prlimit(proc.pid, resource.RLIMIT_DATA, (limit, limit))
+
+
+def _read_limited(proc: subprocess.Popen[bytes], timeout: float) -> tuple[bytes, bytes]:
+    """Both outputs of Helm. Too much of the first one is an error, of the second is cut."""
+    assert proc.stdout is not None and proc.stderr is not None
+    out, err = bytearray(), bytearray()
+    deadline = time.monotonic() + timeout
+    with selectors.DefaultSelector() as ready:
+        ready.register(proc.stdout, selectors.EVENT_READ, out)
+        ready.register(proc.stderr, selectors.EVENT_READ, err)
+        while ready.get_map():
+            left = deadline - time.monotonic()
+            if left <= 0:
+                raise subprocess.TimeoutExpired(proc.args, timeout)
+            for key, _events in ready.select(left):
+                chunk = os.read(key.fd, 65536)
+                if not chunk:
+                    ready.unregister(key.fileobj)
+                elif key.data is out or len(err) < 65536:
+                    key.data.extend(chunk)
+            if len(out) > HELM_OUTPUT:
+                raise HelmLimitError(
+                    f"helm printed more than the limit of {HELM_OUTPUT // 1024**2} MB"
+                )
+    proc.wait(max(0.1, deadline - time.monotonic()))
+    return bytes(out), bytes(err)
+
+
 def _run_helm(args: list[str], timeout: int, **kw: Any) -> subprocess.CompletedProcess[str]:
-    """``subprocess.run`` that stop_all() can end."""
+    """``subprocess.run`` that stop_all() can end, with limits on memory and output."""
     with _LOCK:
         if _STOP.is_set():
             raise ProcessLookupError(STOPPED)
         proc = subprocess.Popen(
             args,
+            stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
-            text=True,
             start_new_session=True,  # its own group, so _kill reaches every child
             **kw,
         )
         _RUNNING.add(proc)
     try:
-        out, err = proc.communicate(timeout=timeout)
-    except subprocess.TimeoutExpired:
+        _limit_memory(proc)
+        out, err = _read_limited(proc, timeout)
+    except BaseException:  # a limit, but also Ctrl+C: never leave Helm behind
         _kill(proc)
-        proc.communicate()
+        proc.wait()
         raise
     finally:
+        for stream in (proc.stdout, proc.stderr):
+            if stream is not None:
+                stream.close()
         with _LOCK:
             _RUNNING.discard(proc)
-    return subprocess.CompletedProcess(args, proc.returncode, out, err)
+    text = [part.decode("utf-8", "replace") for part in (out, err)]
+    if proc.returncode and re.search(r"out of memory|cannot allocate memory", text[1]):
+        raise HelmLimitError(f"helm needed more than the limit of {HELM_MEMORY // 1024**2} MB")
+    return subprocess.CompletedProcess(args, proc.returncode, *text)
 
 
 def _render(
@@ -293,6 +365,7 @@ def _render(
     env = {k: v for k, v in os.environ.items() if not k.startswith(("KUBE", "HELM_KUBE"))}
     env["KUBECONFIG"] = os.devnull
     env["HOME"] = str(workdir)
+    env.setdefault("GOMEMLIMIT", str(HELM_MEMORY * 3 // 4))  # clean up before the hard limit
     for flags in (["--skip-schema-validation"], []):
         try:
             proc = _run_helm(
@@ -313,7 +386,11 @@ def _render(
             )
         except ProcessLookupError:
             return None, STOPPED
-        except (OSError, subprocess.TimeoutExpired) as exc:
+        except HelmLimitError as exc:
+            return None, str(exc)
+        except subprocess.TimeoutExpired:
+            return None, f"helm needed more than the limit of {timeout} seconds"
+        except OSError as exc:
             return None, f"helm could not run: {type(exc).__name__}"
         if _STOP.is_set():
             return None, STOPPED
@@ -326,6 +403,64 @@ def _render(
             continue  # very old Helm: retry without the flag
         return None, reason
     return None, "render failed"
+
+
+LIMIT_REACHED = "the check reached its limit of renders or time"
+
+
+def _counted(
+    report: UsageReport,
+    helm: str,
+    chart: Path,
+    values_file: Path,
+    work: Path,
+    timeout: int = RENDER_TIMEOUT,
+) -> tuple[str | None, str]:
+    """``_render`` within the one limit on renders and time for the whole check."""
+    with _LOCK:
+        spent = time.monotonic() - report.started
+        if report.renders >= MAX_RENDERS or spent > MAX_SECONDS:
+            report.limit_reached = report.incomplete = True
+            return None, LIMIT_REACHED
+        report.renders += 1
+    out, err = _render(helm, chart, values_file, work, min(timeout, int(MAX_SECONDS - spent) + 1))
+    return out, _without_secrets(err, report.secret_numbers)
+
+
+def _without_secrets(message: str, numbers: list[int]) -> str:
+    """A chart's error can print a number, and a number can be a password."""
+
+    def hide(match: re.Match[str]) -> str:
+        value = float(match.group())
+        return "{value}" if any(abs(value - abs(n)) <= MAX_STEP for n in numbers) else match[0]
+
+    return _DIGITS.sub(hide, message) if numbers else message
+
+
+def _render_all(
+    report: UsageReport, helm: str, chart: Path, work: Path, trees: Iterable[Any]
+) -> list[tuple[str | None, str]]:
+    """Render several sets of values side by side; the answers keep their order."""
+
+    def one(index: int, tree: Any) -> tuple[str | None, str]:
+        vfile = work / f"values-{threading.get_ident()}-{index}.yaml"
+        _write_values(vfile, tree)
+        try:
+            return _counted(report, helm, chart, vfile, work)
+        finally:
+            vfile.unlink()
+
+    with ThreadPoolExecutor(WORKERS) as pool:
+        try:
+            # each thread needs its own copy of the context, which carries the extra Helm flags
+            running = [
+                pool.submit(contextvars.copy_context().run, one, index, tree)
+                for index, tree in enumerate(trees)
+            ]
+            return [job.result() for job in running]
+        except BaseException:  # Ctrl+C: do not wait for renders that have not started
+            stop_all()
+            raise
 
 
 def _error_reason(stderr: str, returncode: int) -> str:
@@ -362,6 +497,18 @@ def _b64_text(s: str) -> str | None:
         return None
 
 
+ALL_ON = "only when several switches are on together"
+
+
+@dataclass(frozen=True)
+class _State:
+    """The chart with some switches set differently: the switches, its manifests, its name."""
+
+    switches: tuple[tuple[PathKey, bool], ...]
+    docs: list[_Doc]
+    when: str
+
+
 @dataclass
 class _Doc:
     resource: str
@@ -377,7 +524,7 @@ class _Doc:
 _REAL_NAMES: contextvars.ContextVar[dict[tuple[str, str, int], str] | None] = (
     contextvars.ContextVar("vt_real_names", default=None)
 )
-_MARKED_NAME = re.compile(r"vtz|710\d{3}", re.IGNORECASE)
+_MARKED_NAME = re.compile(r"vtz", re.IGNORECASE)
 _SOURCE_LINE = re.compile(r"^# Source: (.+)$", re.MULTILINE)
 
 
@@ -464,15 +611,9 @@ def _scan(docs: list[_Doc]) -> dict[int, list[Use]]:
         resource = _clean(doc.resource)
         for fld, val in doc.fields:
             fname = _clean(fld)
-            if isinstance(val, bool) or val is None:
+            if not isinstance(val, str):
                 continue
-            if isinstance(val, (int, float)):
-                # Helm prints large numbers in scientific notation (7.1e+08): read them back
-                n = round(val) - INT_BASE
-                if 0 <= n < MAX_LEAVES and abs(val - round(val)) < 1e-6:
-                    add(n, Use(resource, fname, HOW_EXACT))
-                continue
-            text = str(val)
+            text = val
             for m in SENTINEL_RE.finditer(text):
                 n = int(m.group(1))
                 exact = text == m.group(0).upper()
@@ -487,10 +628,6 @@ def _scan(docs: list[_Doc]) -> dict[int, list[Use]]:
             if decoded:
                 for m in SENTINEL_RE.finditer(decoded):
                     add(int(m.group(1)), Use(resource, fname, HOW_B64))
-            for m in re.finditer(r"(?<![\d.])(710\d{6}|7\.1\d{0,8}e\+0?8)(?![\d])", text):
-                n = round(float(m.group(1))) - INT_BASE
-                if 0 <= n < MAX_LEAVES:  # a quoted number is the value as is
-                    add(n, Use(resource, fname, HOW_EXACT if text == m.group(1) else HOW_PART))
     return hits
 
 
@@ -541,8 +678,7 @@ def _find_selectors(
             path, original = probe.leaves[n]
             _set_at(trial, path, original)
         _write_values(vfile, trial)
-        out, _err = _render(helm, a.chart.path, vfile, work)
-        report.renders += 1
+        out, _err = _counted(report, helm, a.chart.path, vfile, work)
         return _kinds(_parse(out, known)) if out is not None else None
 
     def complete(k: Counter[str] | None) -> bool:
@@ -581,38 +717,30 @@ def _flip_effects(
     report: UsageReport,
     known: dict[str, _Doc],
     limit: int,
+    states: list[_State],
 ) -> tuple[dict[int, list[Use]], dict[int, str]]:
-    """Flip switches one at a time. Returns (markers seen, ``{leaf: condition}``)."""
+    """Flip switches one at a time. Returns (markers seen, ``{leaf: condition}``).
+
+    What each switch rendered is added to ``states``, to look for numbers behind it.
+    """
     seen: dict[int, list[Use]] = {}
     when: dict[int, str] = {}
     switches = probe.bools[:limit]
 
-    def flip(index: int) -> tuple[str | None, str]:
-        flipped = copy.deepcopy(marked)
-        _set_at(flipped, switches[index], not a.raw_at(switches[index]))
-        vfile = work / f"switch-{index}.yaml"
-        _write_values(vfile, flipped)
-        try:
-            return _render(helm, a.chart.path, vfile, work)
-        finally:
-            vfile.unlink()
+    def flipped(bpath: PathKey) -> Any:
+        tree = copy.deepcopy(marked)
+        _set_at(tree, bpath, not a.raw_at(bpath))
+        return tree
 
-    with ThreadPoolExecutor(WORKERS) as pool:
-        # each thread needs its own copy of the context, which carries the extra Helm flags
-        running = [
-            pool.submit(contextvars.copy_context().run, flip, index)
-            for index in range(len(switches))
-        ]
-        results = [job.result() for job in running]
+    results = _render_all(report, helm, a.chart.path, work, map(flipped, switches))
     for bpath, (out, _err) in zip(switches, results, strict=True):
         current = a.raw_at(bpath)
-        report.renders += 1
         label = ".".join(str(s) for s in bpath)
         if out is None:
             report.incomplete = True
             report.verdict[bpath] = NOT_PROBED
             report.why[bpath] = f"switch: Helm could not render it flipped ({_clean(_err)})"
-            if len(report.notes) < 6:
+            if len(report.notes) < 6 and _err != LIMIT_REACHED:
                 report.notes.append(f"Could not test switch {label}: {_clean(_err)}")
             continue
         docs = _parse(out, known)
@@ -621,6 +749,8 @@ def _flip_effects(
         changed = sorted({r for r in set(fp) | set(base_fp) if fp.get(r) != base_fp.get(r)})
         report.uses[bpath] = [Use(r, f"when {label} = {state}", HOW_FLIP) for r in changed]
         report.verdict[bpath] = USED if changed else UNUSED
+        if changed:
+            states.append(_State(((bpath, not current),), docs, f"{label}={state}"))
         for n, uses in _scan(docs).items():
             if n not in when:
                 when[n] = f"{label}={state}"
@@ -636,6 +766,7 @@ def _all_on_pass(
     work: Path,
     report: UsageReport,
     known: dict[str, _Doc],
+    states: list[_State],
 ) -> dict[int, list[Use]]:
     """Turn every switch that is off to on at once: finds values behind nested conditions."""
     off = [b for b in probe.bools if a.raw_at(b) is False]
@@ -646,13 +777,256 @@ def _all_on_pass(
         _set_at(flipped, bpath, True)
     vfile = work / "probe.yaml"
     _write_values(vfile, flipped)
-    out, err = _render(helm, a.chart.path, vfile, work)
-    report.renders += 1
+    out, err = _counted(report, helm, a.chart.path, vfile, work)
     if out is None:
         report.incomplete = True
-        report.notes.append(f"Could not turn all switches on together: {_clean(err)}")
+        if err != LIMIT_REACHED:
+            report.notes.append(f"Could not turn all switches on together: {_clean(err)}")
         return {}
-    return _scan(_parse(out, known))
+    docs = _parse(out, known)
+    states.append(_State(tuple((b, True) for b in off), docs, ALL_ON))
+    return _scan(docs)
+
+
+_Place = tuple[tuple[str, str, int], str]  # which document, which field in it
+
+
+def _field_map(docs: list[_Doc]) -> dict[_Place, str]:
+    """Every field by its place; field "" is the document itself."""
+    out: dict[_Place, str] = {}
+    for key, doc in zip(_positions(docs), docs, strict=True):
+        out[key, ""] = ""
+        for name, value in doc.fields:
+            out[key, name] = str(value)
+    return out
+
+
+def _changes(old: dict[_Place, str], new: dict[_Place, str]) -> set[_Place]:
+    return {p for p in old.keys() | new.keys() if old.get(p) != new.get(p)}
+
+
+class _Numbers:
+    """Where do integers end up? Change them by a few units and compare the manifests.
+
+    A chart can use a number for anything, also ``until``, ``repeat`` or nested loops, so it
+    is never given a number far from its own. Many numbers are changed in the same render,
+    each by its own three steps in three renders. A field that shows the number and follows
+    those steps uses it. Numbers behind any other change (a loop, a comparison, a sum, a
+    hash) are found by testing half of the group at a time, and so are numbers that the
+    chart refuses. Fields that differ without any change (random or time) are left out.
+    """
+
+    def __init__(
+        self,
+        helm: str,
+        a: Analysis,
+        marked: Any,
+        numbers: dict[PathKey, int],
+        work: Path,
+        report: UsageReport,
+        known: dict[str, _Doc],
+    ) -> None:
+        self.helm, self.a, self.marked, self.numbers = helm, a, marked, numbers
+        self.work, self.report, self.known = work, report, known
+        self.noise: set[_Place] = set()  # fields that differ without any change
+
+    def test(self, docs: list[_Doc], states: list[_State]) -> None:
+        """Give every number a verdict: first as the chart is, then behind each switch."""
+        report = self.report
+        found, refused = self._search(self.marked, docs, list(self.numbers))
+        for path, uses in found.items():
+            report.uses[path], report.verdict[path] = uses, USED
+        for path, reason in refused.items():
+            report.verdict[path], report.why[path] = NOT_PROBED, reason
+        left = [p for p in self.numbers if p not in found and p not in refused]
+        doubtful: set[PathKey] = set()
+        for at in range(0, len(states), 2 * WORKERS):
+            if not left:
+                break
+            some = states[at : at + 2 * WORKERS]
+            trees = [self._switched(state) for state in some]
+            # one render tells whether any of the numbers left matters in this state
+            steps = {path: _steps(i)[0] for i, path in enumerate(left[:NUMBER_GROUP])}
+            quick = self._render([self._changed(tree, steps) for tree in trees])
+            for state, tree, (out, _err) in zip(some, trees, quick, strict=True):
+                if (
+                    len(left) <= NUMBER_GROUP
+                    and out is not None
+                    and not _changes(_field_map(state.docs), _field_map(self._read(out)))
+                    - self.noise
+                ):
+                    continue
+                found, refused = self._search(tree, state.docs, left)
+                doubtful.update(refused)
+                for path, uses in found.items():
+                    report.uses[path], report.verdict[path] = uses, CONDITIONAL
+                    when = state.when
+                    report.when[path] = when if when == ALL_ON else f"only when {when}"
+                left = [p for p in left if p not in found]
+        for path in left:
+            report.verdict[path] = UNSURE if report.incomplete or path in doubtful else UNUSED
+
+    def _switched(self, state: _State) -> Any:
+        tree = copy.deepcopy(self.marked)
+        for path, value in state.switches:
+            _set_at(tree, path, value)
+        return tree
+
+    def _changed(self, tree: Any, steps: dict[PathKey, int]) -> Any:
+        tree = copy.deepcopy(tree)
+        for path, step in steps.items():
+            _set_at(tree, path, self.numbers[path] + step)
+        return tree
+
+    def _render(self, trees: list[Any]) -> list[tuple[str | None, str]]:
+        return _render_all(self.report, self.helm, self.a.chart.path, self.work, trees)
+
+    def _read(self, out: str) -> list[_Doc]:
+        return _parse(out, self.known)
+
+    def _search(
+        self, tree: Any, docs: list[_Doc], paths: list[PathKey]
+    ) -> tuple[dict[PathKey, list[Use]], dict[PathKey, str]]:
+        """``(uses of the numbers that matter, reason for those that cannot be tested)``."""
+        base = _field_map(docs)
+        names = {key: _clean(name) for key, name in _real_names(docs).items()}
+        found: dict[PathKey, list[Use]] = {}
+        refused: dict[PathKey, str] = {}
+        groups = [
+            (paths[i : i + NUMBER_GROUP], 1) for i in range(0, len(paths), NUMBER_GROUP) if paths
+        ]
+        while groups:
+            plans = [_plan(group, sign) for group, sign in groups]
+            answers = iter(
+                self._render([self._changed(tree, steps) for plan in plans for steps in plan])
+            )
+            todo: list[tuple[list[PathKey], int]] = []
+            open_changes = []
+            for (group, sign), plan in zip(groups, plans, strict=True):
+                results = [next(answers) for _ in plan]
+                errors = [err for out, err in results if out is None]
+                if errors:
+                    if len(group) > 1 and not {LIMIT_REACHED, STOPPED} & set(errors):
+                        todo += _halves(group)
+                    elif sign > 0 and len(group) == 1 and errors[0] != LIMIT_REACHED:
+                        todo.append((group, -1))  # refused when larger; perhaps not smaller
+                    else:
+                        refused.update(dict.fromkeys(group, _refusal(errors[0])))
+                    continue
+                read = [self._read(out) for out, _err in results if out is not None]
+                maps = [_field_map(d) for d in read]
+                changed = set().union(*(_changes(base, m) for m in maps)) - self.noise
+                index = {
+                    (abs(self.numbers[p]), tuple(self._shown_step(p, s[p]) for s in plan)): p
+                    for p in group
+                }
+                unexplained = set()
+                for place in sorted(changed):
+                    hits = _follow(base.get(place), [m.get(place) for m in maps], index)
+                    if not hits:
+                        unexplained.add(place)
+                    for path, how in hits:
+                        found.setdefault(path, []).append(
+                            Use(names[place[0]], _clean(place[1]), how)
+                        )
+                if unexplained:
+                    open_changes.append((group, unexplained, read[0]))
+            if open_changes:
+                # the same values again: what differs now is random or the time
+                ((again, _err),) = self._render([tree])
+                if again is not None:
+                    self.noise |= _changes(base, _field_map(self._read(again)))
+            for group, unexplained, new_docs in open_changes:
+                places = unexplained - self.noise
+                rest = [p for p in group if p not in found]
+                if not places or not rest:
+                    continue
+                if len(group) == 1:
+                    new_names = {k: _clean(name) for k, name in _real_names(new_docs).items()}
+                    found[group[0]] = _changed_uses(places, new_names | names)
+                elif len(rest) == 1:
+                    todo.append((rest, 1))
+                else:
+                    todo += _halves(rest)
+            groups = todo
+        return {p: _ordered(uses) for p, uses in found.items()}, refused
+
+    def _shown_step(self, path: PathKey, step: int) -> int:
+        """The change of the digits: -3 changed by 1 shows as 3 -> 2."""
+        value = self.numbers[path]
+        return abs(value + step) - abs(value)
+
+
+def _steps(index: int) -> tuple[int, int, int]:
+    """Three changes from 1 to MAX_STEP, different for every index below NUMBER_GROUP."""
+    first, rest = index % MAX_STEP, index // MAX_STEP
+    return first + 1, rest % MAX_STEP + 1, rest // MAX_STEP % MAX_STEP + 1
+
+
+def _plan(group: list[PathKey], sign: int) -> list[dict[PathKey, int]]:
+    """The renders for a group: how much each number changes in each of them."""
+    if len(group) == 1:
+        return [{group[0]: sign}]
+    return [{path: _steps(i)[turn] for i, path in enumerate(group)} for turn in range(3)]
+
+
+def _halves(group: list[PathKey]) -> list[tuple[list[PathKey], int]]:
+    middle = len(group) // 2
+    return [(group[:middle], 1), (group[middle:], 1)]
+
+
+def _refusal(error: str) -> str:
+    """Why a number was not tested. Helm's own text could show the number, so it is left out."""
+    if error in (LIMIT_REACHED, STOPPED) or "limit of" in error:
+        return f"number: {error}"
+    return NUMBERS_REFUSED
+
+
+def _follow(
+    old: str | None,
+    new: Sequence[str | None],
+    index: dict[tuple[int, tuple[int, ...]], PathKey],
+) -> list[tuple[PathKey, str]]:
+    """The numbers that explain a changed field completely, or nothing."""
+    if old is None or any(text is None for text in new):
+        return []
+    how_exact, how_part = HOW_EXACT, HOW_PART
+    texts = [old, *(text for text in new if text is not None)]
+    decoded = [_b64_text(text) for text in texts]
+    if all(decoded):
+        texts, how_exact, how_part = [d for d in decoded if d], HOW_B64, HOW_B64
+    if len({_DIGITS.sub("#", text) for text in texts}) != 1:
+        return []
+    hits: list[tuple[PathKey, str]] = []
+    alone = _DIGITS.fullmatch(texts[0].removeprefix("-"))
+    for shown in zip(*(_DIGITS.findall(text) for text in texts), strict=True):
+        first, *others = (float(x) for x in shown)  # Helm writes 1000000 as 1e+06
+        steps = tuple(x - first for x in others)
+        if not any(steps):
+            continue
+        path = index.get((first, steps))  # type: ignore[arg-type]
+        if path is None:
+            return []
+        hits.append((path, how_exact if alone else how_part))
+    return hits
+
+
+def _changed_uses(places: set[_Place], names: dict[tuple[str, str, int], str]) -> list[Use]:
+    """What one number changes when no field shows it: a loop, a comparison, a hash."""
+    whole = {key for key, name in places if not name}
+    uses = [Use(names[key], "(the whole resource)", HOW_CHANGE) for key in sorted(whole)]
+    uses += [
+        Use(names[key], _clean(name), HOW_CHANGE)
+        for key, name in sorted(places)
+        if key not in whole
+    ]
+    return uses[:20]
+
+
+def _ordered(uses: list[Use]) -> list[Use]:
+    """Without repeats, the fields that hold just the number first."""
+    unique = list(dict.fromkeys(uses))
+    return sorted(unique, key=lambda use: use.how != HOW_EXACT)
 
 
 def _parents_off(a: Analysis, probe: _Probe, bpath: PathKey) -> list[PathKey]:
@@ -677,6 +1051,7 @@ def _nested_flips(
     work: Path,
     report: UsageReport,
     known: dict[str, _Doc],
+    states: list[_State],
     budget: int = NESTED_BUDGET,
 ) -> tuple[dict[int, list[Use]], dict[int, str]]:
     """Flip each switch that changed nothing again, now with its parent switches on.
@@ -697,10 +1072,9 @@ def _nested_flips(
         vfile = work / name
         _write_values(vfile, values)
         try:
-            out, _err = _render(helm, a.chart.path, vfile, work)
+            out, _err = _counted(report, helm, a.chart.path, vfile, work)
         finally:
             vfile.unlink()
-        report.renders += 1
         return _parse(out, known) if out is not None else None
 
     tested = 0
@@ -735,6 +1109,10 @@ def _nested_flips(
         report.uses[bpath] = [Use(r, f"when {label} = {state}", HOW_FLIP) for r in changed]
         report.verdict[bpath] = CONDITIONAL
         report.when[bpath] = f"only when {names} = true"
+        on = tuple((parent, True) for parent in parents)
+        states.append(
+            _State((*on, (bpath, not a.raw_at(bpath))), docs, f"{label}={state} and {names}=true")
+        )
         for n, uses in _scan(docs).items():
             if n not in when:
                 when[n] = f"{label}={state} and {names}=true"
@@ -765,33 +1143,15 @@ def _template_references(a: Analysis) -> set[str]:
 def _render_base(
     helm: str, a: Analysis, work: Path, report: UsageReport, probe: _Probe, marked: Any
 ) -> tuple[str | None, str, _Probe, Any]:
-    """Render with all probes; if numbers break the chart, retry without them."""
+    """Render with all markers; if entries in empty maps break the chart, without those."""
     vfile = work / "probe.yaml"
     _write_values(vfile, marked)
-    has_ints = any(isinstance(v, int) and not isinstance(v, bool) for _p, v in probe.leaves)
-    has_empty = any(isinstance(v, (dict, list)) for _p, v in probe.leaves)
-    out, err = _render(helm, a.chart.path, vfile, work, INT_PROBE_TIMEOUT if has_ints else 60)
-    report.renders += 1
-    if out is None and (has_ints or has_empty):
-        probe = _Probe(probe_ints=False, probe_empty=False)
+    out, err = _counted(report, helm, a.chart.path, vfile, work)
+    if out is None and any(isinstance(v, (dict, list)) for _p, v in probe.leaves):
+        probe = _Probe(probe_empty=False)
         marked = probe.build(copy.deepcopy(a.result.values))
         _write_values(vfile, marked)
-        out, err2 = _render(helm, a.chart.path, vfile, work)
-        report.renders += 1
-        if out is not None:
-            kinds = [
-                f"{sum(1 for p in probe.skipped if probe.why[p] == reason)} {name}"
-                for reason, name in (
-                    (NUMBERS_REFUSED, "number(s)"),
-                    (EMPTY_REFUSED, "empty map(s) or list(s)"),
-                )
-                if any(probe.why[p] == reason for p in probe.skipped)
-            ]
-            report.notes.append(
-                "The chart did not accept the probe values, so these were not tested: "
-                + ", ".join(kinds)
-                + "."
-            )
+        out, err2 = _counted(report, helm, a.chart.path, vfile, work)
         err = err2 or err
     return out, err, probe, marked
 
@@ -807,6 +1167,7 @@ def build_usage(a: Analysis, max_flips: int = MAX_FLIPS) -> UsageReport:
     _EXTRA_FLAGS.set(_capability_flags(a.chart.path))
     probe = _Probe()
     marked = probe.build(copy.deepcopy(a.result.values))
+    report.secret_numbers = [n for p, n in probe.numbers.items() if a.is_sensitive(p)]
     if len(probe.leaves) > MAX_LEAVES:
         return UsageReport(False, f"Too many values to probe ({len(probe.leaves)}).")
     with tempfile.TemporaryDirectory(prefix="vt-usage-") as tmp:
@@ -814,8 +1175,7 @@ def build_usage(a: Analysis, max_flips: int = MAX_FLIPS) -> UsageReport:
         vfile = work / "probe.yaml"
         # what the chart renders with the real values: probes must not lose any of it
         _write_values(vfile, a.result.values)
-        real_out, _err = _render(helm, a.chart.path, vfile, work)
-        report.renders += 1
+        real_out, _err = _counted(report, helm, a.chart.path, vfile, work)
         real_docs = _parse(real_out, known) if real_out is not None else []
         real_kinds = _kinds(real_docs)
         _REAL_NAMES.set(_real_names(real_docs))
@@ -829,8 +1189,7 @@ def build_usage(a: Analysis, max_flips: int = MAX_FLIPS) -> UsageReport:
                 path, original = probe.leaves[n]
                 _set_at(marked, path, original)
             _write_values(vfile, marked)
-            base_out, err = _render(helm, a.chart.path, vfile, work)
-            report.renders += 1
+            base_out, err = _counted(report, helm, a.chart.path, vfile, work)
             base_docs = _parse(base_out, known) if base_out is not None else []
             if selectors:
                 report.notes.append(
@@ -858,11 +1217,18 @@ def build_usage(a: Analysis, max_flips: int = MAX_FLIPS) -> UsageReport:
                 f"{len(probe.bools)} on/off switches found; "
                 f"{max_flips} were flipped one by one, all were turned on together once."
             )
+        states: list[_State] = []
+        base_fp = _doc_fingerprints(base_docs)
         flip_seen, flip_when = _flip_effects(
-            helm, a, marked, probe, _doc_fingerprints(base_docs), work, report, known, max_flips
+            helm, a, marked, probe, base_fp, work, report, known, max_flips, states
         )
-        all_on = _all_on_pass(helm, a, marked, probe, work, report, known)
-        nested_seen, nested_when = _nested_flips(helm, a, marked, probe, work, report, known)
+        with_all_on: list[_State] = []
+        all_on = _all_on_pass(helm, a, marked, probe, work, report, known, with_all_on)
+        nested_seen, nested_when = _nested_flips(
+            helm, a, marked, probe, work, report, known, states
+        )
+        tester = _Numbers(helm, a, marked, probe.numbers, work, report, known)
+        tester.test(base_docs, [*states, *with_all_on])
 
     for n, (path, _orig) in enumerate(probe.leaves):
         if n in selectors:
@@ -882,12 +1248,30 @@ def build_usage(a: Analysis, max_flips: int = MAX_FLIPS) -> UsageReport:
         elif n in all_on:
             report.uses[path] = all_on[n]
             report.verdict[path] = CONDITIONAL
-            report.when[path] = "only when several switches are on together"
+            report.when[path] = ALL_ON
         else:
             report.verdict[path] = UNSURE if report.incomplete else UNUSED
     for path in probe.skipped:
         report.verdict[path] = NOT_PROBED
         report.why[path] = probe.why[path]
+    refused = {
+        name: sum(1 for p, why in report.why.items() if why == reason)
+        for reason, name in (
+            (NUMBERS_REFUSED, "number(s)"),
+            (EMPTY_REFUSED, "empty map(s) or list(s)"),
+        )
+    }
+    if any(refused.values()):
+        report.notes.append(
+            "The chart did not accept the probe values, so these were not tested: "
+            + ", ".join(f"{count} {name}" for name, count in refused.items() if count)
+            + "."
+        )
+    if report.limit_reached:
+        report.notes.append(
+            f"The check stopped at its limit of {MAX_RENDERS} renders or {MAX_SECONDS} seconds, "
+            "so some values were not tested."
+        )
     for path in probe.bools:
         if path not in report.verdict:
             report.verdict[path] = NOT_PROBED

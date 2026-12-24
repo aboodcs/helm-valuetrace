@@ -134,10 +134,12 @@ def test_selector_values_and_capability_gated_resources(selector_analysis):
     assert verdict["note"] == usage.UNUSED
 
 
-def test_chart_that_rejects_huge_numbers_is_retried_without_them(selector_analysis):
+def test_chart_that_rejects_huge_numbers_is_never_given_one(selector_analysis):
+    # The chart refuses more than 1000 replicas. The probe number was 710 million, so the
+    # value was "not tested" although the chart uses it (N1).
     report = usage.build_usage(selector_analysis)
-    assert any("were not tested: 1 number(s)" in n for n in report.notes)
-    assert _by_name(report)["replicas"] == usage.NOT_PROBED
+    assert not any("were not tested" in n for n in report.notes)
+    assert _by_name(report)["replicas"] == usage.USED
 
 
 def test_failed_switch_makes_not_seen_unsure(selector_analysis, monkeypatch):
@@ -364,7 +366,7 @@ def test_numbers_the_chart_refuses_are_named_with_a_note(tmp_path, capsys):
     (chart / "Chart.yaml").write_text("apiVersion: v2\nname: c\nversion: 1.0.0\n")
     (chart / "values.yaml").write_text("replicas: 3\nlabels: {}\n")
     (chart / "templates" / "cm.yaml").write_text(
-        '{{ if gt (int .Values.replicas) 100 }}{{ fail "too many" }}{{ end }}\n'
+        '{{ if ne (int .Values.replicas) 3 }}{{ fail "must be 3" }}{{ end }}\n'
         '{{ range $k, $v := .Values.labels }}{{ fail "no labels" }}{{ end }}\n'
         "apiVersion: v1\nkind: ConfigMap\nmetadata: {name: x}\n"
         "data: {r: {{ .Values.replicas | quote }}}\n"

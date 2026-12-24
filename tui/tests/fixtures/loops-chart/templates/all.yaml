@@ -1,0 +1,13 @@
+{{- $count := .Values.viaVariable | int }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: loops
+data:
+  direct: "{{ range $i := until (int .Values.direct) }}d{{ $i }}-{{ end }}"
+  variable: "{{ range $i, $e := until $count }}v{{ $i }}-{{ end }}"
+  helper: "{{ include "loops.helper" . }}"
+  step: "{{ range $i := untilStep 0 (int .Values.step) 1 }}s{{ $i }}-{{ end }}"
+  repeat: "{{ repeat (int .Values.repeat) "r" }}"
+  nested: "{{ range $i := until (int .Values.rows) }}{{ range $j := until (int $.Values.columns) }}{{ $i }}x{{ $j }}-{{ end }}{{ end }}"
+  port: "{{ .Values.port }}"

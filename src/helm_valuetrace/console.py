@@ -4,8 +4,11 @@ from __future__ import annotations
 
 import contextlib
 import os
+import signal
 import sys
-from collections.abc import Callable
+import threading
+from collections.abc import Callable, Iterator
+from typing import NoReturn
 
 # A closed pipe (``| head``) ends a command quietly with the shell's SIGPIPE status.
 BROKEN_PIPE_STATUS = 141
@@ -35,11 +38,36 @@ def _escape_unprintable() -> None:
             reconfigure(errors="backslashreplace")
 
 
+def _end(signum: int, _frame: object) -> NoReturn:
+    raise SystemExit(128 + signum)
+
+
+@contextlib.contextmanager
+def _clean_end_on_signals() -> Iterator[None]:
+    """Let ``kill`` and a closed terminal end the program like a normal exit.
+
+    By default they end Python at once: a running Helm and private temporary files would
+    be left behind. A handler that somebody else has set is kept.
+    """
+    old = {}
+    if threading.current_thread() is threading.main_thread():
+        for name in ("SIGTERM", "SIGHUP"):
+            number = getattr(signal, name, None)  # no SIGHUP on Windows
+            if number is not None and signal.getsignal(number) is signal.SIG_DFL:
+                old[number] = signal.signal(number, _end)
+    try:
+        yield
+    finally:
+        for number, handler in old.items():
+            signal.signal(number, handler)
+
+
 def run_main(func: Callable[[list[str] | None], int], argv: list[str] | None = None) -> int:
     """Run an entry point; a reader that stops early (``| head -1``) is not an error."""
     _escape_unprintable()
     try:
-        code = func(argv)
+        with _clean_end_on_signals():
+            code = func(argv)
         sys.stdout.flush()
     except BrokenPipeError:
         _quiet_stdout()

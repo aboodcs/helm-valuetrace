@@ -1,0 +1,15 @@
+# Every number here, except the ones under "dead", decides how often a template loops.
+direct: 2
+viaVariable: 3
+viaHelper: 2
+step: 4
+repeat: 3
+rows: 2
+columns: 3
+port: 8080
+dead:
+  number: 5
+  zero: 0
+worker:
+  shards: 2
+  deadShards: 7
