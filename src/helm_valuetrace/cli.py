@@ -997,12 +997,20 @@ def _resolve_captured_values(
                     else _schema_permits_key(chart_schema, u.key)
                 )
             ]
-    if result.unknown and args.reference_values is None:
+    if args.reference_values is None:
         # B6: a key a template names directly is used, whatever values.yaml lists.
-        from .analysis.templates import referenced_keys, still_unknown
+        from .analysis.templates import (
+            referenced_keys,
+            still_unknown,
+            typos_in_lists,
+            words_in_chart,
+        )
 
         defaults = [((), default_values), *((s.path_prefix, s.values) for s in subcharts)]
-        result.unknown = still_unknown(result.unknown, referenced_keys(chart), defaults)
+        words = words_in_chart([chart, *(s.chart_dir for s in subcharts)])
+        if result.unknown:
+            result.unknown = still_unknown(result.unknown, referenced_keys(chart), defaults, words)
+        result.unknown += typos_in_lists(result.history, defaults, words)
 
     from dataclasses import replace
 

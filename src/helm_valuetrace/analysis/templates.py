@@ -17,16 +17,17 @@ LIMITATIONS:
 
 from __future__ import annotations
 
+import contextlib
 import difflib
 import re
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from contextlib import closing
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
 from helm_valuetrace.fileio import InputLimitError, iter_text_files
-from helm_valuetrace.models import PathKey, UnknownValue, path_text
+from helm_valuetrace.models import Assignment, PathKey, SourceType, UnknownValue, path_text
 
 ROOT_VALUES_PATTERN = re.compile(r"\.Values(?![\w.])")
 VALUES_REF_PATTERN = re.compile(r"\.Values\.([a-zA-Z0-9_.[\]]+)")
@@ -120,10 +121,150 @@ def referenced_keys(chart_dir: Path) -> set[str]:
 NEAR_MISS = 0.8
 
 
+# Names in the lists that Kubernetes reads: env, tolerations, ports, volumes, hosts... A chart
+# often has such a list empty, so its own values cannot say which names are right.
+_LIST_NAMES = frozenset(
+    {"name", "value", "valueFrom", "key", "operator", "effect", "tolerationSeconds", "optional"}
+    | {"secretKeyRef", "configMapKeyRef", "secretRef", "configMapRef", "fieldRef", "fieldPath"}
+    | {"mountPath", "subPath", "readOnly", "configMap", "secret", "secretName", "emptyDir"}
+    | {"hostPath", "persistentVolumeClaim", "claimName", "items", "port", "containerPort"}
+    | {"targetPort", "nodePort", "protocol", "host", "hosts", "path", "pathType", "paths"}
+    | {"image", "command", "args", "env", "envFrom", "volumeMounts", "resources"}
+)
+_WORD_IN_TEMPLATE = re.compile(r"[.\"`$]([A-Za-z_][\w\-]{0,127})")
+
+
+def words_in_chart(chart_dirs: Iterable[Path]) -> Callable[[], set[str]]:
+    """Every name that a template or a schema mentions in any way, read when first needed.
+
+    A name in there is never taken for swapped letters or for a typo in a list.
+    """
+    known: set[str] | None = None
+
+    def words() -> set[str]:
+        nonlocal known
+        if known is None:
+            known = set()
+            for folder in chart_dirs:
+                known |= _words_of(Path(folder))
+        return known
+
+    return words
+
+
+def _words_of(chart_dir: Path) -> set[str]:
+    found: set[str] = set()
+    with contextlib.suppress(InputLimitError, OSError):
+        texts = iter_text_files(chart_dir / "templates", {".yaml", ".yml", ".tpl", ".txt"})
+        with closing(texts) as files:
+            for _path, text in files:
+                found.update(_WORD_IN_TEMPLATE.findall(text))
+    with contextlib.suppress(OSError):
+        schema = chart_dir / "values.schema.json"
+        found.update(_WORD_IN_TEMPLATE.findall(schema.read_text("utf-8", "replace")))
+    return found
+
+
+def _is_slip(typed: str, meant: str) -> bool:
+    """``tga`` for ``tag`` (two neighbours swapped), ``prto`` for ``port`` (one letter moved,
+    in a name of four letters or more) or ``Tag`` (another case).
+
+    Names in capitals are left alone: ``http_proxy`` next to ``HTTP_PROXY`` is no mistake.
+    """
+    if len(typed) != len(meant) or typed == meant or len(typed) < 3:
+        return False
+    if typed.lower() == meant.lower():
+        return not (typed.isupper() or meant.isupper())
+    wrong = [i for i, (a, b) in enumerate(zip(typed, meant, strict=True)) if a != b]
+    if not wrong or (len(typed) < 4 and len(wrong) > 2):
+        return False
+    here, there = typed[wrong[0] : wrong[-1] + 1], meant[wrong[0] : wrong[-1] + 1]
+    # The part that differs is the same letters with one of them moved from end to end.
+    return here == there[1:] + there[0] or here == there[-1] + there[:-1]
+
+
+def _slip_of(name: str, names: Iterable[str], words: Callable[[], set[str]] | None) -> str | None:
+    meant = next((n for n in sorted(names) if _is_slip(name, n)), None)
+    return meant if meant is not None and words is not None and name not in words() else None
+
+
+def typos_in_lists(
+    history: Mapping[PathKey, Sequence[Assignment]],
+    defaults: Sequence[tuple[PathKey, Any]],
+    words: Callable[[], set[str]],
+) -> list[UnknownValue]:
+    """Keys inside list items that look like a typo: ``env[0].nmae``.
+
+    The names in the chart's own items of the same list are the right ones. When it has none,
+    only swapped letters in a name that Kubernetes knows are reported. An item that also has
+    the right name is left alone, and so is every name that the chart mentions.
+    """
+    items: dict[tuple[str, PathKey], set[str]] = {}
+    for path, assignments in history.items():
+        for assignment in assignments:
+            if assignment.source_type in _CHART_SOURCES:
+                continue
+            for section, name in _keys_in_items(path, assignment.value):
+                items.setdefault((assignment.source, section), set()).add(name)
+    found = []
+    for (source, section), typed in items.items():
+        right = _names_in_items(section, defaults)
+        for name in sorted(typed - right):
+            if right:
+                close = difflib.get_close_matches(name, sorted(right), n=1, cutoff=NEAR_MISS)
+                meant = close[0] if close else _slip_of(name, right, words)
+            else:
+                meant = None if name in _LIST_NAMES else _slip_of(name, _LIST_NAMES, words)
+            if meant is None or meant in typed or name in words():
+                continue
+            path = (*section, name)
+            found.append(UnknownValue(path_text(path), source, path_text((*section, meant)), path))
+    return found
+
+
+def _keys_in_items(path: PathKey, value: Any) -> Iterator[tuple[PathKey, str]]:
+    """Every key below a list item in one written value, with the section it stands in."""
+    first = next((i for i, part in enumerate(path) if isinstance(part, int)), len(path))
+    for at in range(first + 1, len(path)):  # --set 'env[0].name=x'
+        if isinstance(path[at], str):
+            yield path[:at], str(path[at])
+    pending: list[tuple[PathKey, Any]] = [(path, value)]
+    while pending:
+        section, node = pending.pop()
+        if isinstance(node, list):
+            pending.extend(((*section, i), item) for i, item in enumerate(node))
+        elif isinstance(node, dict):
+            in_item = any(isinstance(part, int) for part in section)
+            for key, child in node.items():
+                if in_item:
+                    yield section, str(key)
+                pending.append(((*section, str(key)), child))
+
+
+_CHART_SOURCES = (SourceType.DEFAULT, SourceType.DEPENDENCY, SourceType.GLOBAL)
+
+
+def _names_in_items(section: PathKey, defaults: Sequence[tuple[PathKey, Any]]) -> set[str]:
+    """The keys the chart defines at *section*, in any item of the lists on the way."""
+    names: set[str] = set()
+    for prefix, values in defaults:
+        if section[: len(prefix)] != prefix:
+            continue
+        nodes = [values]
+        for part in section[len(prefix) :]:
+            if isinstance(part, int):
+                nodes = [item for node in nodes if isinstance(node, list) for item in node]
+            else:
+                nodes = [node[part] for node in nodes if isinstance(node, dict) and part in node]
+        names.update(str(key) for node in nodes if isinstance(node, dict) for key in node)
+    return names
+
+
 def still_unknown(
     unknown: Iterable[UnknownValue],
     referenced: set[str],
     defaults: Sequence[tuple[PathKey, Any]],
+    words: Callable[[], set[str]] | None = None,
 ) -> list[UnknownValue]:
     """The unknown keys that the chart's templates do not explain (B6, N2).
 
@@ -133,7 +274,8 @@ def still_unknown(
     the same place: ``image.tagg`` next to ``image.tag``.
 
     ``defaults`` holds the chart's own values and those of its subcharts, each with the
-    path where it belongs. Both programs use this one function.
+    path where it belongs. ``words`` gives the names the chart mentions anywhere; with it,
+    swapped letters in short names count too (``image.tga``). Both programs use this function.
     """
     left = []
     for item in unknown:
@@ -142,7 +284,7 @@ def still_unknown(
         if covered == 0:
             left.append(item)
         elif covered < len(path):
-            meant = _near_miss(path, covered, defaults)
+            meant = _near_miss(path, covered, defaults, words)
             if meant is not None:
                 left.append(replace(item, suggestion=path_text(meant), path=path))
     return left
@@ -157,7 +299,10 @@ def _named_part(path: PathKey, referenced: set[str]) -> int:
 
 
 def _near_miss(
-    path: PathKey, covered: int, defaults: Sequence[tuple[PathKey, Any]]
+    path: PathKey,
+    covered: int,
+    defaults: Sequence[tuple[PathKey, Any]],
+    words: Callable[[], set[str]] | None = None,
 ) -> PathKey | None:
     """The key that the first undefined part of *path* is probably a typo of."""
     for at in range(covered, len(path)):
@@ -165,7 +310,8 @@ def _near_miss(
         name = str(path[at])
         if name not in siblings:
             close = difflib.get_close_matches(name, sorted(siblings), n=1, cutoff=NEAR_MISS)
-            return (*path[:at], close[0]) if close else None
+            meant = close[0] if close else _slip_of(name, siblings, words)
+            return (*path[:at], meant) if meant is not None else None
     return None
 
 

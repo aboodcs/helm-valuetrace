@@ -53,6 +53,8 @@ try:  # pragma: no cover - exercised implicitly by every test
         find_value_references,
         referenced_keys,
         still_unknown,
+        typos_in_lists,
+        words_in_chart,
     )
     from helm_valuetrace.cli import _is_archive_path as is_chart_archive
     from helm_valuetrace.cli_errors import SafeArgumentParser
@@ -117,6 +119,8 @@ REQUIRED_FEATURES: tuple[tuple[str, str], ...] = (
     ("helm_valuetrace.cli", "_is_archive_path"),
     ("helm_valuetrace.analysis.templates", "referenced_keys"),
     ("helm_valuetrace.analysis.templates", "still_unknown"),
+    ("helm_valuetrace.analysis.templates", "typos_in_lists"),
+    ("helm_valuetrace.analysis.templates", "words_in_chart"),
     ("helm_valuetrace.rendering.inputs", "chart_file"),
     ("helm_valuetrace.rendering.contracts", "UnsafeChartLink"),
     ("helm_valuetrace.values_args", "values_label"),

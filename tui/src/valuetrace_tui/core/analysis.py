@@ -560,10 +560,15 @@ def _run(request: AnalysisRequest, redaction: RedactionPolicy, helm: HelmInfo) -
                 for u in result.unknown
                 if not eng.schema_permits_key(schema, u.key, getattr(u, "path", None))
             ]
-    if result.unknown and request.reference_values is None:
+    if request.reference_values is None:
         # B6, N2: the engine's rule; a key a template names is not unknown, a near miss is.
         defaults = [((), default_values), *((s.path_prefix, s.values) for s in subcharts_enabled)]
-        result.unknown = eng.still_unknown(result.unknown, eng.referenced_keys(chart), defaults)
+        words = eng.words_in_chart([chart, *(Path(s.chart_dir) for s in subcharts_enabled)])
+        if result.unknown:
+            result.unknown = eng.still_unknown(
+                result.unknown, eng.referenced_keys(chart), defaults, words
+            )
+        result.unknown += eng.typos_in_lists(result.history, defaults, words)
     for subchart in subcharts_enabled:
         child_schema = eng.load_schema(subchart.chart_dir)
         child_values = lookup(result.values, subchart.path_prefix)
