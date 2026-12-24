@@ -10,6 +10,7 @@ from dataclasses import dataclass
 
 from .analysis import Analysis
 from .engine_api import PathKey, path_text
+from .usage import ADDED_BY_HELM
 
 # STATE column words (kept short and non-technical).
 DEFAULT = "default"  # untouched chart default
@@ -115,7 +116,8 @@ def unused(a: Analysis, usage, text: str = "") -> list[tuple[Row, str]]:
     found = [
         (row, words[usage.of(row.path)])
         for row in rows(a, text=text)
-        if usage.of(row.path) in words
+        # a global that Helm copied into a subchart is listed once, where it was set
+        if usage.of(row.path) in words and usage.origin(row.path) == row.path
     ]
     return sorted(found, key=lambda x: (x[0].state == DEFAULT, x[1] != UNUSED))
 
@@ -159,6 +161,7 @@ def _usage_lines(path: PathKey, usage) -> list[tuple[str, str]]:
         return [("dim", "Used in: checking the rendered manifests...")]
     if not usage.ok:
         return [("dim", f"Used in: unknown ({usage.reason})")]
+    path = usage.origin(path)
     uses = usage.uses.get(path, [])
     verdict = usage.of(path)
     if verdict == "unused":
@@ -177,6 +180,8 @@ def _usage_lines(path: PathKey, usage) -> list[tuple[str, str]]:
                 "used behind them (see: valuetrace-tui --usage).",
             )
         ]
+    if usage.why.get(path) == ADDED_BY_HELM:
+        return [("dim", f"Used in: not tested. {ADDED_BY_HELM}.")]
     if verdict == "not probed" or not uses:
         return [("dim", "Used in: not tested (empty, null or decimal value).")]
     out: list[tuple[str, str]] = []

@@ -345,6 +345,7 @@ def _where(options, key: str) -> int:
         if not rep.ok:
             print(f"  used in: unknown ({rep.reason})")
             continue
+        path = rep.origin(path)
         uses = rep.uses.get(path, [])
         verdict = rep.of(path)
         if path not in rep.verdict:  # a list: its items were probed one by one

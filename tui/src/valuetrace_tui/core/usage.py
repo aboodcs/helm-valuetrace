@@ -113,9 +113,18 @@ class UsageReport:
     empties_refused: bool = False  # a switched render worked only without the entries in {} and []
     limit_reached: bool = False  # MAX_RENDERS or MAX_SECONDS ended the check early
     secret_numbers: list[int] = field(default_factory=list, repr=False)  # not in any message
+    # ``sub.global.x``, which Helm copies from ``global.x`` -> the path it is copied from
+    copies: dict[PathKey, PathKey] = field(default_factory=dict)
 
     def of(self, path: PathKey) -> str:
-        return self.verdict.get(path, NOT_PROBED)
+        return self.verdict.get(self.origin(path), NOT_PROBED)
+
+    def origin(self, path: PathKey) -> PathKey:
+        """The path that was tested for *path*: itself, unless Helm copied it from there."""
+        for length in range(len(path), 0, -1):
+            if path[:length] in self.copies:
+                return self.origin(self.copies[path[:length]] + path[length:])
+        return path
 
     def count(self, verdict: str) -> int:
         return sum(1 for v in self.verdict.values() if v == verdict)
@@ -123,6 +132,7 @@ class UsageReport:
 
 NUMBERS_REFUSED = "number: the chart refuses a changed number"
 NUMBER_TOO_LARGE = "number: too large to show a small change"
+ADDED_BY_HELM = "Helm adds an empty global to every subchart"
 HOOK_VALUE = "Helm hook setting: Helm accepts only its own words there"
 EMPTY_UNSURE = "not seen, but with a switch turned on the chart refused an entry in it"
 EMPTY_REFUSED = "empty map or list: the chart did not accept a probe entry in it"
@@ -1326,6 +1336,54 @@ def _add_empties(
     return marked, deciding
 
 
+def _own_values(a: Analysis, report: UsageReport) -> Any:
+    """The values without what Helm itself writes into ``<subchart>.global``.
+
+    Helm copies every ``global`` value into each subchart, over what is there, and gives
+    each subchart an empty ``global``. Those are not values that somebody set: they are
+    tested, and reported, once, at the place they come from. Helm adds them again.
+    """
+    values = copy.deepcopy(a.result.values)
+
+    def at(tree: Any, path: PathKey) -> Any:
+        for part in path:
+            tree = tree.get(part) if isinstance(tree, dict) else None
+        return tree
+
+    def drop_copies(node: dict[Any, Any], path: PathKey, source: Any, origin: PathKey) -> None:
+        for key in [k for k in node if k in source]:
+            ours, theirs = node[key], source[key]
+            if isinstance(ours, dict) and isinstance(theirs, dict) and theirs:
+                drop_copies(ours, (*path, key), theirs, (*origin, key))
+                if ours:
+                    continue
+            elif type(ours) is not type(theirs) or ours != theirs:
+                continue
+            del node[key]
+            report.copies[(*path, key)] = (*origin, key)
+
+    prefixes = {tuple(sub.path_prefix) for sub in a.subcharts_enabled}
+    for prefix in sorted(prefixes, key=len, reverse=True):
+        around = [p for p in prefixes if p != prefix and prefix[: len(p)] == p]
+        above = max(around, key=len, default=())
+        section, path = at(values, prefix), (*prefix, "global")
+        ours = at(section, ("global",))
+        if not isinstance(ours, dict):
+            continue
+        theirs = at(a.result.values, (*above, "global"))
+        if ours and isinstance(theirs, dict):
+            drop_copies(ours, path, theirs, (*above, "global"))
+        elif not ours and not a.result.history.get(path):
+            report.why[path] = ADDED_BY_HELM
+        else:
+            continue
+        if not ours:
+            del section["global"]
+        if not section and not a.result.history.get(prefix):
+            del at(values, prefix[:-1])[prefix[-1]]  # Helm made the section for its global
+    return values
+
+
 def build_usage(a: Analysis, max_flips: int = MAX_FLIPS) -> UsageReport:
     _STOP.clear()  # a stop of an earlier check never ends this one
     helm = _helm_binary(a)
@@ -1336,7 +1394,7 @@ def build_usage(a: Analysis, max_flips: int = MAX_FLIPS) -> UsageReport:
     known: dict[str, _Doc] = {}  # holds rendered text, so it must not outlive this call
     _EXTRA_FLAGS.set(_capability_flags(a.chart.path))
     probe = _Probe()
-    bare = probe.build(copy.deepcopy(a.result.values))
+    bare = probe.build(_own_values(a, report))
     report.secret_numbers = [n for p, n in probe.numbers.items() if a.is_sensitive(p)]
     count = len(probe.leaves) + len(probe.numbers)
     if count > MAX_LEAVES:
