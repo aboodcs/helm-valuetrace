@@ -13,7 +13,7 @@ the demo chart and the examples, and writes:
     docs/media/tui-preview.gif                 a short silent preview for the README
 
 The two tours are not committed: attach them to the GitHub release that the README links to.
-The older copies in docs/media/ stay, because the PyPI pages of older versions link to them.
+build/ is ignored by git, so a new tour can never be committed by accident.
 
 It needs the two programs and Helm on PATH, plus Pillow, pyte and imageio-ffmpeg. These are
 tools for making the videos, not dependencies of Helm ValueTrace. Set VALUETRACE_TOUR_CHART
