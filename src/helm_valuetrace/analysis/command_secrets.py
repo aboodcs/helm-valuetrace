@@ -43,9 +43,9 @@ _PROGRAMS: dict[str, _Program] = {
     "sshpass": _Program("p", first=True),
     "curl": _CURL,
 }
-_HINT = re.compile(
-    r"mysql|mariadb|mongo|cqlsh|login|ldap|https? |xh |redis-cli|sshpass|curl", re.IGNORECASE
-)
+# One of these stands in every text that can matter; looking for them is very fast.
+_HINTS = ("mysql", "mariadb", "mongo", "cqlsh", "login", "ldap", "http ", "https ", "xh ")
+_HINTS += ("redis-cli", "sshpass", "curl")
 _CURL_LONG = ("--user", "--proxy-user")
 # curl's short options without a value; they can stand before the u: ``-sSfu me:X``
 _CURL_SHORT = re.compile(r"-[a-zA-Z0-9#]{0,20}?[uU](?P<value>.*)", re.DOTALL)
@@ -153,8 +153,10 @@ def _read_text(reader: _Reader, text: str) -> bool:
 def has_command_password(text: str, command: Any = None) -> bool:
     """True when *text* holds a command line with a password. *command* is what stands
     before it, for ``args: -h db -pX`` next to ``command: mysql``."""
-    if command is None and not _HINT.search(text):
-        return False
+    if command is None:
+        lower = text.lower()
+        if not any(hint in lower for hint in _HINTS):
+            return False
     return _read_text(_after(command), text)
 
 
