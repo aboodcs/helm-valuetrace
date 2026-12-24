@@ -34,8 +34,7 @@ the program ends, also after an error, Ctrl+C or SIGTERM. The copy is shown as `
 `<stdin>` or the name of the pipe. The same pipe twice is refused, because the second read
 would be empty. A silent pipe says what it waits for after 3 seconds and ends after 120.
 Devices and sockets are refused by name. An export cannot name a pipe, so
-`--export-witnesses` and `--export-reduction` need real files. Helm does not pass
-`<(command)` on to its plugins: use `helm-valuetrace` directly, or `-f -`.
+`--export-witnesses` and `--export-reduction` need real files.
 
 Implicit chart inputs (metadata, default values, schemas, subcharts and inspected
 templates) must be regular files and directories. Symlinks, special files and

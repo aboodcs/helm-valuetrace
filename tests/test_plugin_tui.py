@@ -97,6 +97,32 @@ def test_a_plugin_installed_from_the_git_repository_opens_its_terminal_app(tmp_p
     assert engine.returncode == 0, engine.stderr
 
 
+@pytest.mark.parametrize("variable", ["HELM3_BIN", "HELM4_BIN"])
+def test_a_pipe_reaches_the_plugin_through_the_real_helm(tmp_path, variable):
+    binary = os.environ.get(variable)
+    if not binary:
+        pytest.skip(f"{variable} is not set to a Helm binary")
+    plugins = tmp_path / "plugins"
+    plugins.mkdir()
+    plugin = repository_plugin(tmp_path).rename(plugins / "helm-valuetrace")
+    shutil.copy(ROOT / "plugin.yaml", plugin / "plugin.yaml")
+    chart = ROOT / "tui" / "src" / "valuetrace_tui" / "demo" / "shop"
+    command = (
+        f"{shlex.quote(binary)} valuetrace {shlex.quote(str(chart))}"
+        " -f <(echo 'image: {tag: one}') -f <(echo 'image: {tag: two}')"
+    )
+    done = subprocess.run(
+        ["bash", "-c", command],
+        env={**os.environ, "HOME": str(tmp_path), "HELM_PLUGINS": str(plugins)},
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
+    assert done.returncode == 0, done.stderr
+    assert re.search(r"^image\.tag +two +<pipe 2>:1 ", done.stdout, re.MULTILINE), done.stdout
+
+
 def test_a_plugin_without_the_terminal_app_says_how_to_get_it(tmp_path):
     plugin = tmp_path / "plugin"
     (plugin / "bin").mkdir(parents=True)

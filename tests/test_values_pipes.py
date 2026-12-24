@@ -168,9 +168,9 @@ def test_too_much_data_is_refused(work):
     assert list((work / "tmp").iterdir()) == []
 
 
-def test_a_pipe_that_helm_did_not_pass_on_is_explained(work):
+def test_a_pipe_that_is_not_open_is_explained(work):
     done = bash(work, f"{ENGINE} c -f /dev/fd/87")
-    assert done.returncode == 1 and "Helm does not pass" in done.stderr
+    assert done.returncode == 1 and "/dev/fd/87 is not open in this program" in done.stderr
 
 
 def test_a_silent_named_pipe_says_what_it_waits_for_and_ends(work, monkeypatch, capsys):

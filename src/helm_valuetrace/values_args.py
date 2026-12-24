@@ -178,8 +178,8 @@ def open_values_file(name: str, namespace: argparse.Namespace | None = None) -> 
     except (OSError, ValueError):
         if _own_descriptor(name) is not None:
             raise ValueTraceError(
-                f"{name} is not open here. Helm does not pass a <(command) pipe on to its "
-                "plugins: use -f - with a normal pipe, or run helm-valuetrace directly"
+                f"{name} is not open in this program. A program in between (sudo does this) "
+                "may have closed it: use -f - with a normal pipe instead"
             ) from None
         return path
     kind = _special_kind(info.st_mode)

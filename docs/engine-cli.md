@@ -222,8 +222,7 @@ Final winner:
   When `-` is the first file of a comma list, use the long form, `--values=-,prod.yaml`:
   `-f -,prod.yaml` is taken for an option.
 - `-f <(command)`, `-f /dev/stdin` and a named pipe are read once in the same way and shown as
-  `<pipe 1>`, `<stdin>` or the name of the pipe. Not through `helm valuetrace`: Helm does not
-  pass `<(command)` on to a plugin; run `helm-valuetrace` directly.
+  `<pipe 1>`, `<stdin>` or the name of the pipe, also through `helm valuetrace`.
 - In the terminal app, `-f -` and `-f /dev/stdin` work with `--report`, `--usage` and
   `--where`; the interactive app needs the terminal on standard input. `-f <(command)` works
   in the app too.
