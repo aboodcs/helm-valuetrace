@@ -8,6 +8,7 @@ import os
 import signal
 import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -217,6 +218,65 @@ def test_stopping_the_command_leaves_no_helm_behind(tmp_path, helm_info, stop):
         assert proc.wait(20) != 0
     finally:
         proc.kill()
+    left = [int(p) for p in pids.read_text().split()]
+    assert _wait_until(lambda: not any(_alive(p) for p in left), 5), left
+
+
+def test_ctrl_c_while_helm_is_being_started_leaves_no_helm_behind(tmp_path, helm_info, monkeypatch):
+    # Seen once on a busy machine: the signal came when Helm ran already, but Popen had not
+    # returned yet, so nobody knew the process that had to be ended.
+    helm = _slow_helm(tmp_path, helm_info)
+    pids = tmp_path / "pids"
+
+    class InterruptedPopen(subprocess.Popen):
+        def __init__(self, *args, **kw):
+            super().__init__(*args, **kw)
+            assert _wait_until(lambda: pids.exists() and len(pids.read_text().split()) >= 2)
+            os.kill(os.getpid(), signal.SIGINT)
+            time.sleep(0.05)
+
+    monkeypatch.setattr(usage.subprocess, "Popen", InterruptedPopen)
+    left: list[int] = []
+    try:
+        with pytest.raises(KeyboardInterrupt):
+            usage._run_helm([str(helm), "template"], 60)
+        left = [int(p) for p in pids.read_text().split()]
+        assert _wait_until(lambda: not any(_alive(p) for p in left), 5), left
+    finally:
+        usage._STOP.clear()
+        for pid in filter(_alive, left):
+            os.kill(pid, signal.SIGKILL)
+
+
+@pytest.mark.parametrize("several", [False, True], ids=["one render", "several renders"])
+def test_ctrl_c_is_noticed_while_waiting_for_helm(tmp_path, helm_info, several):
+    # A signal that comes just before Python starts to wait does not end the wait. Here
+    # another thread gets it, which has the same effect every time.
+    helm = _slow_helm(tmp_path, helm_info)
+    pids = tmp_path / "pids"
+    ended = threading.Event()
+
+    def interrupt():
+        _wait_until(lambda: pids.exists() and len(pids.read_text().split()) >= 2)
+        signal.pthread_kill(threading.get_ident(), signal.SIGINT)
+        if not ended.wait(10):
+            usage.stop_all()  # not noticed: end the wait, so that the test fails and goes on
+
+    helper = threading.Thread(target=interrupt)
+    helper.start()
+    started = time.monotonic()
+    try:
+        with pytest.raises(KeyboardInterrupt):
+            if several:
+                report = usage.UsageReport(ok=False)
+                usage._render_all(report, str(helm), LOOPS, tmp_path, [{}, {}])
+            else:
+                usage._run_helm([str(helm), "template"], 60)
+        assert time.monotonic() - started < 8
+    finally:
+        ended.set()
+        helper.join()
+        usage._STOP.clear()
     left = [int(p) for p in pids.read_text().split()]
     assert _wait_until(lambda: not any(_alive(p) for p in left), 5), left
 

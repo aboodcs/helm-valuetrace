@@ -36,7 +36,7 @@ import threading
 import time
 from collections import Counter
 from collections.abc import Iterable, Sequence
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import Future, ThreadPoolExecutor, wait
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -333,8 +333,34 @@ def _read_limited(proc: subprocess.Popen[bytes], timeout: float) -> tuple[bytes,
     return bytes(out), bytes(err)
 
 
+def _result(job: Future[Any]) -> Any:
+    """``job.result()`` in short steps: a signal that comes just before Python starts to wait
+    does not end the wait, and would be noticed only when Helm is finished."""
+    while not wait([job], timeout=0.2).done:
+        pass
+    return job.result()
+
+
 def _run_helm(args: list[str], timeout: int, **kw: Any) -> subprocess.CompletedProcess[str]:
-    """``subprocess.run`` that stop_all() can end, with limits on memory and output."""
+    """``subprocess.run`` that stop_all() can end, with limits on memory and output.
+
+    Python raises Ctrl+C and ``kill`` in the main thread only, also in the middle of
+    starting a process: Helm would run, and nobody would know it. So the main thread never
+    starts Helm itself; it waits for a thread that does.
+    """
+    if threading.current_thread() is not threading.main_thread():
+        return _run_helm_here(args, timeout, **kw)
+    with ThreadPoolExecutor(1) as pool:
+        job = None
+        try:
+            job = pool.submit(_run_helm_here, args, timeout, **kw)
+            return _result(job)
+        finally:
+            if job is None or not job.done():  # interrupted; an error of Helm is "done"
+                stop_all()
+
+
+def _run_helm_here(args: list[str], timeout: int, **kw: Any) -> subprocess.CompletedProcess[str]:
     with _LOCK:
         if _STOP.is_set():
             raise ProcessLookupError(STOPPED)
@@ -468,7 +494,7 @@ def _render_all(
                 pool.submit(contextvars.copy_context().run, one, index, tree)
                 for index, tree in enumerate(trees)
             ]
-            return [job.result() for job in running]
+            return [_result(job) for job in running]
         except BaseException:  # Ctrl+C: do not wait for renders that have not started
             stop_all()
             raise
