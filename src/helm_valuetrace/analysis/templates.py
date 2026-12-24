@@ -26,7 +26,7 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
-from helm_valuetrace.fileio import InputLimitError, iter_text_files
+from helm_valuetrace.fileio import InputLimitError, InputReadError, iter_text_files, read_local
 from helm_valuetrace.models import Assignment, PathKey, SourceType, UnknownValue, path_text
 
 ROOT_VALUES_PATTERN = re.compile(r"\.Values(?![\w.])")
@@ -131,6 +131,7 @@ _LIST_NAMES = frozenset(
     | {"targetPort", "nodePort", "protocol", "host", "hosts", "path", "pathType", "paths"}
     | {"image", "command", "args", "env", "envFrom", "volumeMounts", "resources"}
 )
+MAX_SCHEMA_BYTES = 8 * 1024 * 1024
 _WORD_IN_TEMPLATE = re.compile(r"[.\"`$]([A-Za-z_][\w\-]{0,127})")
 
 
@@ -159,9 +160,9 @@ def _words_of(chart_dir: Path) -> set[str]:
         with closing(texts) as files:
             for _path, text in files:
                 found.update(_WORD_IN_TEMPLATE.findall(text))
-    with contextlib.suppress(OSError):
-        schema = chart_dir / "values.schema.json"
-        found.update(_WORD_IN_TEMPLATE.findall(schema.read_text("utf-8", "replace")))
+    with contextlib.suppress(InputLimitError, InputReadError, OSError):
+        schema = read_local(chart_dir / "values.schema.json", MAX_SCHEMA_BYTES)
+        found.update(_WORD_IN_TEMPLATE.findall(schema.decode("utf-8", "replace")))
     return found
 
 

@@ -167,3 +167,17 @@ def test_texts_that_exclude_each_other(tmp_path, helm_info):
     )
     assert verdict["a"] == verdict["b"] == verdict["token"] == usage.USED
     assert verdict["redis.user"] == usage.CONDITIONAL
+
+
+def test_a_switch_that_only_turns_on_a_check_is_never_called_unused(tmp_path, helm_info):
+    """Behind ``strict`` the chart refuses a probe text; with the real values nothing changes."""
+    report, verdict = _verdicts(
+        tmp_path,
+        helm_info,
+        {"strict": False, "version": "1.2.3", "dead": False},
+        HEAD
+        + "  {{- if .Values.strict }}\n  {{- $_ := semver .Values.version }}\n  {{- end }}\n"
+        + "  version: {{ .Values.version | quote }}\n",
+    )
+    assert verdict["strict"] == usage.UNSURE, verdict
+    assert verdict["dead"] == usage.UNSURE and report.incomplete

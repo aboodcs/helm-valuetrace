@@ -84,11 +84,11 @@ try:  # pragma: no cover - exercised implicitly by every test
     from helm_valuetrace.rendering.inputs import chart_file
     from helm_valuetrace.subcharts import discover_subcharts
     from helm_valuetrace.values_args import (
-        STDIN_LABEL,
         SetFile,
         ValuesFile,
         ValuesFiles,
         is_piped,
+        stdin_was_read,
         values_label,
     )
 
@@ -115,6 +115,7 @@ REQUIRED_FEATURES: tuple[tuple[str, str], ...] = (
     ("helm_valuetrace.values_args", "SetFile"),
     ("helm_valuetrace.values_args", "ValuesFile"),
     ("helm_valuetrace.values_args", "is_piped"),
+    ("helm_valuetrace.values_args", "stdin_was_read"),
     ("helm_valuetrace.parsers.chart_loader", "TgzChartLoader"),
     ("helm_valuetrace.cli", "_is_archive_path"),
     ("helm_valuetrace.analysis.templates", "referenced_keys"),

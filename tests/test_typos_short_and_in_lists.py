@@ -130,3 +130,28 @@ def test_a_name_the_schema_allows_is_not_reported(chart, capsys):
     schema = {"properties": {"mail": {"additionalProperties": {"properties": {"port": {}}}}}}
     (chart / "values.schema.json").write_text(json.dumps(schema))
     assert "nknown key" not in _unknown(chart, capsys, values)
+
+
+def test_one_typo_is_one_report(chart, capsys):
+    (chart / "o.yaml").write_text("extraEnv: [{nmae: a}, {nmae: b}]\nimage: {tga: x}\n")
+    args = [str(chart), "-f", str(chart / "o.yaml"), "--set", "extraEnv[0].nmae=c", "-o", "json"]
+    cli.main(args)
+    found = [(u["key"], u["source"]) for u in json.loads(capsys.readouterr().out)["unknown"]]
+    assert len(found) == len(set(found)) == 4, found
+
+
+def test_the_defaults_of_a_subchart_are_never_reported(chart, capsys):
+    child = chart / "charts" / "sub"
+    child.mkdir(parents=True)
+    (child / "Chart.yaml").write_text("apiVersion: v2\nname: sub\nversion: 1.0.0\n")
+    (child / "values.yaml").write_text("env: [{nmae: a}]\nother: []\n")
+    assert "nknown key" not in _unknown(chart, capsys, {})
+    shown = _unknown(chart, capsys, {"sub": {"other": [{"nmae": "b"}]}})
+    assert "'sub.other[0].nmae'" in shown, shown
+
+
+def test_a_huge_schema_link_is_not_read(chart):
+    from helm_valuetrace.analysis.templates import words_in_chart
+
+    (chart / "values.schema.json").symlink_to("/dev/zero")
+    assert "Values" in words_in_chart([chart])()
