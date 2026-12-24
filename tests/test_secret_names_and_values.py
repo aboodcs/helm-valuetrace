@@ -368,3 +368,56 @@ def test_a_section_named_jwt_is_not_hidden():
     tree = {"jwt": {"issuer": "x", "enabled": True}}
     assert redact_value(tree, ()) == tree
     assert redact_value("x", ("jwt",)) == REDACTED
+
+
+PLAIN_SETTINGS = {
+    "authentication": {"type": "ldap", "issuer": "https://id.example.com"},
+    "authMethod": "oidc",
+    "oauth2": {"port": 4180},
+    "maxTokens": 4096,
+    "tokenExpiry": "24h",
+    "tlsKeyName": "tls-key",
+    "pwdPolicy": "strict",
+}
+NEXT_TO_THEM = {
+    "authentication": {"password": "CANARY1", "user": "CANARY2", "nested": {"key2": "CANARY3"}},
+    "oauth2": {"clientSecret": "CANARY4", "cookie": "CANARY5"},
+    "token": "CANARY6",
+    "password": 12345678,
+    "authType": {"password": "CANARY7"},
+    "tokenPolicy": "https://a:" + "CANARY8@host",
+}
+
+
+def _merged():
+    both = {**PLAIN_SETTINGS, **NEXT_TO_THEM}
+    for name in ("authentication", "oauth2"):
+        both[name] = {**PLAIN_SETTINGS[name], **NEXT_TO_THEM[name]}
+    return both
+
+
+@pytest.mark.parametrize("output", ["table", "json", "yaml"])
+def test_settings_about_secrets_are_shown_and_secrets_are_not(tmp_path, capsys, output):
+    # N6: everything under a section with "auth" in its name was hidden.
+    (tmp_path / "Chart.yaml").write_text("apiVersion: v2\nname: c\nversion: 1.0.0\n")
+    (tmp_path / "values.yaml").write_text(json.dumps(_merged()))
+    assert main([str(tmp_path), "-o", output]) == 0
+    out = capsys.readouterr().out
+    for wanted in ("ldap", "id.example.com", "oidc", "4180", "4096", "24h", "tls-key", "strict"):
+        assert wanted in out
+    assert "CANARY" not in out and "12345678" not in out
+
+
+def test_a_section_without_a_plain_setting_is_hidden_as_a_whole():
+    assert redact_value({"user1": "x", "enabled": True}, ("auth",)) == REDACTED
+    assert redact_value({"type": "x"}, ("credentials",)) == REDACTED
+    assert redact_value({"type": "x"}, ("authSecret",)) == REDACTED
+    assert redact_value("user:x", ("auth",)) == REDACTED
+
+
+@pytest.mark.parametrize("name", ["authMethod", "maxTokens", "authentication.type", "pwdPolicy"])
+def test_the_choice_of_the_user_wins_over_the_plain_settings(name):
+    path = tuple(name.split("."))
+    for extra in (f"path:{name}", path[-1].lower(), "*" + path[-1][-5:].lower()):
+        assert redact_value("x", path, [*DEFAULT_SENSITIVE_PATTERNS, extra]) == REDACTED
+        assert redact_value("x", path) == "x"

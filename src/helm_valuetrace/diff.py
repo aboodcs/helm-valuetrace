@@ -110,7 +110,7 @@ def _protected_strings(
     sensitive = _is_sensitive(path, patterns, cache)
     if isinstance(value, dict):
         # Keys inside a wholly sensitive object are data too, e.g. tokens used as keys.
-        if sensitive:
+        if sensitive and redact_value(value, path, patterns) == REDACTED:
             protected.update(key for key in value if key)
         for key, child in value.items():
             protected.update(_protected_strings(child, patterns, cache, (*path, key)))

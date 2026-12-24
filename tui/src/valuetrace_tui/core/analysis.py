@@ -275,6 +275,8 @@ class Analysis:
             value = 0 if raw is MISSING or isinstance(raw, (dict, list)) else raw
             patterns = self.patterns or list(eng.DEFAULT_SENSITIVE_PATTERNS)
             cached = eng.redact_value(value, path, patterns) == eng.REDACTED
+            if cached and isinstance(raw, dict):  # a section with a plain setting stays open
+                cached = eng.redact_value(raw, path, patterns) == eng.REDACTED
             if len(self._sensitive_cache) > 200_000:
                 self._sensitive_cache.clear()
             self._sensitive_cache[path] = cached

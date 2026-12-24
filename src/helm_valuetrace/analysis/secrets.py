@@ -182,6 +182,15 @@ _SAFE_LEAF_SUFFIXES: tuple[str, ...] = (
     "_mode",
 )
 
+# A name that ends in one of these describes a secret, it does not hold one: ``authMethod``,
+# ``tokenExpiry``, ``pwdPolicy``. Kept short on purpose: when in doubt, a value is hidden.
+_PROPERTY_WORDS: frozenset[str] = frozenset(
+    {"type", "issuer", "method", "methods", "port", "policy", "mode", "count", "algorithm"}
+    | {"length", "ttl", "timeout", "expiry", "expiration", "expires", "lifetime", "duration"}
+    | {"interval", "seconds", "minutes", "hours", "days"}
+)
+_AUTH_WORDS: frozenset[str] = frozenset({"auth", "oauth", "authentication", "authorization"})
+
 
 def is_sensitive(
     key: str,
@@ -246,10 +255,12 @@ def _default_name_hit(name: str, patterns: tuple[str, ...]) -> bool:
         return False
     if lower in _SAFE_LEAF_WORDS or ("." not in lower and lower.endswith(_SAFE_LEAF_SUFFIXES)):
         return False
+    words = _words(name)
+    if _is_property(words):
+        return False
     expression = _default_expression(patterns)
     if expression and expression.match(lower):
         return True
-    words = _words(name)
     if any(word in _SENSITIVE_WORDS for word in words):
         return True
     if "-" in lower and expression and expression.match(lower.replace("-", "_")):
@@ -260,6 +271,24 @@ def _default_name_hit(name: str, patterns: tuple[str, ...]) -> bool:
         word == "key" and index and words[index - 1] in _CERTIFICATE_WORDS
         for index, word in enumerate(words)
     )
+
+
+def _is_property(words: list[str]) -> bool:
+    """``tokenExpiry``, ``tlsKeyName``, ``maxTokens``: about a secret, not a secret."""
+    if len(words) < 2:
+        return False
+    return (
+        words[-1] in _PROPERTY_WORDS
+        or (words[-1] == "name" and words[-2] in ("key", "secret"))
+        or (words[-1] == "tokens" and words[0] in ("max", "min"))
+    )
+
+
+@lru_cache(maxsize=4096)
+def _is_auth_section(name: str, patterns: tuple[str, ...]) -> bool:
+    """A section that is only named after authentication, like ``authentication``, ``oauth2``."""
+    others = tuple(p for p in patterns if p != "*auth*")
+    return bool(_AUTH_WORDS & set(_words(name))) and not _default_name_hit(name, others)
 
 
 def _matches_name(leaf: str, patterns: list[str]) -> bool:
@@ -334,10 +363,15 @@ def is_secret_entry(entry: Iterable[tuple[Any, Any]], patterns: list[str] | None
 def _path_hits_name_rule(path: PathKey, patterns: list[str]) -> bool:
     """A default name rule matches some segment (or ``key`` under a TLS section)."""
     previous = ""
-    for segment in path:
+    names = [segment for segment in path if isinstance(segment, str)]
+    describes = bool(names) and (_words(names[-1]) or [""])[-1] in _PROPERTY_WORDS
+    for at, segment in enumerate(path):
         if isinstance(segment, str):
             if _matches_default(segment, patterns):
-                return True
+                # ``authentication.type`` is a setting; ``authentication.other`` may be secret.
+                section = at < len(path) - 1 and _is_auth_section(segment, tuple(patterns))
+                if not (section and describes):
+                    return True
             if segment.lower() == "key" and previous.lower() in _CERTIFICATE_WORDS:
                 return True
             previous = segment
@@ -434,7 +468,10 @@ def _redact_default(value: Any, path: PathKey, patterns: list[str]) -> Any:
     )
     named = named or _path_hits_name_rule(path, patterns)
     if named and not isinstance(value, bool) and not _leaf_is_reference(path):
-        # A whole mapping under a secret name is hidden: its keys can be data too.
+        # A whole mapping under a secret name is hidden: its keys can be data too. Only
+        # ``authentication`` and the like stay open when they hold a plain setting.
+        if isinstance(value, dict) and _has_plain_setting(value, path, patterns):
+            return {k: redact_value(v, (*path, k), patterns) for k, v in value.items()}
         return REDACTED
     if looks_like_secret(value):
         return REDACTED
@@ -456,6 +493,24 @@ def _redact_default(value: Any, path: PathKey, patterns: list[str]) -> Any:
             for i, v in enumerate(value)
         ]
     return value
+
+
+def _has_plain_setting(value: dict[Any, Any], path: PathKey, patterns: list[str]) -> bool:
+    """True when the section is hidden, but one of the settings below it is not."""
+    if any(path[: len(p)] == p for p in _prefixed_paths(patterns, "ctx:")):
+        return False
+    for key, child in value.items():
+        child_path = (*path, key)
+        if isinstance(child, dict):
+            if _has_plain_setting(child, child_path, patterns):
+                return True
+        elif (
+            not isinstance(child, (bool, list))
+            and not _path_hits_name_rule(child_path, patterns)
+            and redact_value(child, child_path, patterns) != REDACTED
+        ):
+            return True
+    return False
 
 
 def with_context(patterns: list[str], result: Any) -> list[str]:

@@ -11,7 +11,7 @@ from helpers import main_screen, make_options, press, run, screen_text, select, 
 from test_redaction import display_surface
 
 from valuetrace_tui import cli
-from valuetrace_tui.core.analysis import REDACTED_TEXT
+from valuetrace_tui.core.analysis import REDACTED_TEXT, run_analysis
 from valuetrace_tui.core.config import AnalysisRequest, RedactionPolicy
 from valuetrace_tui.core.source import load_source
 
@@ -173,3 +173,24 @@ def test_screens_hide_every_secret(chart):
             assert REDACTED_TEXT in text
 
     run(scenario)
+
+
+def test_plain_settings_about_secrets_are_shown_and_secrets_are_not(tmp_path, capsys):
+    # N6: the engine and vt give the same answer, also in the file view.
+    from valuetrace_tui.core.source import load_source
+
+    (tmp_path / "Chart.yaml").write_text("apiVersion: v2\nname: c\nversion: 1.0.0\n")
+    values = tmp_path / "values.yaml"
+    values.write_text(
+        "authentication:\n  type: ldapx\n  issuer: idx\n  password: CANARY1\n  other: CANARY2\n"
+        "authMethod: oidcx\noauth2:\n  port: 4180\n  clientSecret: CANARY3\nmaxTokens: 4096\n"
+        "tokenExpiry: 24h\ntlsKeyName: namex\npwdPolicy: strictx\ntoken: CANARY4\n"
+        "password: 12345678\n"
+    )
+    assert cli.main([str(tmp_path), "--report", "--no-session"]) == 0
+    report = capsys.readouterr().out
+    a = run_analysis(AnalysisRequest(tmp_path), RedactionPolicy())
+    for text in (report, load_source(values, a.is_sensitive).text):
+        for wanted in ("ldapx", "idx", "oidcx", "4180", "4096", "24h", "namex", "strictx"):
+            assert wanted in text, wanted
+        assert "CANARY" not in text and "12345678" not in text
