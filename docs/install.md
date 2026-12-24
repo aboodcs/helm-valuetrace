@@ -15,8 +15,12 @@ uv tool install helm-valuetrace                   # the same with uv
 uvx --from helm-valuetrace vt                     # try the app without installing it
 ```
 
-Check it with `helm-valuetrace --version` and `vt --check`. Update with
-`pip install --upgrade helm-valuetrace`. Do not stay on 0.3.0rc7: it can use a lot of memory.
+Check it, and update it later:
+
+```bash
+vt --check
+pip install --upgrade helm-valuetrace             # do not stay on 0.3.0rc7: it can use a lot of memory
+```
 
 VirusTotal's command-line tool is also called `vt`. If you use it, install ValueTrace in its own
 virtual environment, so that it does not take that name, and run `valuetrace-tui`.
@@ -68,18 +72,120 @@ Unused view), the Helm plugin, and the advanced commands (without Helm they stop
 
 ## Troubleshooting
 
-| Message or symptom | Fix |
-| --- | --- |
-| `valuetrace-tui` or `vt`: `ValueTrace engine not importable (ModuleNotFoundError: No module named 'helm_valuetrace')` | Install the engine in the same environment: `pip install helm-valuetrace`. For development, from a clone: `pip install -e .`. Then run `valuetrace-tui --check`. |
-| `vt: command not found` after the plugin install, which said `vt: ... is not on your PATH` | Add the folder as the install says (`echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.profile`, then open a new terminal), or use `helm valuetrace tui`. |
-| `vt` opens another program, such as VirusTotal's. The install said `vt: another program called vt is on your PATH (...), perhaps VirusTotal's` | ValueTrace left that program alone. Use `helm valuetrace tui`. |
-| `vt: the Helm ValueTrace plugin is not installed, so there is nothing to open.` | The plugin was removed with `helm plugin uninstall`. Install it again, or delete the shortcut with the `rm` command that `vt` prints. |
-| `valuetrace-tui: command not found` (or `vt`) after `pip install helm-valuetrace` | Versions before 0.3.0rc7 on PyPI have only the command-line tool. Update with `pip install --upgrade helm-valuetrace`. |
-| `valuetrace-tui needs an interactive terminal (stdin and stdout must be a TTY).` | Run it in a real terminal, or use `--report`, `--usage` or `--where`, which print text. |
-| `Cannot map values: The chart could not be rendered: Error: ...` | Run `helm template CHART -f ...` yourself and fix the error it shows: ValueTrace renders with the same Helm. |
-| `Cannot map values: Helm is not installed, so values cannot be rendered.` | Install Helm 3 or 4, or point `HELM_BIN` at it. |
-| The wrong Helm version is used: `valuetrace-tui CHART --report` shows `Helm: v4.3.0` but you deploy with Helm 3, or `Error: Cannot determine configured Helm version` | Set `HELM_BIN=/path/to/helm`, or pass `--helm-major-version 3` or `4` (to `helm-valuetrace` and to the terminal app). |
-| Helm 4: `Error: plugin source does not support verification. Use --verify=false to skip verification` | A Git source has no signature: add `--verify=false`. Helm 3 has no such flag. |
-| pip: `Ignored the following versions that require a different python version: ... Requires-Python >=3.10` | Python 3.10 or newer is required. Check with `python3 --version`. |
+Find your message, then copy the lines below it.
+
+### `error: externally-managed-environment`
+
+Your system does not let pip install programs directly. Use pipx, then open a new terminal:
+
+```bash
+sudo apt install pipx && pipx ensurepath
+pipx install helm-valuetrace
+```
+
+### `vt: command not found`
+
+Bash:
+
+```bash
+echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.bashrc && source ~/.bashrc
+vt --check
+```
+
+Zsh:
+
+```bash
+echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zshrc && source ~/.zshrc
+vt --check
+```
+
+Still not found? Versions before 0.3.0rc7 do not have it, so update:
+
+```bash
+pip install --upgrade helm-valuetrace
+```
+
+### `vt` opens another program
+
+VirusTotal's tool has the same name. Use the long name, or the Helm plugin:
+
+```bash
+valuetrace-tui
+helm valuetrace tui
+```
+
+### `Requires-Python >=3.10`
+
+Your Python is too old. [uv](https://docs.astral.sh/uv/getting-started/installation/) brings its own Python, so nothing else on your system changes:
+
+```bash
+uv tool install --python 3.12 helm-valuetrace
+```
+
+### `plugin source does not support verification`
+
+You have Helm 4. Add `--verify=false`:
+
+```bash
+helm plugin install https://github.com/aboodcs/helm-valuetrace --verify=false
+```
+
+### `the Helm ValueTrace plugin is not installed, so there is nothing to open`
+
+The plugin was removed and its shortcut stayed. Install the plugin again:
+
+```bash
+helm plugin install https://github.com/aboodcs/helm-valuetrace --verify=false   # Helm 4
+helm plugin install https://github.com/aboodcs/helm-valuetrace                  # Helm 3
+```
+
+### `ValueTrace engine not importable`
+
+```bash
+pip install --upgrade --force-reinstall helm-valuetrace
+vt --check
+```
+
+### `Helm is not installed, so values cannot be rendered`
+
+[Install Helm](https://helm.sh/docs/intro/install/). If you have it in another folder, say where:
+
+```bash
+export HELM_BIN=/path/to/helm
+vt --check
+```
+
+### `The chart could not be rendered`
+
+Helm itself cannot render the chart. Most often its dependencies are missing:
+
+```bash
+helm dependency build CHART
+helm template CHART -f values-prod.yaml           # shows the real error
+```
+
+### The wrong Helm version, or `Cannot determine configured Helm version`
+
+Say which rules you deploy with:
+
+```bash
+vt CHART -f values-prod.yaml --helm-major-version 3
+```
+
+### `needs an interactive terminal`
+
+You are in a script or in CI. Print text instead:
+
+```bash
+vt CHART -f values-prod.yaml --report
+```
+
+### Something else?
+
+[Open an issue](https://github.com/aboodcs/helm-valuetrace/issues) and paste what this prints:
+
+```bash
+vt --check
+```
 
 More about the engine: [docs/engine-cli.md](engine-cli.md#troubleshooting).
