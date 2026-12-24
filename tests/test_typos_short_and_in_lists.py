@@ -138,6 +138,8 @@ def test_one_typo_is_one_report(chart, capsys):
     cli.main(args)
     found = [(u["key"], u["source"]) for u in json.loads(capsys.readouterr().out)["unknown"]]
     assert len(found) == len(set(found)) == 4, found
+    in_lists = [key for key, source in found if source.endswith("o.yaml") and "[" in key]
+    assert in_lists == ["extraEnv[0].nmae", "extraEnv[1].nmae"]  # in the order of the file
 
 
 def test_the_defaults_of_a_subchart_are_never_reported(chart, capsys):

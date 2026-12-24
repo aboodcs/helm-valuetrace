@@ -16,19 +16,30 @@ unused-values check can use all memory (N1), and it hides real typos (N2).
   `hasKey .Values.controller` in a template, `controller.replicaCountt` counted as known. It is
   now reported, with "did you mean", when it is a near miss of a key that the chart defines in
   the same place. `--strict-unknown` and `vt --report --fail-on warning` use the same rule.
+  Short names count too when letters are swapped, moved or in the wrong case (`image.tga`,
+  `image.Tag`), and so do names in list items (`env[0].nmae`), compared with the chart's own
+  items or, when it has none, with the names Kubernetes uses.
 - **`-f <(command)`, `-f /dev/stdin` and named pipes (N3)** were refused or "not found". They are
   read once, like in Helm, and shown as `<pipe 1>` or `<stdin>`. The private copy (only you can
-  read it) is deleted on a normal exit, an error, Ctrl+C and `kill`.
+  read it) is deleted on a normal exit, an error, Ctrl+C and `kill`. `--set-file KEY=<(command)`,
+  `KEY=-` and `KEY=/dev/stdin` work too, and `/dev/null` is an empty file. An export needs
+  files that stay: it refuses a pipe and says how to save it first.
 - **Common secrets that were still shown (N4):** `SESSION_KEY`, `masterKey`, `licenseKey`, `JWT`,
   `GITHUB_PAT`, `api-key`; `{key: DB_PASSWORD, value: ...}`; `--password=x`, `--password x` and
   the same as two list items; `password: x` and `token=x` inside a longer text, URL or JSON;
   `https://TOKEN@host/`, `AccountKey=`, Slack webhooks and tokens with a known prefix. The
-  Sources view also masks a secret in a comment.
+  Sources view also masks a secret in a comment. Also passwords that no name announces:
+  `mysql -pX`, `curl -u me:X`, `docker login -p X`, `sshpass -p X` and others, also as list items
+  or in `args` next to `command`; `ENV PASSWORD X`; `Bearer X`; `jwt.key`; registry login files and
+  other texts with a secret in base64.
 - **One refused value ended the test of all others (N5).** Empty maps and lists are tested apart
-  from numbers, and a refused group is split until the refused values are found. In the
-  alertmanager chart 23 of 165 values are untested (94 before), in jenkins 24 of 300 (152
-  before). Values that need two switches, or that Helm reads as a hook, are no longer wrongly
+  from numbers, and a refused group is split until the refused values are found. Empty texts
+  (`""`) get a marker too, in a last step. In the alertmanager chart 4 of 165 values are
+  untested (94 before), in jenkins 12 of 300 (152 before). Values that need two switches, or that Helm reads as a hook, are no longer wrongly
   NOT SEEN.
+- **`--fail-on-unused` failed on every chart with a subchart.** Helm copies `global` into each
+  subchart, and the copies counted as unused. A global is now reported once, where it was set,
+  and the empty one that Helm adds does not count. A global that nothing uses is still NOT SEEN.
 - **Harmless settings were hidden (N6):** `authentication.type`, `authentication.issuer`,
   `oauth2.port`, `authMethod`, `maxTokens`, `tokenExpiry`, `tlsKeyName`, `pwdPolicy`.
 - **A crash when a screen closed just as its background work ended (N7)** (`NoMatches:
@@ -43,10 +54,25 @@ unused-values check can use all memory (N1), and it hides real typos (N2).
 - **More is hidden, and a few settings are shown** (N4, N6). A whole text is hidden when a part of
   it is a secret. `--redact-path` and `--redact-pattern` still win over every rule.
 - **A silent named pipe ends after two minutes without data** with a message (N3). A device such as
-  `/dev/null` stays refused after `-f`, now by name.
+  `/dev/zero` stays refused, now by name.
+- **`--set-file KEY=-` reads standard input**, like Helm. Before, it read a file named `-`; write
+  `KEY=./-` for that.
 - **Up to 200 switches are flipped one by one** (60 before), so more values get a verdict.
 - **The two tour videos are no longer in the repository (N8);** they are attached to the release.
   Links to `docs/media/*.mp4` on the PyPI pages of versions before 0.3.0rc7 no longer work.
+
+### Known limits
+- **A new name in a map that takes any name is not a typo.** `ports.webx` next to `ports.web` in the
+  traefik chart is a valid new port: its schema allows every name there, and Helm renders it.
+- **Typos in a list are found only by likeness.** An item that also has the right name, or a name
+  that a template or the schema mentions anywhere, is not reported.
+- **Some values stay "not tested":** in traefik 79 of its values (202 before), mostly empty texts
+  that the limit of 600 renders leaves out or that the chart refuses; in ingress-nginx 8 (49
+  before). An empty text that does not show up is "not tested", never NOT SEEN.
+- **Empty texts are tried together,** so "used" can mean "used when other empty texts are set too".
+- **Secrets are found by rule.** An unknown program's `-p X`, or a plain secret under a harmless name,
+  is still shown: use `--redact-path` or `--redact-pattern`.
+- `render-check` and `whynot` still do not take `--set-file`.
 
 ## 0.3.0rc7 (2026-12-23; valuetrace-tui 0.2.0a4)
 

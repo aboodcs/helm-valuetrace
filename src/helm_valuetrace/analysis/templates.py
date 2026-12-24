@@ -233,13 +233,12 @@ def _keys_in_items(path: PathKey, value: Any) -> Iterator[tuple[PathKey, str]]:
     while pending:
         section, node = pending.pop()
         if isinstance(node, list):
-            pending.extend(((*section, i), item) for i, item in enumerate(node))
+            pending.extend(((*section, i), node[i]) for i in reversed(range(len(node))))
         elif isinstance(node, dict):
             in_item = any(isinstance(part, int) for part in section)
-            for key, child in node.items():
-                if in_item:
-                    yield section, str(key)
-                pending.append(((*section, str(key)), child))
+            if in_item:
+                yield from ((section, str(key)) for key in node)
+            pending.extend(((*section, str(key)), node[key]) for key in reversed(node))
 
 
 _CHART_SOURCES = (SourceType.DEFAULT, SourceType.DEPENDENCY, SourceType.GLOBAL)

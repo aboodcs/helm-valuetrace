@@ -223,6 +223,7 @@ Final winner:
   `-f -,prod.yaml` is taken for an option.
 - `-f <(command)`, `-f /dev/stdin` and a named pipe are read once in the same way and shown as
   `<pipe 1>`, `<stdin>` or the name of the pipe, also through `helm valuetrace`.
+- `/dev/null` is an empty file. `--set-file KEY=<(command)` and `KEY=-` follow the same rules.
 - In the terminal app, `-f -` and `-f /dev/stdin` work with `--report`, `--usage` and
   `--where`; the interactive app needs the terminal on standard input. `-f <(command)` works
   in the app too.
@@ -237,7 +238,7 @@ ValueTrace models Helm's command-line override options:
 | `--set-string KEY=VALUE` | Force value to be treated strictly as a string |
 | `--set-json KEY=JSON` | Parse value as JSON (objects, arrays, numbers, booleans) |
 | `--set-json '{...}'` | Helm 4 only: one JSON object merged into the values given so far (a map merges into a map; anything else, `null` included, replaces). Refused under Helm 3 rules, as Helm 3 refuses it |
-| `--set-file KEY=PATH` | Set key to the contents of a local file as a string |
+| `--set-file KEY=PATH` | Set key to the contents of a local file as a string; also a pipe, `KEY=<(command)`, or standard input, `KEY=-` |
 | `--set-literal KEY=VALUE` | Preserve literal string value without comma or escape splitting |
 
 **One known difference from Helm.** Helm 3 and Helm 4 drop an empty value inside a list item
@@ -254,7 +255,7 @@ given, while `--set 'c[1].x=,a=1'` sets `c[1].x` to `""`. This looks like a bug 
 
 Enforce configuration correctness and block dangerous patterns in CI:
 
-- **`--strict-unknown`**: Exits with code `2` if values files declare keys absent from the chart defaults that the schema does not explicitly allow (`properties`, `patternProperties`, or `additionalProperties` that is `true` or a schema). A key that a template names directly (`.Values.extra.foo`), or that sits inside a section a template names (`.Values.podLabels`), is known too; `.Values` used as a whole (`toYaml .Values`) names no key. Suggests corrections for typos (e.g. `image.repostory` &rarr; `image.repository`).
+- **`--strict-unknown`**: Exits with code `2` if values files declare keys absent from the chart defaults that the schema does not explicitly allow (`properties`, `patternProperties`, or `additionalProperties` that is `true` or a schema). A key that a template names directly (`.Values.extra.foo`), or that sits inside a section a template names (`.Values.podLabels`), is known too; `.Values` used as a whole (`toYaml .Values`) names no key. Keys in list items are checked for swapped letters and near misses only. Suggests corrections for typos (e.g. `image.repostory` &rarr; `image.repository`).
 - **`--strict-schema`**: Exits with code `2` if values fail `values.schema.json` validation (default: warn only).
 - **`--reference-values FILE`**: Compare against a canonical key structure without merging its values (use `--strict-reference` to exit `2` on discrepancies).
 - **`--deny-source PATTERN`**: Exits with code `2` if a `-f` file matches a name or glob pattern (e.g. `'*local-debug*'`).

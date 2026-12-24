@@ -29,10 +29,17 @@ Each value gets one verdict, and the counts add up:
 | conditional | it reaches a field only when a switch is flipped | no |
 | NOT SEEN | no rendered field changed, and no template names it | **yes** |
 | not sure | not seen, but a template names it directly, or a test render failed | no |
-| not tested | null, empty text or a decimal; a value the chart refused; or a limit was reached | no |
+| not tested | null or a decimal; an empty text that did not show up; a value the chart refused; or a limit was reached | no |
 
 When the chart refuses a test value, the others are still tested: the group is split in halves
 until the refused values are found.
+
+An empty text (`""`) is tried last: it gets a marker, together with the other empty texts, because
+one of them (a license, a token) can turn a part of the chart on. So "used" can mean "used when
+other empty texts are set too". One that does not show up is "not tested", never NOT SEEN: a
+check in the chart can be the reason.
+
+`global` is reported once, where you set it, not again for each subchart that Helm copies it to.
 
 **Limits.** Each Helm process of this check may use 400 MB of memory (on Linux), print 16 MB and
 run for 60 seconds, and the whole check ends after 600 renders or 120 seconds. What a limit

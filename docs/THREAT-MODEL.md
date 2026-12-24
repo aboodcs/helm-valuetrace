@@ -28,7 +28,7 @@ is run as it is.
 | Chart folder with a symlink out of the chart (also through a second link inside it), a link loop, a link to a special file or to a folder that contains it | Refused, naming the link and the reason. A link whose final target is a file or folder inside the same chart is followed, as Helm follows it: the target is opened from the chart's own folder descriptor, one part at a time without following links, so a link replaced meanwhile fails instead of leaving the chart | yes: `tests/test_chart_links.py`, both tools |
 | Very long lines or many keys | Handled; 200,000 keys and a 5 MB line read fine | yes |
 | Regular expressions with slow cases on hostile text | No nested repeats except the version pattern, which is linear | yes: 100,000 characters in under 10 ms; the secret rules read a hostile 1 MB text in under 1 second |
-| Secret shown in output | Shown as `<redacted>` in tables, JSON, YAML, `--explain`, `diff`, the report, `--usage`, `--where`, the app's views and its file view: values under secret-like names (`password`, `token`, `passphrase`, `pwd`, `dsn`, `connectionString`, `tls.key`, `masterKey`, `JWT`...), the `value` of an entry whose `name` or `key` looks secret (`DB_PASSWORD`), command arguments (`--password x`, also as two list items), and texts that show a secret (a URL with `user:password@` or `TOKEN@`, a PEM private key, `password: x` or `token=x` anywhere in it, `AccountKey=`, a Slack webhook, a token with a known prefix such as GitHub's). Booleans, `existingSecret`-style names and settings about secrets (`authentication.type`, `tokenExpiry`, `maxTokens`) stay visible | yes: names, env entries and values in every output, nested, in lists, with `--set`; made-up secrets never reach stdout or stderr; errors give line and column only |
+| Secret shown in output | Shown as `<redacted>` in tables, JSON, YAML, `--explain`, `diff`, the report, `--usage`, `--where`, the app's views and its file view: values under secret-like names (`password`, `token`, `passphrase`, `pwd`, `dsn`, `connectionString`, `tls.key`, `masterKey`, `JWT`...), the `value` of an entry whose `name` or `key` looks secret (`DB_PASSWORD`), command arguments (`--password x`, also as two list items; `mysql -pX`, `curl -u me:X` and the like for known programs), `ENV PASSWORD X`, `Bearer X`, `jwt.key`, registry login files and texts with a secret in base64, and texts that show a secret (a URL with `user:password@` or `TOKEN@`, a PEM private key, `password: x` or `token=x` anywhere in it, `AccountKey=`, a Slack webhook, a token with a known prefix such as GitHub's). Booleans, `existingSecret`-style names and settings about secrets (`authentication.type`, `tokenExpiry`, `maxTokens`) stay visible | yes: names, env entries and values in every output, nested, in lists, with `--set`; made-up secrets never reach stdout or stderr; errors give line and column only |
 | Escape codes in values changing your terminal | Control characters are shown escaped | yes |
 | Running a program by mistake | Every call is an argument list (never a shell) with a timeout; `yaml.safe_load` only | yes: code review and bandit |
 | Templates doing network lookups | Not stopped: `helm template` may run `getHostByName` (DNS) | **open**: use the render commands only on trusted charts |
@@ -37,9 +37,10 @@ is run as it is.
 ## Known gaps
 
 - **Redaction is by rule, not by meaning.** A plain secret under a harmless name (`db.pw`,
-  a misspelled `passwrd`), or one encoded so that it no longer looks like a URL or a key
-  (base64), is shown. So are passwords that no name announces (`mysql -pX`,
-  `curl -u user:X`, `ENV PASSWORD X`). Add `--redact-path` or `--redact-pattern` for such names.
+  a misspelled `passwrd`) is shown. So is a base64 text whose content does not say that it is a
+  secret (only the password itself, encoded), and a password after a short option of a program
+  that is not in the list (`mytool -p X`; the list is in `analysis/command_secrets.py`). The
+  private files of `--export-witnesses` and `--export-reduction` hold real values on purpose. Add `--redact-path` or `--redact-pattern` for such names.
 - **A boolean is never a secret.** `password: true` is shown, because it is a switch. Your own
   `--redact-path` or `--redact-pattern` still hides it.
 - **Rendering runs chart code** through Helm (see above).
