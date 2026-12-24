@@ -141,7 +141,6 @@ _SECRET_LOWER_PATTERNS: tuple[re.Pattern[str], ...] = (
 )
 # ``--password x`` in one text: the name must be an option, checked in _has_secret_option.
 _TEXT_OPTION = re.compile(rf"{_TEXT_NAMES}[ \t]+{_NOT_A_SECRET}[^\s\-]")
-_OPTION = re.compile(rf"(?i){_TEXT_NAMES}[ \t]+{_NOT_A_SECRET}[^\s\-]")
 _OPTION = re.compile(r"--?([A-Za-z][\w.\-]{0,127})")
 _OPTION_WITH_VALUE = re.compile(r"--?([A-Za-z][\w.\-]{0,127})=(.+)", re.DOTALL)
 _SWITCH_TEXTS: frozenset[str] = frozenset({"true", "false", "null", "none", "yes", "no"})
