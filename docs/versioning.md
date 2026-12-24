@@ -25,8 +25,8 @@ without `.devN`.
 
 | Version | Git tag | GitHub | PyPI |
 | --- | --- | --- | --- |
-| 0.3.0rc8 | `v0.3.0rc8` | not released yet | no |
-| 0.3.0rc7 | `v0.3.0rc7` | pre-release, 2026-12-23 | yes |
+| 0.3.0rc8 | `v0.3.0rc8` | pre-release, 2026-12-24 | yes |
+| 0.3.0rc7 | `v0.3.0rc7` | pre-release, 2026-12-23 | yes, yanked |
 | 0.3.0rc6.dev18 | `v0.3.0rc6.dev18` | pre-release, 2026-12-22 | yes |
 | 0.3.0rc6.dev17 | `v0.3.0rc6.dev17` | pre-release, 2026-12-22 | yes |
 | 0.3.0rc6.dev16 | `v0.3.0rc6.dev16` | pre-release, 2026-12-22 | yes |
