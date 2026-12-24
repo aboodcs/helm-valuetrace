@@ -56,6 +56,7 @@ def bash(work, command, stdin=""):
     )
 
 
+NAMED_WRITER = "timeout 20 bash -c \"printf 'from a named pipe' > named\" >/dev/null 2>&1"
 TWO_PIPES = "-f <(echo '{a: 1, b: 1, c: 1}') -f mid.yaml -f <(echo '{c: 3, d: 3}')"
 
 
@@ -75,6 +76,75 @@ def test_values_from_pipes_match_helm(work, variable, args, stdin):
     mine = bash(work, f"{ENGINE} c {args} -o json", stdin)
     assert mine.returncode == 0, mine.stderr
     assert {r["key"]: r["value"] for r in json.loads(mine.stdout)["values"]} == expected
+
+
+@pytest.mark.parametrize("variable", ["HELM3_BIN", "HELM4_BIN"])
+@pytest.mark.parametrize(
+    ("args", "stdin"),
+    [
+        ("--set-file a=<(printf 'one\\ntwo\\n')", ""),
+        ("--set-file a=<(printf one),b=<(printf two) --set-file c=<(printf three)", ""),
+        ("--set-file a=-", "typed"),
+        ("--set-file a=/dev/stdin", "typed"),
+        ("--set-file a=/dev/null", ""),
+        ("--set-file a=<(true)", ""),
+        ("--set-file a=./named", ""),
+        ("-f <(echo '{b: 5}') --set-file a=<(printf one) --set c=7", ""),
+        ("--set-file 'x\\.y=/dev/stdin'", "typed"),
+        ("-f /dev/null", ""),
+    ],
+)
+def test_a_value_from_a_pipe_matches_helm(work, variable, args, stdin):
+    helm = os.environ.get(variable)
+    if not helm:
+        pytest.skip(f"{variable} is not set")
+    write = f"mkfifo named; {NAMED_WRITER} & " if "named" in args else ""
+    real = bash(work, f"{write}{helm} template c {args}", stdin)
+    assert real.returncode == 0, real.stderr
+    expected = json.loads(yaml.safe_load(real.stdout)["data"]["v"])
+    write = write.removeprefix("mkfifo named; ")
+    mine = bash(work, f"{write}{ENGINE} c {args} -o json --no-redact", stdin)
+    assert mine.returncode == 0, mine.stderr
+    assert {r["path"][0]: r["value"] for r in json.loads(mine.stdout)["values"]} == expected
+    assert list((work / "tmp").iterdir()) == []
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        f"{ENGINE} c --set-file a=<(printf hello)",
+        f"{ENGINE} c --set-file a=<(printf hello) explain a",
+        f"{VT} c --set-file a=<(printf hello) --report --no-session",
+        f"{VT} c --set-file a=<(printf hello) --where a --no-session",
+        f"{ENGINE} diff --before-chart c --after-chart c --after-set-file a=<(printf hello)"
+        " --verbose",
+    ],
+)
+def test_every_program_reads_a_value_from_a_pipe(work, command):
+    done = bash(work, command)
+    assert "hello" in done.stdout and "--set-file[1]" in done.stdout, done.stdout + done.stderr
+    assert "valuetrace-values-" not in done.stdout + done.stderr
+    assert list((work / "tmp").iterdir()) == []
+
+
+@pytest.mark.parametrize(
+    ("args", "message"),
+    [
+        ("--set-file a=-,b=-", "can be given only once"),
+        ("--set-file a=/dev/stdin -f -", "can be given only once"),
+        ("-f - --set-file a=-", "can be given only once"),
+        ("--set-file a=/dev/zero", "/dev/zero is a device; --set-file needs a file or a pipe"),
+        ("--set-file a=/dev/fd/87", "/dev/fd/87 is not open"),
+        ("--set-file a=<(yes aaaaaaaaaaaaaaaaaaaa)", "larger than"),
+        ("--set-file a=missing", "file not found for key 'a': missing"),
+        ("--set-file nothing", "expected key=path"),
+    ],
+)
+def test_a_value_that_cannot_be_read_says_why(work, args, message):
+    for program in (f"{ENGINE} c", f"{VT} c --report --no-session"):
+        done = bash(work, f"echo 'a: 1' | {program} {args}")
+        assert done.returncode == 1 and message in done.stderr, done.stderr
+    assert list((work / "tmp").iterdir()) == []
 
 
 @pytest.mark.parametrize(
@@ -138,6 +208,7 @@ def test_an_export_cannot_name_a_pipe(work, command):
         work, f"{ENGINE} {command.replace('IMMUTABLE_SELECTOR_CHANGE', first[1].split()[0])}"
     )
     assert done.returncode == 1 and "needs values files that stay" in done.stderr, done.stderr
+    assert "YOUR-COMMAND > saved.yaml" in done.stderr and "saved.yaml" in done.stderr
     assert not (work / "out").exists()
 
 

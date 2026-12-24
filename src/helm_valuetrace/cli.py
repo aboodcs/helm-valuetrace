@@ -34,7 +34,7 @@ from .core import (
 from .models import DeniedSource, PathKey, SourceType
 from .output.safety import contributor_rows, escaped_path, terminal_safe
 from .parsers.set_parser import parse_all_set_arguments
-from .values_args import ValuesFile, ValuesFiles, values_label
+from .values_args import SetFile, ValuesFile, ValuesFiles, values_label
 
 
 def add_value_source_arguments(parser: argparse.ArgumentParser, *, reference: bool = True) -> None:
@@ -69,7 +69,7 @@ def add_value_source_arguments(parser: argparse.ArgumentParser, *, reference: bo
     value_sources.add_argument(
         "--set-file",
         dest="set_file_values",
-        action="append",
+        action=SetFile,
         default=[],
         metavar="KEY=PATH",
         help="Set key to the contents of a file; repeatable",

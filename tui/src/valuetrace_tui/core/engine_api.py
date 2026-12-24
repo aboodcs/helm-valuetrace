@@ -83,6 +83,7 @@ try:  # pragma: no cover - exercised implicitly by every test
     from helm_valuetrace.subcharts import discover_subcharts
     from helm_valuetrace.values_args import (
         STDIN_LABEL,
+        SetFile,
         ValuesFile,
         ValuesFiles,
         is_piped,
@@ -109,6 +110,7 @@ REQUIRED_FEATURES: tuple[tuple[str, str], ...] = (
     ("helm_valuetrace.core", "final_assignment"),
     ("helm_valuetrace.core", "removed_by_null"),
     ("helm_valuetrace.values_args", "ValuesFiles"),
+    ("helm_valuetrace.values_args", "SetFile"),
     ("helm_valuetrace.values_args", "ValuesFile"),
     ("helm_valuetrace.values_args", "is_piped"),
     ("helm_valuetrace.parsers.chart_loader", "TgzChartLoader"),

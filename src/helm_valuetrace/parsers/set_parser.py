@@ -34,6 +34,7 @@ from typing import Any
 from helm_valuetrace.exceptions import ValueTraceError
 from helm_valuetrace.fileio import InputLimitError, read_local
 from helm_valuetrace.models import PathKey, SourceType
+from helm_valuetrace.values_args import set_file_copy
 
 MAX_INPUT_BYTES = 8 * 1024 * 1024
 
@@ -355,6 +356,15 @@ def parse_set_string(raw_arguments: Iterable[str]) -> list[SetParseResult]:
     return results
 
 
+def set_file_names(raw: str) -> list[str]:
+    """The file names in one ``--set-file`` argument; a mistake is left to parse_set_file."""
+    try:
+        parts = [_split_key_value(part) for part in _split_assignments(raw)]
+    except ValueTraceError:
+        return []
+    return [_unescape_value(name) for _key, name in parts]
+
+
 def parse_set_file(raw_arguments: list[str]) -> list[SetParseResult]:
     """Parse ``--set-file key=path`` arguments.
 
@@ -371,7 +381,13 @@ def parse_set_file(raw_arguments: list[str]) -> list[SetParseResult]:
                 raise ValueTraceError("Invalid --set-file value (expected key=path)")
             raw_key, file_path_str = _split_key_value(assignment)
             path = _parse_key_path(raw_key)
-            file_path = Path(_unescape_value(file_path_str))
+            name = _unescape_value(file_path_str)
+            file_path = set_file_copy(name) or Path(name)
+            if file_path == Path("-") or file_path.is_fifo():
+                raise ValueTraceError(
+                    f"--set-file: {name} is a pipe, and a pipe is read only when the command "
+                    "starts. Save it to a file and use that"
+                )
 
             try:
                 raw_contents = read_local(file_path.resolve(), MAX_INPUT_BYTES)

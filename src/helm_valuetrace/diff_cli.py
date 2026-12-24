@@ -22,7 +22,7 @@ from .models import TraceResult
 from .output.diff import render_diff
 from .output.safety import terminal_safe
 from .parsers.set_parser import _parse_key_path
-from .values_args import ValuesFile, ValuesFiles, is_piped, values_label
+from .values_args import SetFile, ValuesFile, ValuesFiles, is_piped, values_label
 
 SET_FAMILIES = ("set", "set-string", "set-file", "set-json", "set-literal")
 
@@ -64,7 +64,7 @@ def build_parser() -> argparse.ArgumentParser:
             group.add_argument(
                 f"--{side}-{family}",
                 dest=f"{side}_{family.replace('-', '_')}_values",
-                action="append",
+                action=SetFile if family == "set-file" else "append",
                 default=[],
                 metavar="KEY=VALUE",
                 help=f"Existing Helm --{family} semantics; repeatable",

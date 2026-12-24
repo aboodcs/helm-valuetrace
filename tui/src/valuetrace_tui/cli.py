@@ -63,7 +63,7 @@ def build_parser() -> argparse.ArgumentParser:
     for kind, explanation in set_kinds.items():
         p.add_argument(
             f"--{kind}",
-            action="append",
+            action=engine_api.SetFile if kind == "set-file" else "append",
             default=[],
             dest=kind.replace("-", "_"),
             metavar="KEY=VALUE",
