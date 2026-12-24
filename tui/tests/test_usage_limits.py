@@ -396,3 +396,21 @@ def test_the_limit_on_renders_ends_the_check_with_a_note(tmp_path, helm_info, mo
     assert report.renders <= 10 and report.of(("used",)) == usage.USED
     assert usage.UNUSED not in report.verdict.values()
     assert any("stopped at its limit of 10 renders" in note for note in report.notes)
+
+
+def test_two_empty_values_refused_only_together_leave_the_third_tested(tmp_path, helm_info):
+    # Found while attacking N5: ``third`` was given up together with ``second``.
+    chart = _chart(
+        tmp_path,
+        "first: {}\nsecond: {}\nthird: {}\n",
+        '{{- if and .Values.first .Values.second }}{{ fail "not both" }}{{ end }}\n'
+        "apiVersion: v1\nkind: ConfigMap\nmetadata: {name: x}\ndata:\n"
+        "  a: {{ toJson .Values.first | quote }}\n  b: {{ toJson .Values.second | quote }}\n"
+        "  c: {{ toJson .Values.third | quote }}\n",
+    )
+    report = usage.build_usage(_analysis(chart, helm_info))
+    assert {path_text(p): v for p, v in report.verdict.items()} == {
+        "first": usage.USED,
+        "second": usage.NOT_PROBED,
+        "third": usage.USED,
+    }

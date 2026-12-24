@@ -114,7 +114,7 @@ _NOT_A_SECRET = (
 )
 # name=value, name: value, "name": "value", <name>value
 _ASSIGNED = (
-    r"(?:\\?[\"'])?(?:[ \t]{0,8}(?:=>|[:=])[ \t]{0,8}|>)"
+    r"(?:\\?[\"'])?(?:[ \t]{0,8}(?:=>|[:=])[ \t]{0,8}|>|%3[dD])"
     rf"(?:\\?[\"'])?{_NOT_A_SECRET}[^\s\"',;&<\\]"
 )
 
@@ -124,7 +124,7 @@ _ASSIGNED = (
 _SECRET_VALUE_PATTERNS: tuple[re.Pattern[str], ...] = (
     re.compile(r"://[^\s/@:]*:[^\s/@]+@"),  # scheme://user:password@
     # https://TOKEN@host, but not a short plain user name such as git@
-    re.compile(r"[hH][tT]{2}[pP][sS]?://(?![a-z]{1,8}@)[^\s/@:?#]+@"),
+    re.compile(r"[hH][tT]{2}[pP][sS]?://(?![a-z]{1,8}:?@)[^\s/@:?#]+:?@"),
     re.compile(r"-----BEGIN (?:[A-Z0-9]{1,16} ){0,3}PRIVATE KEY-----"),  # PEM private key
     re.compile(_CAMEL_NAMES + _ASSIGNED),
     re.compile(r"(?:AKIA|ASIA)(?<![A-Za-z0-9]....)[A-Z0-9]"),  # AWS access key id
@@ -249,14 +249,16 @@ def _matches_default(name: str, patterns: list[str]) -> bool:
 
 
 @lru_cache(maxsize=65536)
-def _default_name_hit(name: str, patterns: tuple[str, ...]) -> bool:
+def _default_name_hit(name: str, patterns: tuple[str, ...], section: bool = False) -> bool:
+    """*section* is True for a name with values below it: ``tokenPolicy`` is a setting, but
+    what somebody puts below ``tokenPolicy`` can be anything."""
     lower = name.lower()
     if lower.replace("_", "").replace("-", "") in _SECRET_REFERENCE_NAMES:
         return False
     if lower in _SAFE_LEAF_WORDS or ("." not in lower and lower.endswith(_SAFE_LEAF_SUFFIXES)):
         return False
     words = _words(name)
-    if _is_property(words):
+    if not section and _is_property(words):
         return False
     expression = _default_expression(patterns)
     if expression and expression.match(lower):
@@ -367,7 +369,8 @@ def _path_hits_name_rule(path: PathKey, patterns: list[str]) -> bool:
     describes = bool(names) and (_words(names[-1]) or [""])[-1] in _PROPERTY_WORDS
     for at, segment in enumerate(path):
         if isinstance(segment, str):
-            if _matches_default(segment, patterns):
+            below = any(isinstance(s, str) for s in path[at + 1 :])
+            if _default_name_hit(segment, tuple(patterns), section=below):
                 # ``authentication.type`` is a setting; ``authentication.other`` may be secret.
                 section = at < len(path) - 1 and _is_auth_section(segment, tuple(patterns))
                 if not (section and describes):

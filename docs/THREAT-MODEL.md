@@ -38,7 +38,8 @@ is run as it is.
 
 - **Redaction is by rule, not by meaning.** A plain secret under a harmless name (`db.pw`,
   a misspelled `passwrd`), or one encoded so that it no longer looks like a URL or a key
-  (base64), is shown. Add `--redact-path` or `--redact-pattern` for such names.
+  (base64), is shown. So are passwords that no name announces (`mysql -pX`,
+  `curl -u user:X`, `ENV PASSWORD X`). Add `--redact-path` or `--redact-pattern` for such names.
 - **A boolean is never a secret.** `password: true` is shown, because it is a switch. Your own
   `--redact-path` or `--redact-pattern` still hides it.
 - **Rendering runs chart code** through Helm (see above).

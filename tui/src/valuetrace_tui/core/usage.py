@@ -1241,6 +1241,10 @@ def _add_empties(
             _set_at(tree, probe.leaves[n][0], copy.deepcopy(probe.empties[n]))
         return tree
 
+    def split(group: list[int]) -> list[list[int]]:
+        middle = len(group) // 2
+        return [group[:middle], group[middle:]]
+
     def fine(missing: Counter[str] | None) -> bool:
         return missing is not None and not missing
 
@@ -1272,8 +1276,7 @@ def _add_empties(
             if fine(missing):
                 accepted.append(group)
             elif len(group) > 1 and err not in (LIMIT_REACHED, STOPPED):
-                middle = len(group) // 2
-                halves += [group[:middle], group[middle:]]
+                halves += split(group)
             elif missing:
                 path = probe.leaves[group[0]][0]
                 name = ".".join(str(x) for x in path)
@@ -1287,6 +1290,8 @@ def _add_empties(
                 missing, err = test([group])[0]
                 if fine(missing):
                     marked = with_entries(marked, group)
+                elif len(group) > 1 and err not in (LIMIT_REACHED, STOPPED):
+                    halves += split(group)
                 else:
                     give_up(group, err)
         else:

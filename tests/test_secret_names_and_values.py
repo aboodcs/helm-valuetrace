@@ -347,6 +347,8 @@ def test_texts_without_a_secret_stay_visible(value):
         "https://u:" + "x" * 600 + "@host",
         "git+https://" + "x" * 40 + "@host/r",
         "HTTPS://Abc@host",
+        "https://" + "Abc123:@host/",
+        "http://host/?next=password%3Dx",
     ],
 )
 def test_close_shapes_are_hidden_too(value):
@@ -421,3 +423,11 @@ def test_the_choice_of_the_user_wins_over_the_plain_settings(name):
     for extra in (f"path:{name}", path[-1].lower(), "*" + path[-1][-5:].lower()):
         assert redact_value("x", path, [*DEFAULT_SENSITIVE_PATTERNS, extra]) == REDACTED
         assert redact_value("x", path) == "x"
+
+
+def test_what_is_below_a_plain_setting_is_still_hidden():
+    # Found while attacking N6: the name authType opened everything under it.
+    for name in ("authType", "tokenPolicy", "pwdPolicy"):
+        assert redact_value({"x": "secret"}, (name,)) == {"x": REDACTED}
+        assert redact_value("secret", (name, "x")) == REDACTED
+        assert redact_value(["shown"], (name,)) == ["shown"]

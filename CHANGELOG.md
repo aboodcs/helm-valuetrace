@@ -26,7 +26,7 @@ unused-values check can use all memory (N1), and it hides real typos (N2).
   Sources view also masks a secret in a comment.
 - **One refused value ended the test of all others (N5).** Empty maps and lists are tested apart
   from numbers, and a refused group is split until the refused values are found. In the
-  alertmanager chart 22 of 165 values are untested (94 before), in jenkins 24 of 300 (152
+  alertmanager chart 23 of 165 values are untested (94 before), in jenkins 24 of 300 (152
   before). Values that need two switches, or that Helm reads as a hook, are no longer wrongly
   NOT SEEN.
 - **Harmless settings were hidden (N6):** `authentication.type`, `authentication.issuer`,
