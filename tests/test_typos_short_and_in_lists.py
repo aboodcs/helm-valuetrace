@@ -152,8 +152,17 @@ def test_the_defaults_of_a_subchart_are_never_reported(chart, capsys):
     assert "'sub.other[0].nmae'" in shown, shown
 
 
-def test_a_huge_schema_link_is_not_read(chart):
-    from helm_valuetrace.analysis.templates import words_in_chart
+def test_a_schema_is_read_with_a_limit_and_never_through_a_link(chart, tmp_path):
+    from helm_valuetrace.analysis.templates import MAX_SCHEMA_BYTES, words_in_chart
 
-    (chart / "values.schema.json").symlink_to("/dev/zero")
-    assert "Values" in words_in_chart([chart])()
+    schema = chart / "values.schema.json"
+    schema.write_text('{"properties": {"inSchema": {}}}')
+    assert {"Values", "inSchema"} <= words_in_chart([chart])()
+    other = tmp_path / "other.json"
+    schema.rename(other)
+    schema.symlink_to(other)
+    assert "inSchema" not in words_in_chart([chart])()
+    schema.unlink()
+    schema.write_text('{"properties": {"inSchema": {}}}' + " " * MAX_SCHEMA_BYTES)
+    words = words_in_chart([chart])()
+    assert "Values" in words and "inSchema" not in words
