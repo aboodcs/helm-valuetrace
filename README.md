@@ -23,7 +23,7 @@
 
 </div>
 
-> **Preview.** Version 0.3.0rc7 (engine) and 0.2.0a4 (terminal app). It is tested on Linux
+> **Preview.** Version 0.3.0rc8 (engine) and 0.2.0a5 (terminal app). It is tested on Linux
 > with Helm 3 and 4 and is safe to use (read-only), but options and output may still change
 > before 1.0. Feedback and bug reports are very welcome.
 

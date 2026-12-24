@@ -1,7 +1,7 @@
 # Threat model
 
 What could go wrong when you run Helm ValueTrace, and what stops it. Every "checked" line
-was run against version 0.3.0rc7 / valuetrace-tui 0.2.0a4, with Helm 3.21.4 and 4.3.0.
+was run against version 0.3.0rc8 / valuetrace-tui 0.2.0a5, with Helm 3.21.4 and 4.3.0.
 
 ## What we protect
 
@@ -22,11 +22,13 @@ is run as it is.
 | --- | --- | --- |
 | Values file with deep nesting or an alias bomb | Limit of 64 levels and 100,000 entries (aliases counted); a clear error | yes: both tools, exit 1, no traceback |
 | Chart that renders very deep YAML (Helm accepts it) | The engine stops with INCONCLUSIVE; the terminal app reads it as text | yes: fixed in this version (f38c63d) |
+| Chart that loops over a number (`until`, `repeat`, nested loops) | The unused-values check changes a number by at most 9. Its Helm processes have limits: 400 MB of memory (Linux only), 16 MB of output, 60 seconds; 600 renders or 120 seconds together | yes: `tui/tests/test_usage_limits.py`, the largest process stayed under 60 MB |
+| Values from a pipe (`-f <(command)`, `-f -`) left on disk | A private copy (file 600, folder 700), deleted on a normal exit, an error, Ctrl+C and SIGTERM. SIGKILL or a power loss can leave it in the temporary folder | yes: `tests/test_values_pipes.py` |
 | Archive with `../` paths, links, special files, too many or too large entries | Every entry checked before extraction; size and count limits | yes: unit and property tests |
 | Chart folder with a symlink out of the chart (also through a second link inside it), a link loop, a link to a special file or to a folder that contains it | Refused, naming the link and the reason. A link whose final target is a file or folder inside the same chart is followed, as Helm follows it: the target is opened from the chart's own folder descriptor, one part at a time without following links, so a link replaced meanwhile fails instead of leaving the chart | yes: `tests/test_chart_links.py`, both tools |
 | Very long lines or many keys | Handled; 200,000 keys and a 5 MB line read fine | yes |
-| Regular expressions with slow cases on hostile text | No nested repeats except the version pattern, which is linear | yes: 100,000 characters in under 10 ms |
-| Secret shown in output | Shown as `<redacted>` in tables, JSON, YAML, `--explain`, `diff`, the report, `--usage`, `--where`, the app's views and its file view: values under secret-like names (`password`, `token`, `passphrase`, `pwd`, `dsn`, `connectionString`, `tls.key`...), the `value` of an env entry whose `name` looks secret (`DB_PASSWORD`), and values that are secrets by themselves (a URL with `user:password@`, a PEM private key, `Password=` in a connection string). Booleans and `existingSecret`-style names stay visible | yes: names, env entries and values in every output, nested, in lists, with `--set`; made-up secrets never reach stdout or stderr; errors give line and column only |
+| Regular expressions with slow cases on hostile text | No nested repeats except the version pattern, which is linear | yes: 100,000 characters in under 10 ms; the secret rules read a hostile 1 MB text in under 1 second |
+| Secret shown in output | Shown as `<redacted>` in tables, JSON, YAML, `--explain`, `diff`, the report, `--usage`, `--where`, the app's views and its file view: values under secret-like names (`password`, `token`, `passphrase`, `pwd`, `dsn`, `connectionString`, `tls.key`, `masterKey`, `JWT`...), the `value` of an entry whose `name` or `key` looks secret (`DB_PASSWORD`), command arguments (`--password x`, also as two list items), and texts that show a secret (a URL with `user:password@` or `TOKEN@`, a PEM private key, `password: x` or `token=x` anywhere in it, `AccountKey=`, a Slack webhook, a token with a known prefix such as GitHub's). Booleans, `existingSecret`-style names and settings about secrets (`authentication.type`, `tokenExpiry`, `maxTokens`) stay visible | yes: names, env entries and values in every output, nested, in lists, with `--set`; made-up secrets never reach stdout or stderr; errors give line and column only |
 | Escape codes in values changing your terminal | Control characters are shown escaped | yes |
 | Running a program by mistake | Every call is an argument list (never a shell) with a timeout; `yaml.safe_load` only | yes: code review and bandit |
 | Templates doing network lookups | Not stopped: `helm template` may run `getHostByName` (DNS) | **open**: use the render commands only on trusted charts |

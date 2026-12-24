@@ -1,6 +1,6 @@
 [project]
 name = "helm-valuetrace"
-version = "0.3.0rc7"
+version = "0.3.0rc8"
 description = "Trace, validate, and compare values used by Helm charts"
 readme = "README.md"
 license = "MIT"

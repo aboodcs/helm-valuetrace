@@ -27,6 +27,16 @@ members without applying directory `.helmignore` rules. Helm does not evaluate
 those rules in archives. Packaged render/experiment inputs remain outside their
 existing supported scope; this correction adds no package compatibility.
 
+A values file given with `-f`, `--reference-values`, `--before-values` or `--after-values` may
+also be a pipe: `<(command)`, `/dev/stdin` or a named pipe. It is read once, when the command
+line is parsed, up to 8 MiB, into a private copy (file 600, folder 700) that is deleted when
+the program ends, also after an error, Ctrl+C or SIGTERM. The copy is shown as `<pipe 1>`,
+`<stdin>` or the name of the pipe. The same pipe twice is refused, because the second read
+would be empty. A silent pipe says what it waits for after 3 seconds and ends after 120.
+Devices and sockets are refused by name. An export cannot name a pipe, so
+`--export-witnesses` and `--export-reduction` need real files. Helm does not pass
+`<(command)` on to its plugins: use `helm-valuetrace` directly, or `-f -`.
+
 Implicit chart inputs (metadata, default values, schemas, subcharts and inspected
 templates) must be regular files and directories. Symlinks, special files and
 changing files fail closed. Opens walk directory descriptors without following
@@ -106,6 +116,7 @@ configuration paths and must remain local.
 
 These controls are not an OS sandbox. They do not provide a globally atomic
 snapshot of several changing files, protect against hostile same-user or
-privileged mutation, or impose hard memory/CPU limits on trusted Helm execution.
+privileged mutation, or impose hard memory/CPU limits on trusted Helm execution. (The unused-values check of the
+terminal app does limit the memory of its Helm processes, on Linux.)
 Use local regular files, a trusted Helm executable and an isolated environment
 for untrusted charts. No cluster access or dependency downloads are needed.

@@ -39,6 +39,12 @@ The engine has the same checks as options: `--strict-unknown`, `--strict-schema`
   `$ref` is never fetched. A schema that just does not mention the key (no
   `additionalProperties`, or `{"type": "object"}` with no properties) does not allow it, so
   the typo is reported.
+- **Thinking that every misspelled key is reported.** When a template writes a key, or a key
+  below it, that key is known. When a template only mentions the section around it
+  (`with .Values.image`), the chart may read any key in there, so a new name is accepted;
+  but a near miss of a key that the chart defines in the same place (`image.tagg` next to
+  `image.tag`) is reported with "did you mean". Allow such a key on purpose in
+  `values.schema.json`.
 - **Expecting `--fail-on error` to catch typos.** Unknown keys are warnings; use
   `--fail-on warning`.
 - **Quoting fixes.** `country: "NO"` keeps the text; the report shows the exact line to change.

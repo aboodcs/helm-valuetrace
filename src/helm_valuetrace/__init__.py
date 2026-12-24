@@ -1,3 +1,3 @@
 """Trace, validate, and compare values used by Helm charts."""
 
-__version__ = "0.3.0rc7"
+__version__ = "0.3.0rc8"

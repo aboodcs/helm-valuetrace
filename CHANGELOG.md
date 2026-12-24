@@ -1,6 +1,54 @@
 # Changelog
 
-## 0.3.0rc7 (not released yet; valuetrace-tui 0.2.0a4)
+## 0.3.0rc8 (not released yet; valuetrace-tui 0.2.0a5)
+
+**Upgrade from 0.3.0rc7.** That version has two serious mistakes, both fixed here: its
+unused-values check can use all memory (N1), and it hides real typos (N2).
+
+### Fixed
+- **The unused-values check could use all memory (N1).** It gave the chart numbers above 710
+  million, so a template with `until (int .Values.replicas)` made Helm use gigabytes; opening
+  `vt CHART` was enough. A number is now changed by at most 9 and the manifests are compared.
+  Every Helm process of the check also has a limit: 400 MB of memory (Linux), 16 MB of output
+  and 60 seconds; the whole check stops at 600 renders or 120 seconds. At a limit the value is
+  "not tested", with the reason. Closing the app, Ctrl+C and `kill` leave no Helm behind.
+- **Typos in a section that a template mentions were hidden (N2).** With
+  `hasKey .Values.controller` in a template, `controller.replicaCountt` counted as known. It is
+  now reported, with "did you mean", when it is a near miss of a key that the chart defines in
+  the same place. `--strict-unknown` and `vt --report --fail-on warning` use the same rule.
+- **`-f <(command)`, `-f /dev/stdin` and named pipes (N3)** were refused or "not found". They are
+  read once, like in Helm, and shown as `<pipe 1>` or `<stdin>`. The private copy (only you can
+  read it) is deleted on a normal exit, an error, Ctrl+C and `kill`.
+- **Common secrets that were still shown (N4):** `SESSION_KEY`, `masterKey`, `licenseKey`, `JWT`,
+  `GITHUB_PAT`, `api-key`; `{key: DB_PASSWORD, value: ...}`; `--password=x`, `--password x` and
+  the same as two list items; `password: x` and `token=x` inside a longer text, URL or JSON;
+  `https://TOKEN@host/`, `AccountKey=`, Slack webhooks and tokens with a known prefix. The
+  Sources view also masks a secret in a comment.
+- **One refused value ended the test of all others (N5).** Empty maps and lists are tested apart
+  from numbers, and a refused group is split until the refused values are found. In the
+  alertmanager chart 22 of 165 values are untested (94 before), in jenkins 24 of 300 (152
+  before). Values that need two switches, or that Helm reads as a hook, are no longer wrongly
+  NOT SEEN.
+- **Harmless settings were hidden (N6):** `authentication.type`, `authentication.issuer`,
+  `oauth2.port`, `authMethod`, `maxTokens`, `tokenExpiry`, `tlsKeyName`, `pwdPolicy`.
+- **A crash when a screen closed just as its background work ended (N7)** (`NoMatches:
+  '#val-history'`). The result is dropped now, in all four places that wait for one.
+
+### Changed behaviour
+- **`--strict-unknown` and `--fail-on warning` can fail where they passed before**, on a key that
+  is a near miss of a key of the chart (N2). Fix the name, or allow the key in
+  `values.schema.json`.
+- **More is hidden, and a few settings are shown** (N4, N6). A whole text is hidden when a part of
+  it is a secret. `--redact-path` and `--redact-pattern` still win over every rule.
+- **A silent named pipe ends after two minutes without data** with a message (N3). A device such as
+  `/dev/null` stays refused after `-f`, now by name.
+- **Up to 200 switches are flipped one by one** (60 before), so more values get a verdict.
+- **The two tour videos are no longer in the repository (N8);** they are attached to the release.
+  Links to `docs/media/*.mp4` on the PyPI pages of versions before 0.3.0rc7 no longer work.
+
+## 0.3.0rc7 (2026-12-23; valuetrace-tui 0.2.0a4)
+
+**Do not use this version:** see N1 and N2 above.
 
 ### Fixed
 - **`vt --where` on a key removed by null (C8).** It said "No value named" and exited 1. It now

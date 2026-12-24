@@ -14,20 +14,29 @@ valuetrace-tui . -f prod.yaml --usage --fail-on-unused  # exit status 2 if one i
 
 ![--usage on the demo chart: seven values used, three NOT SEEN](../images/usage.svg)
 
-How it works: the chart is rendered with `helm template`, each value replaced by a unique
-marker, and the markers are looked for in the output. On/off switches are flipped one by one
-(the first 60); a switch inside a switch that is off is flipped again with its parents on.
+How it works: the chart is rendered with `helm template`, each text replaced by a unique
+marker, and the markers are looked for in the output. A number is never replaced by a marker or
+a large number, because a chart may loop over it: it is changed by a few units (at most 9), and
+the manifests are compared. On/off switches are flipped one by one (the first 200); a switch
+that changes nothing is flipped again with its parents, or all other switches, on.
 In the terminal app this is view 2, Unused.
 
 Each value gets one verdict, and the counts add up:
 
 | Verdict | Meaning | `--fail-on-unused` |
 | --- | --- | --- |
-| used | the marker reached a rendered field | no |
+| used | the value reached a rendered field, or changes what is rendered | no |
 | conditional | it reaches a field only when a switch is flipped | no |
 | NOT SEEN | no rendered field changed, and no template names it | **yes** |
 | not sure | not seen, but a template names it directly, or a test render failed | no |
-| not tested | null, empty text or a decimal; or a number or empty map the chart refused | no |
+| not tested | null, empty text or a decimal; a value the chart refused; or a limit was reached | no |
+
+When the chart refuses a test value, the others are still tested: the group is split in halves
+until the refused values are found.
+
+**Limits.** Each Helm process of this check may use 400 MB of memory (on Linux), print 16 MB and
+run for 60 seconds, and the whole check ends after 600 renders or 120 seconds. What a limit
+leaves out is "not tested", with the reason, never NOT SEEN.
 
 ## Common mistakes
 

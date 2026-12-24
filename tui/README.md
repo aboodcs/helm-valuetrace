@@ -79,7 +79,9 @@ valuetrace-tui CHART -f values-prod.yaml --report --fail-on warning  # exit stat
 `helm template` shows the manifests and `helm get values` shows the inputs, but neither says
 which manifest field a given value reaches. ValueTrace answers that **by observation**: it
 renders the chart with unique marker values and looks for the markers in the output, so it
-works through `range`, `include`, `quote` and `b64enc` without parsing templates.
+works through `range`, `include`, `quote` and `b64enc` without parsing templates. Numbers are
+only changed by a few units, and the manifests compared, so a chart that loops over a number
+cannot use much memory; each Helm process is limited to 400 MB (Linux) as well.
 
     valuetrace-tui . --where image.tag     # who set it AND where it ends up
     valuetrace-tui . --usage               # every value, plus the ones nothing reacts to
@@ -91,10 +93,10 @@ details of every value have a `Used in:` line.
 What it proves: a value that is found really reaches that field. What it does not prove:
 **not seen** only means the marker never reached the output; the chart may hide the value
 (for example in a hash) or use it only under a condition. Switches (`enabled: true/false`) are
-flipped one at a time (first 60), so values that appear only when a switch is on are reported
+flipped one at a time (first 200), so values that appear only when a switch is on are reported
 as `conditional`. A switch inside a switch that is off (`ing.tls.enabled` while `ing.enabled`
 is false) is flipped again with its parent switches on. Empty maps and lists get one marked
-entry; null, empty text and decimal values cannot carry a marker. Every value gets exactly one
+entry; when the chart refuses some of them, only those are "not tested". Null, empty text and decimal values cannot carry a marker. Every value gets exactly one
 verdict, and the counts add up to the number of values. Values are never printed by this
 feature, secrets included, and nothing contacts a cluster.
 
@@ -149,7 +151,8 @@ those values can only be "not sure". By default Helm's own defaults apply (relea
 `vt-probe`). They are checked like the engine's: `--kube-version 1.30.0`, lowercase names.
 
 `-f` reads files as Helm does: `-f a.yaml,b.yaml` is two files, and `-f -` reads standard
-input (shown as `<stdin>`, with `--report`, `--usage` or `--where` only). See
+input (shown as `<stdin>`, with `--report`, `--usage` or `--where` only). `-f <(command)` works
+everywhere, also in the app. See
 [Values files](https://github.com/aboodcs/helm-valuetrace/blob/main/docs/engine-cli.md#values-files).
 
 `--report`, `--usage` and `--where` print and exit; use one at a time. `--fail-on` works only

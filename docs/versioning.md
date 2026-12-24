@@ -1,17 +1,17 @@
 # Version identity
 
-The current version is a **preview** of V3: `0.3.0rc7` in Python and
-`0.3.0-rc.7` in the Helm plugin metadata. The terminal app is in the same package and has
-its own version, `0.2.0a4`. Every 0.3.0 version so far is a pre-release: keys, output and
+The current version is a **preview** of V3: `0.3.0rc8` in Python and
+`0.3.0-rc.8` in the Helm plugin metadata. The terminal app is in the same package and has
+its own version, `0.2.0a5`. Every 0.3.0 version so far is a pre-release: keys, output and
 wording may still change before 1.0. On PyPI the package is marked
 `Development Status :: 4 - Beta` (a release candidate); the terminal app in it is still an
 alpha version.
 
 | Surface | Identifier |
 | --- | --- |
-| Python metadata, module and console | `0.3.0rc7` (PEP 440) |
-| Helm plugin metadata | `0.3.0-rc.7` (SemVer) |
-| Terminal app (`valuetrace-tui`) | `0.2.0a4` |
+| Python metadata, module and console | `0.3.0rc8` (PEP 440) |
+| Helm plugin metadata | `0.3.0-rc.8` (SemVer) |
+| Terminal app (`valuetrace-tui`) | `0.2.0a5` |
 | Product generation | V3 |
 
 These package and plugin strings describe the same build in their own version grammars.
@@ -25,7 +25,8 @@ without `.devN`.
 
 | Version | Git tag | GitHub | PyPI |
 | --- | --- | --- | --- |
-| 0.3.0rc7 | `v0.3.0rc7` | not released yet | no |
+| 0.3.0rc8 | `v0.3.0rc8` | not released yet | no |
+| 0.3.0rc7 | `v0.3.0rc7` | pre-release, 2026-12-23 | yes |
 | 0.3.0rc6.dev18 | `v0.3.0rc6.dev18` | pre-release, 2026-12-22 | yes |
 | 0.3.0rc6.dev17 | `v0.3.0rc6.dev17` | pre-release, 2026-12-22 | yes |
 | 0.3.0rc6.dev16 | `v0.3.0rc6.dev16` | pre-release, 2026-12-22 | yes |
@@ -33,6 +34,9 @@ without `.devN`.
 
 Versions before 0.3.0rc6.dev15, including 0.2.0, were never tagged or published as releases.
 See the [changelog](../CHANGELOG.md).
+
+**Do not stay on 0.3.0rc7.** Its unused-values check can use all memory, also when you only
+open the app, and `--strict-unknown` misses many typos. Both are fixed in 0.3.0rc8.
 
 ## Historical pilot builds
 
