@@ -16,6 +16,7 @@ from textual.message import Message
 from textual.screen import ModalScreen
 from textual.scroll_view import ScrollView
 from textual.strip import Strip
+from textual.widget import Widget
 from textual.widgets import Input, OptionList, Static, Tree
 from textual.widgets.option_list import Option
 from textual.widgets.tree import TreeNode
@@ -25,6 +26,16 @@ from ..core.engine_api import PathKey, path_text
 from ..core.search import search_paths
 from . import keys as keymap
 from .text import DIM, KEY, REDACT, safe
+
+
+def is_open(node: Widget) -> bool:
+    """False once a screen or view is closed or being removed.
+
+    A background thread can finish just then. Its result has nowhere to go: the parts of the
+    view may be gone already, although the view itself can still be found.
+    """
+    return node.is_attached and not (node._closing or node._closed or node._pruning)
+
 
 CHUNK = 400
 EXPAND_BUDGET = 2000

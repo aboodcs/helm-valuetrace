@@ -27,6 +27,7 @@ from .views import (
     ValuesView,
     View,
 )
+from .widgets import is_open
 
 MIN_WIDTH, MIN_HEIGHT = 60, 14
 SIDE_BY_SIDE = 76  # columns; below this the details go under the list
@@ -113,9 +114,12 @@ class MainScreen(Screen[None]):
         self.run_worker(work, thread=True, exclusive=True, group="usage")
 
     def _usage_ready(self, report) -> None:
+        if not is_open(self):
+            return
         self.usage = report
         for view in self.query(ValuesView):
-            view.usage_ready()
+            if is_open(view):
+                view.usage_ready()
 
     # ----- moving around -----------------------------------------------------
     def _view(self, name: str) -> View:

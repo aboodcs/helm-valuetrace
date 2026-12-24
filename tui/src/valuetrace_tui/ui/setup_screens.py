@@ -24,7 +24,7 @@ from . import keys as keymap
 from .listing import Column, ItemList
 from .main_screen import MainScreen
 from .text import DIM, ERR, KEY, OK, WARN, clip, colored, safe
-from .widgets import HelpScreen
+from .widgets import HelpScreen, is_open
 
 SET_ORDER = {"set-json": 0, "set": 1, "set-string": 2, "set-file": 3, "set-literal": 4}
 
@@ -128,6 +128,8 @@ class ProjectScreen(Screen[None]):
         self.app.call_from_thread(self._show_found, charts)
 
     def _show_found(self, charts: list[Path]) -> None:
+        if not is_open(self):
+            return
         box = self.query_one("#p-found", OptionList)
         box.clear_options()
         self._found = []
@@ -473,6 +475,8 @@ class ConfigScreen(Screen[None]):
         self.run_worker(work, thread=True, exclusive=True, group="analysis")
 
     def _finished(self, bundle, request: AnalysisRequest, error: str | None) -> None:  # type: ignore[no-untyped-def]
+        if not is_open(self):  # the user went back: do not open the result over that
+            return
         self._busy = False
         if bundle is None:
             self._message(f"Analysis failed: {error}", ERR)

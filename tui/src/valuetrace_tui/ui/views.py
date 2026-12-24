@@ -25,7 +25,7 @@ from ..core.usage import NOT_PROBED
 from . import keys as keymap
 from .listing import Column, Details, ItemList
 from .text import DIM, ERR, KEY, OK, REDACT, WARN, clip_left, colored, lines, safe, shown_value
-from .widgets import MenuScreen, NodeData, PathPicker, PromptScreen, SourceLines, ValueTree
+from .widgets import MenuScreen, NodeData, PathPicker, PromptScreen, SourceLines, ValueTree, is_open
 
 ROW_LIMIT = 3000
 LEVEL_STYLE = {"error": ERR, "warning": WARN, "info": DIM}
@@ -837,16 +837,18 @@ class CompareView(View):
         redaction, helm = self.main.redaction, self.analysis.helm
 
         def work() -> None:
+            other, message = None, ""
             try:
                 other = build_bundle(request, redaction, helm).analysis
-                self.app.call_from_thread(self._done, other, "")
             except Exception as exc:  # AnalysisError carries a safe message
                 message = getattr(exc, "message", "comparison failed")
-                self.app.call_from_thread(self._done, None, message)
+            self.app.call_from_thread(self._done, other, message)
 
         self.run_worker(work, thread=True, exclusive=True, group="compare")
 
     def _done(self, other: Analysis | None, error: str) -> None:
+        if not is_open(self):
+            return
         self.other = other
         if other is None:
             self._message(f"Comparison failed: {safe(error)}", ERR)
