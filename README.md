@@ -10,7 +10,7 @@
 ![Helm 3 and 4](https://img.shields.io/badge/helm-3%20%7C%204-0f1689)
 [![License: MIT](https://img.shields.io/badge/license-MIT-2ea44f)](https://github.com/aboodcs/helm-valuetrace/blob/main/LICENSE)
 
-[Watch](#watch-it-work) ·
+[Videos](#watch-it-work) ·
 [Quick start](#quick-start) ·
 [Features](#features) ·
 [Use it in CI](#use-it-in-ci) ·
@@ -29,12 +29,12 @@ one was set, and points at the line. It only reads files and never contacts a cl
 
 ## Watch it work
 
-Real commands on a real terminal, step by step, with voice and captions. Click a picture to get the full video.
+There are **two videos**, one for each way to use ValueTrace. Both have voice and captions, and every command in them really runs. Click a picture to download the video (12 MB).
 
-| ▶ The terminal app · 7 minutes | ▶ The command line · 9 minutes |
+| 💻 Video 1: the commands (CLI) | 🖥️ Video 2: the full-screen app (TUI) |
 | :---: | :---: |
-| <a href="https://github.com/aboodcs/helm-valuetrace/releases/download/v0.3.0rc7/helm-valuetrace-tui-tour.mp4"><img src="https://raw.githubusercontent.com/aboodcs/helm-valuetrace/main/docs/media/tui-preview.gif" width="400" alt="Preview of the terminal app video"></a> | <a href="https://github.com/aboodcs/helm-valuetrace/releases/download/v0.3.0rc7/helm-valuetrace-cli-tour.mp4"><img src="https://raw.githubusercontent.com/aboodcs/helm-valuetrace/main/docs/media/demo.gif" width="400" alt="Preview of the command line video"></a> |
-| Pick a chart, browse the values, open files, compare setups | Find who set a value, catch mistakes, use it in CI |
+| <a href="https://github.com/aboodcs/helm-valuetrace/releases/download/v0.3.0rc7/helm-valuetrace-cli-tour.mp4"><img src="https://raw.githubusercontent.com/aboodcs/helm-valuetrace/main/docs/media/demo.gif" width="370" alt="Preview of video 1: the commands"></a> | <a href="https://github.com/aboodcs/helm-valuetrace/releases/download/v0.3.0rc7/helm-valuetrace-tui-tour.mp4"><img src="https://raw.githubusercontent.com/aboodcs/helm-valuetrace/main/docs/media/tui-preview.gif" width="370" alt="Preview of video 2: the full-screen app"></a> |
+| **`helm-valuetrace`** · 9 minutes<br>Type a command, read the answer: who set a value, what is wrong, checks for CI | **`vt`** · 7 minutes<br>Everything on one screen: browse the values, filter, open files, compare setups |
 
 <a name="install"></a>
 
