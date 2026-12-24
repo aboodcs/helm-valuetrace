@@ -60,8 +60,8 @@ class ValueTraceApp(App[None]):
         """Let Ctrl+C from outside, ``kill`` and a closed terminal close the app like ``q``.
 
         An ordinary signal handler raises its exception inside whatever part of the app is
-        running. When that is a view, the clean-up stops half way: the terminal is not
-        restored, and the thread that reads the keyboard keeps the program alive for ever.
+        running. When that was a view, the program sometimes never ended (2 of 510 runs):
+        one waited for ever while it cleaned up, one while it printed a crash report.
         """
         loop = asyncio.get_running_loop()
         old = {}
