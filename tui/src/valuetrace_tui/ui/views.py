@@ -276,8 +276,13 @@ class ValuesView(View):
 
     # ----- the details -------------------------------------------------------
     def usage_ready(self) -> None:
+        """Only the text below the history depends on it: the user's place there stays."""
         if self.shown is not None:
-            self.describe(self.shown)
+            self._show_why(self.shown)
+
+    def _show_why(self, path: PathKey) -> None:
+        why = plain.why(self.analysis, path, self.main.usage)
+        self.query_one(".tail", Static).update(lines(*(Text(safe(t), style=s) for s, t in why)))
 
     def _message(self, text: str, style: str = "") -> None:
         self.shown = None
@@ -330,9 +335,7 @@ class ValuesView(View):
         self.query_one(".head", Static).update(head)
         last = max((i for i, (_, wins) in enumerate(found) if wins), default=len(rows) - 1)
         table.fill(rows, cursor=last)
-        self.query_one(".tail", Static).update(
-            lines(*(Text(safe(t), style=s) for s, t in plain.why(a, path, self.main.usage)))
-        )
+        self._show_why(path)
         self.query_one(Details).scroll_home(animate=False)
 
     @on(DataTable.RowHighlighted)

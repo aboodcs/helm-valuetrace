@@ -33,6 +33,8 @@ unused-values check can use all memory (N1), and it hides real typos (N2).
   `oauth2.port`, `authMethod`, `maxTokens`, `tokenExpiry`, `tlsKeyName`, `pwdPolicy`.
 - **A crash when a screen closed just as its background work ended (N7)** (`NoMatches:
   '#val-history'`). The result is dropped now, in all four places that wait for one.
+  A result that comes while you are in the History list no longer moves the cursor, which
+  made Enter open another file.
 
 ### Changed behaviour
 - **`--strict-unknown` and `--fail-on warning` can fail where they passed before**, on a key that

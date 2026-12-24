@@ -6,7 +6,17 @@ timing."""
 from __future__ import annotations
 
 import pytest
-from helpers import command, main_screen, plain_app, run, select, settle, wait_for
+from helpers import (
+    command,
+    main_screen,
+    plain_app,
+    press,
+    run,
+    screen_text,
+    select,
+    settle,
+    wait_for,
+)
 
 from valuetrace_tui.core.config import AnalysisRequest
 from valuetrace_tui.core.usage import UsageReport
@@ -101,5 +111,19 @@ def test_an_analysis_after_the_screen_is_closed_opens_nothing(error):
             config._finished(None if error else bundle, request, error)
             await settle(pilot)
             assert app.screen_stack == before
+
+    run(scenario)
+
+
+def test_a_late_result_keeps_the_place_in_the_history():
+    # The result of the unused check came between Up and Enter: the cursor jumped back to the
+    # last line of the history, and Enter opened another file.
+    async def scenario():
+        async with main_screen() as (app, pilot):
+            await select(app, pilot, "image.tag")
+            await press(pilot, "tab", "up")
+            app.screen._usage_ready(UsageReport(True))
+            await press(pilot, "enter")
+            assert "Source 3 of 4" in screen_text(app), screen_text(app)
 
     run(scenario)
