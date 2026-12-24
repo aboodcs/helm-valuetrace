@@ -253,3 +253,146 @@ def test_the_app_stays_small_too(measured):
     run(scenario)
     peaks = [json.loads(line)[0] for line in log.read_text().splitlines()]
     assert peaks and max(peaks) < 500 * MB
+
+
+def test_a_go_crash_at_the_memory_limit_is_named_as_the_limit(tmp_path):
+    # Seen with the real Helm in about one of eight runs that reached the limit.
+    helm = tmp_path / "helm"
+    helm.write_text(
+        "#!/bin/sh\necho 'SIGSEGV: segmentation violation' >&2\necho 'PC=0x1 m=3' >&2\nexit 2\n"
+    )
+    helm.chmod(0o755)
+    usage._STOP.clear()  # an earlier test may have ended its check
+    with pytest.raises(usage.HelmLimitError, match="more than the limit of 400 MB"):
+        usage._run_helm([str(helm)], timeout=20)
+
+
+# ---- N5: one refused value never ends the test of the others
+def test_exactly_the_one_refused_number_of_ten_is_not_tested(tmp_path, helm_info):
+    names = [f"n{i}x" for i in range(10)]
+    fields = "".join(f"  {n}: {{{{ .Values.{n} | quote }}}}\n" for n in names)
+    chart = _chart(
+        tmp_path,
+        "".join(f"{n}: {i + 20}\n" for i, n in enumerate(names)),
+        '{{- if ne (int .Values.n4x) 24 }}{{ fail "n4x must be 24" }}{{ end }}\n'
+        f"apiVersion: v1\nkind: ConfigMap\nmetadata: {{name: x}}\ndata:\n{fields}",
+    )
+    report = usage.build_usage(_analysis(chart, helm_info))
+    verdicts = {path_text(p): v for p, v in report.verdict.items()}
+    assert verdicts == {n: usage.NOT_PROBED if n == "n4x" else usage.USED for n in names}
+
+
+EMPTIES = """\
+{{- if .Values.refused }}{{ fail "refused must stay empty" }}{{ end }}
+{{- if .Values.refusedList }}{{ fail "refusedList must stay empty" }}{{ end }}
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: x, annotations: {{ toJson .Values.annotations }}}
+data:
+  list: {{ toJson .Values.list | quote }}
+  number: {{ .Values.number | quote }}
+  {{- with .Values.instead }}
+  given: {{ toJson . | quote }}
+  {{- else }}
+  usual: {{ .Values.usual | quote }}
+  {{- end }}
+{{- if not .Values.decides }}
+---
+apiVersion: v1
+kind: Secret
+metadata: {name: s}
+{{- end }}
+{{- if .Values.enabled }}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: s, labels: {{ toJson .Values.behind }}}
+{{- end }}
+"""
+
+
+def test_refused_empty_values_do_not_stop_the_others(tmp_path, helm_info):
+    chart = _chart(
+        tmp_path,
+        "annotations: {}\nlist: []\nrefused: {}\nrefusedList: []\ninstead: {}\nusual: text\n"
+        "decides: {}\nenabled: false\nbehind: {}\nnumber: 5\ndead: {}\ndeadList: []\n",
+        EMPTIES,
+    )
+    report = usage.build_usage(_analysis(chart, helm_info))
+    assert {path_text(p): v for p, v in report.verdict.items()} == {
+        "annotations": usage.USED,
+        "list": usage.USED,
+        "refused": usage.NOT_PROBED,
+        "refusedList": usage.NOT_PROBED,
+        "instead": usage.USED,
+        "usual": usage.USED,  # shown only while ``instead`` is empty
+        "decides": usage.USED,
+        "enabled": usage.USED,
+        "behind": usage.CONDITIONAL,
+        "number": usage.USED,
+        "dead": usage.UNUSED,
+        "deadList": usage.UNUSED,
+    }
+    assert report.uses[("decides",)] == [usage.Use("Secret", "decides", usage.HOW_SELECT)]
+    assert report.why[("refused",)] == usage.EMPTY_REFUSED
+
+
+def test_a_switch_that_refuses_an_entry_in_an_empty_map_is_still_tested(tmp_path, helm_info):
+    chart = _chart(
+        tmp_path,
+        "enabled: false\nextra: {}\ntext: a\nother: {}\n",
+        '{{- if and .Values.enabled .Values.extra }}{{ fail "no extra when on" }}{{ end }}\n'
+        "apiVersion: v1\nkind: ConfigMap\nmetadata: {name: x}\n"
+        "data: {e: {{ toJson .Values.extra | quote }}"
+        "{{ if .Values.enabled }}, t: {{ .Values.text | quote }}{{ end }}}\n",
+    )
+    report = usage.build_usage(_analysis(chart, helm_info))
+    assert report.of(("enabled",)) == usage.USED
+    assert report.of(("text",)) == usage.CONDITIONAL
+    # A part of the chart was seen without an entry in it, so "not seen" is not certain.
+    assert report.of(("other",)) == usage.UNSURE
+    assert report.why[("other",)] == usage.EMPTY_UNSURE
+
+
+def test_a_switch_behind_another_condition_is_not_called_unused(tmp_path, helm_info):
+    # As in the alertmanager chart: ``b.tls`` matters only with ``a`` and ``b.enabled`` together.
+    chart = _chart(
+        tmp_path,
+        "a: {enabled: false}\nb: {enabled: false, tls: false}\ndead: false\n",
+        "apiVersion: v1\nkind: ConfigMap\nmetadata: {name: x}\n"
+        "data: {x: y{{ if and .Values.a.enabled .Values.b.enabled }}{{ $b := .Values.b }}, "
+        "t: t{{ if $b.tls }}ls{{ end }}{{ end }}}\n",
+    )
+    report = usage.build_usage(_analysis(chart, helm_info))
+    assert report.of(("b", "tls")) == usage.CONDITIONAL
+    assert report.of(("dead",)) == usage.UNUSED
+
+
+def test_a_helm_hook_is_not_replaced_by_a_marker(tmp_path, helm_info):
+    # Helm drops a manifest with an unknown hook, so the value looked unused.
+    chart = _chart(
+        tmp_path,
+        'notes: {"helm.sh/hook": test-success, plain: text}\n',
+        "apiVersion: v1\nkind: ConfigMap\n"
+        "metadata: {name: x, annotations: {{ toJson .Values.notes }}}\n",
+    )
+    report = usage.build_usage(_analysis(chart, helm_info))
+    assert report.of(("notes", "helm.sh/hook")) == usage.NOT_PROBED
+    assert report.why[("notes", "helm.sh/hook")] == usage.HOOK_VALUE
+    assert report.of(("notes", "plain")) == usage.USED
+
+
+def test_the_limit_on_renders_ends_the_check_with_a_note(tmp_path, helm_info, monkeypatch):
+    names = [f"e{i}" for i in range(12)]
+    guard = "".join(f'{{{{ if .Values.{n} }}}}{{{{ fail "no" }}}}{{{{ end }}}}' for n in names)
+    chart = _chart(
+        tmp_path,
+        "".join(f"{n}: {{}}\n" for n in names) + "used: text\n",
+        guard + "\napiVersion: v1\nkind: ConfigMap\nmetadata: {name: x}\n"
+        "data: {u: {{ .Values.used | quote }}}\n",
+    )
+    monkeypatch.setattr(usage, "MAX_RENDERS", 10)
+    report = usage.build_usage(_analysis(chart, helm_info))
+    assert report.renders <= 10 and report.of(("used",)) == usage.USED
+    assert usage.UNUSED not in report.verdict.values()
+    assert any("stopped at its limit of 10 renders" in note for note in report.notes)
