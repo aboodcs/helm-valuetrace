@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import time
 
 import helm_valuetrace.cli as engine_cli
@@ -12,6 +13,7 @@ from helpers import command, main_screen, make_options, press, run, screen_text,
 
 from valuetrace_tui import cli
 
+B64 = base64.b64encode(b'{"auths": {"r": {"auth": "bWU6enE3bWFkZXVw"}}}').decode()
 S = "zq7madeup"  # every secret below starts with this and has its own number
 
 
@@ -46,6 +48,9 @@ def _tree(s: str, other: str) -> dict:
             f"--redis-auth={x()}",
         ],
         "command": f"run --verbose --password {x()} now",
+        "client": ["mysql", "-uroot", f"-p{x()}"],
+        "job": {"command": ["mysqladmin"], "args": ["ping", f"-p{x()}"]},
+        "jwt": {"key": x()},
         "texts": {
             "yaml": f"user: a\npassword: {x()}\nport: 1",
             "ini": f"[db]\npassword = {x()}\n",
@@ -53,6 +58,12 @@ def _tree(s: str, other: str) -> dict:
             "json": '{"password": "' + x() + '"}',
             "camel": f"dbPass={x()}",
             "header": f"Authorization: Bearer {x()}",
+            "bearer": f"Bearer {x()}",
+            "mysql": f"mysql -uroot -p{x()} -e 'select 1'",
+            "curl": f"curl -u me:{x()} https://host",
+            "docker": f"FROM a\nENV PASSWORD {x()}\n",
+            "login": '{"auths": {"r": {"username": "me", "password": "' + x() + '"}}}',
+            "harmless": "mkdir -p dir -p 8080:80, a Bearer token",
         },
         "urls": {
             "jdbc": f"jdbc:postgresql://db/x?user=a&password={x()}",
@@ -61,6 +72,7 @@ def _tree(s: str, other: str) -> dict:
             "slack": "https://hooks." + f"slack.com/services/T0/B0/{x()}",
         },
         "known": {
+            "login": B64 if other == "a" else B64.rstrip("="),
             "a": "gh" + f"p_{x()}",
             "b": "github" + f"_pat_{x()}",
             "c": "gl" + f"pat-{x()}",
@@ -91,6 +103,7 @@ SETS = ["--set", f"args[1]=--token={S}set", "--set", f"env[1].value={S}set2"]
 
 def _hidden(shown: str) -> None:
     low = shown.lower()
+    assert B64[:24].lower() not in low, "the login file is shown"
     at = low.find(S)
     assert at == -1, shown[max(0, at - 200) : at + 40]
 
@@ -117,6 +130,8 @@ def test_engine_outputs(chart, capsys, extra):
     assert code in (0, 2), done.err
     assert "redacted" in (done.out + done.err) or extra[:1] == ["--only-overridden"]
     _hidden(done.out + done.err)
+    if extra == ["-o", "json"]:
+        assert "mkdir -p dir -p 8080:80, a Bearer token" in done.out
 
 
 @pytest.mark.parametrize("extra", [[], ["--verbose"], ["-o", "json"]], ids=" ".join)

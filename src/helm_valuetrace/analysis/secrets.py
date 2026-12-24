@@ -7,12 +7,20 @@ or supply ``--no-redact`` on the CLI to disable it.
 
 from __future__ import annotations
 
+import base64
+import binascii
+import copy
 import re
 from collections.abc import Iterable
 from fnmatch import translate
 from functools import lru_cache
 from typing import Any
 
+from helm_valuetrace.analysis.command_secrets import (
+    env_lines,
+    has_command_password,
+    password_items,
+)
 from helm_valuetrace.models import PathKey
 
 REDACTED = "<redacted>"
@@ -84,6 +92,9 @@ _CERTIFICATE_WORDS: frozenset[str] = frozenset(
     {"tls", "ssl", "mtls", "cert", "certs", "certificate", "certificates", "x509"}
 )
 
+# The login file of a registry, whatever its content looks like.
+_LOGIN_FILE_NAMES: frozenset[str] = frozenset({"dockerconfigjson", "dockercfg"})
+
 # Names that only point at a secret (the name of a Kubernetes Secret), not hold one.
 _SECRET_REFERENCE_NAMES: frozenset[str] = frozenset(
     {
@@ -138,6 +149,19 @@ _SECRET_LOWER_PATTERNS: tuple[re.Pattern[str], ...] = (
     re.compile(r"[?&](?:sig|x-amz-signature)=\w"),  # signed Azure and AWS links
     re.compile(r"hooks\.slack(?:-gov)?\.com/(?:services|workflows|triggers)/\w"),
     re.compile(r"(?<![a-z0-9])(?:gh[pousr]_|github_pat_|glpat-|xox[a-z]-|xapp-)\w"),
+)
+# ``Bearer x`` as the whole text or in quotes, and in a sentence when x looks like a token.
+_BEARER = re.compile(r"(?<![\w])bearer[ \t]{1,8}([\w.~+/\-]+=*)")
+_BASIC = re.compile(r"(?<![\w])[bB]asic[ \t]{1,8}([A-Za-z0-9+/]{4,}={0,2})(?![\w])")
+_AFTER_BEARER: frozenset[str] = frozenset(
+    {"token", "tokens", "auth", "authentication", "authorization", "scheme", "header"}
+    | {"format", "type", "realm", "only", "or", "and", "is", "not"}
+)
+# base64 of a text that starts with ``{"``, or with ``{`` and white space
+_B64_JSON = re.compile(r"(?<![A-Za-z0-9+/_\-])(?:ey[A-DI-L]|ew[k-r0-3])[A-Za-z0-9+/_\-]{12,}")
+_B64_TEXT = re.compile(r"[A-Za-z0-9+/_\-\s]{16,}={0,2}\s*")
+_LOGIN_AUTH = re.compile(
+    r"\bauth\\{0,3}[\"']?[ \t]{0,8}:[ \t]{0,8}\\{0,3}[\"']?([A-Za-z0-9+/]{4,}={0,2})"
 )
 # ``--password x`` in one text: the name must be an option, checked in _has_secret_option.
 _TEXT_OPTION = re.compile(rf"{_TEXT_NAMES}[ \t]+{_NOT_A_SECRET}[^\s\-]")
@@ -254,6 +278,8 @@ def _default_name_hit(name: str, patterns: tuple[str, ...], section: bool = Fals
     lower = name.lower()
     if lower.replace("_", "").replace("-", "") in _SECRET_REFERENCE_NAMES:
         return False
+    if re.sub(r"[^a-z0-9]", "", lower) in _LOGIN_FILE_NAMES:
+        return True
     if lower in _SAFE_LEAF_WORDS or ("." not in lower and lower.endswith(_SAFE_LEAF_SUFFIXES)):
         return False
     words = _words(name)
@@ -310,15 +336,59 @@ def is_secret_name(name: str, patterns: list[str] = DEFAULT_SENSITIVE_PATTERNS) 
 def looks_like_secret(value: Any) -> bool:
     """True for a text that shows a secret whatever its key: a URL with ``user:password@``,
     a PEM private key, ``password=...`` or ``--token ...`` inside it, or a well-known token."""
-    if not isinstance(value, str):
-        return False
+    return isinstance(value, str) and (_shows_secret(value) or _encodes_secret(value))
+
+
+def _shows_secret(value: str) -> bool:
     lower = value.lower()
     return (
         any(p.search(value) for p in _SECRET_VALUE_PATTERNS)
         or any(p.search(lower) for p in _SECRET_LOWER_PATTERNS)
         or _is_secret_option(value)
         or _has_secret_option(lower)
+        or has_command_password(value)
+        or any(is_secret_name(name) for name in env_lines(value))
+        or _has_bearer(value, lower)
+        or any(":" in _decoded(m[1]) for m in _BASIC.finditer(value))
+        or any(":" in _decoded(m[1]) for m in _LOGIN_AUTH.finditer(value))
     )
+
+
+def _has_bearer(text: str, lower: str) -> bool:
+    for match in _BEARER.finditer(lower):
+        word = match[1].strip(".")
+        if word in _AFTER_BEARER or not word:
+            continue
+        before, after = (
+            lower[max(0, match.start() - 1) : match.start()],
+            lower[match.end() : match.end() + 1],
+        )
+        if before in ("", '"', "'") and after in ("", '"', "'", "\\", "\n"):
+            return True
+        if len(word) >= 8 and any(c.isdigit() for c in word):
+            return True
+        if len(word) >= 20 and "-" not in word:
+            return True
+    return False
+
+
+def _decoded(text: str) -> str:
+    """The text in base64 (also without padding, or the kind for URLs), or nothing."""
+    text = text.rstrip("=").translate(str.maketrans("-_", "+/"))
+    text = text[: len(text) - (len(text) % 4 == 1)]
+    try:
+        return base64.b64decode(text + "=" * (-len(text) % 4)).decode("utf-8", "replace")
+    except (binascii.Error, ValueError):
+        return ""
+
+
+def _encodes_secret(value: str) -> bool:
+    """A login file or another text with a secret, in base64."""
+    if _B64_TEXT.fullmatch(value):
+        plain = _decoded("".join(value.split()))
+        # not text: a picture, a hash or a certificate that only happens to be base64
+        return "\ufffd" not in plain[:-1] and _shows_secret(plain)
+    return any(_shows_secret(_decoded(m.group())) for m in _B64_JSON.finditer(value))
 
 
 def _is_secret_option(text: str) -> bool:
@@ -352,6 +422,29 @@ def hides_next_item(item: Any, following: Any, patterns: list[str] | None = None
     return is_secret_name(match[1], patterns or DEFAULT_SENSITIVE_PATTERNS)
 
 
+def secret_items(
+    items: list[Any], patterns: list[str] | None = None, command: Any = None
+) -> set[int]:
+    """The places in a list whose value is secret because of the items before it, or of the
+    program in ``command`` next to ``args``."""
+    found = password_items(items, command)
+    found.update(
+        i for i in range(1, len(items)) if hides_next_item(items[i - 1], items[i], patterns)
+    )
+    return found
+
+
+_COMMAND_KEYS = ("command", "cmd", "entrypoint")
+_ARGUMENT_KEYS = ("args", "arguments", "extraArgs")
+
+
+def command_before(entry: dict[Any, Any], key: Any) -> Any:
+    """What ``command`` says, for the ``args`` in the same section."""
+    if key not in _ARGUMENT_KEYS:
+        return None
+    return next((entry[name] for name in _COMMAND_KEYS if entry.get(name)), None)
+
+
 def is_secret_entry(entry: Iterable[tuple[Any, Any]], patterns: list[str] | None = None) -> bool:
     """True for ``{name: DB_PASSWORD, value: x}`` (or ``key:``): its ``value`` is secret."""
     return any(
@@ -374,10 +467,19 @@ def _path_hits_name_rule(path: PathKey, patterns: list[str]) -> bool:
                 section = at < len(path) - 1 and _is_auth_section(segment, globs)
                 if not (section and (_words(str(path[own])) or [""])[-1] in _PROPERTY_WORDS):
                     return True
-            if segment.lower() == "key" and previous.lower() in _CERTIFICATE_WORDS:
+            if segment.lower() in ("key", "keys") and _is_key_of_secrets(previous, globs):
                 return True
             previous = segment
     return False
+
+
+def _is_key_of_secrets(section: str, patterns: tuple[str, ...]) -> bool:
+    """``tls.key``, and ``jwt.key`` like ``jwtKey``."""
+    if section.lower() in _CERTIFICATE_WORDS:
+        return True
+    if section.lower().replace("_", "").replace("-", "") in _SECRET_REFERENCE_NAMES:
+        return False  # ``secretKeyRef.key``: which key of a Kubernetes Secret
+    return bool(section) and _default_name_hit(section + "_key", patterns)
 
 
 def _leaf_is_reference(path: PathKey) -> bool:
@@ -403,17 +505,19 @@ def context_patterns(*trees: tuple[PathKey, Any], patterns: list[str] | None = N
         if text:
             found.add("ctx:" + text)
 
-    def walk(path: PathKey, value: Any) -> None:
+    def walk(path: PathKey, value: Any, command: Any = None) -> None:
         if isinstance(value, dict):
             if "value" in value and is_secret_entry(value.items(), patterns):
                 hide((*path, "value"))
             for key, child in value.items():
-                walk((*path, key), child)
+                walk((*path, key), child, command_before(value, key))
         elif isinstance(value, list):
+            for index in secret_items(value, patterns, command):
+                hide((*path, index))
             for index, child in enumerate(value):
-                if index and hides_next_item(value[index - 1], child, patterns):
-                    hide((*path, index))
                 walk((*path, index), child)
+        elif command and isinstance(value, str) and has_command_password(value, command):
+            hide(path)
 
     for path, value in trees:
         walk(tuple(path), value)
@@ -485,16 +589,29 @@ def _redact_default(value: Any, path: PathKey, patterns: list[str]) -> Any:
             if env_secret and child_key == "value" and not isinstance(child, bool):
                 result[child_key] = REDACTED
             else:
-                result[child_key] = redact_value(child, child_path, patterns)
+                command = command_before(value, child_key)
+                result[child_key] = _redact_arguments(child, child_path, patterns, command)
         return result
     if isinstance(value, list):
-        return [
-            REDACTED
-            if i and hides_next_item(value[i - 1], v, patterns)
-            else redact_value(v, (*path, i), patterns)
-            for i, v in enumerate(value)
-        ]
+        return _redact_items(value, path, patterns, None)
     return value
+
+
+def _redact_arguments(value: Any, path: PathKey, patterns: list[str], command: Any) -> Any:
+    if command and isinstance(value, str) and has_command_password(value, command):
+        return REDACTED
+    shown = redact_value(value, path, patterns)
+    if command and isinstance(value, list) and isinstance(shown, list):
+        return _redact_items(value, path, patterns, command)
+    return shown
+
+
+def _redact_items(value: list[Any], path: PathKey, patterns: list[str], command: Any) -> list[Any]:
+    hidden = secret_items(value, patterns, command)
+    return [
+        REDACTED if i in hidden else redact_value(v, (*path, i), patterns)
+        for i, v in enumerate(value)
+    ]
 
 
 def _has_plain_setting(value: dict[Any, Any], path: PathKey, patterns: list[str]) -> bool:
@@ -518,6 +635,31 @@ def _has_plain_setting(value: dict[Any, Any], path: PathKey, patterns: list[str]
 def with_context(patterns: list[str], result: Any) -> list[str]:
     """*patterns* plus the ``ctx:`` entries found in a trace result's values and history."""
     trees: list[tuple[PathKey, Any]] = [((), result.values)]
+    sources: dict[str, dict[Any, Any]] = {}
     for path, assignments in getattr(result, "history", {}).items():
-        trees.extend((path, assignment.value) for assignment in assignments)
+        for assignment in assignments:
+            trees.append((path, assignment.value))
+            node = sources.setdefault(assignment.source, {})
+            for part in path[:-1]:
+                child = node.get(part)
+                node = child if isinstance(child, dict) else node.setdefault(part, {})
+                if not isinstance(node, dict):
+                    break
+            else:
+                if path:
+                    node.setdefault(path[-1], copy.deepcopy(assignment.value))
+    # The history keeps single values. Each file is put together again, because a secret in
+    # a list is known only by the arguments before it, also when --set changed one of them.
+    trees.extend(((), _with_lists(tree)) for tree in sources.values())
     return [*patterns, *context_patterns(*trees, patterns=patterns)]
+
+
+def _with_lists(node: Any) -> Any:
+    """Mappings with only numbers as keys are the lists they came from."""
+    if not isinstance(node, dict):
+        return node
+    if node and all(isinstance(key, int) and not isinstance(key, bool) for key in node):
+        size = max(node) + 1
+        if size <= 2 * len(node) + 16:
+            return [_with_lists(node.get(index)) for index in range(size)]
+    return {key: _with_lists(child) for key, child in node.items()}
