@@ -140,3 +140,27 @@ def test_edge_chart_matches_real_helm_and_cli(monkeypatch):
     assert analysis.raw_at(("quotedBool",)) == "true"
     doc = _cli_json(request, monkeypatch, helm.binary)
     assert {tuple(r["path"]) for r in doc["values"]} == set(analysis.leaf_paths)
+
+
+def test_both_programs_report_the_same_typos_in_a_mentioned_section(tmp_path, capsys):
+    # N2: `with .Values.image` hid image.tagg in both programs.
+    import helm_valuetrace.cli as engine_cli
+
+    from valuetrace_tui import cli
+
+    chart = tmp_path / "c"
+    (chart / "templates").mkdir(parents=True)
+    (chart / "Chart.yaml").write_text("apiVersion: v2\nname: c\nversion: 1.0.0\n")
+    (chart / "values.yaml").write_text("image: {tag: v1}\nlabels: {}\n")
+    (chart / "templates" / "a.yaml").write_text(
+        "{{ with .Values.image }}a: {{ .tag }}{{ end }}\nb: {{ toYaml .Values.labels }}\n"
+    )
+    typo = ["--set", "image.tagg=v2,image.other=1,labels.team=x"]
+    assert engine_cli.main([str(chart), *typo, "--strict-unknown"]) == 2
+    engine = capsys.readouterr().err
+    assert cli.main([str(chart), *typo, "--report", "--fail-on", "warning", "--no-session"]) == 2
+    app = capsys.readouterr().out
+    assert "'image.tagg'" in engine and "did you mean 'image.tag'" in engine
+    assert "Unknown key: image.tagg" in app and "Did you mean 'image.tag'?" in app
+    for known in ("image.other", "labels.team"):
+        assert f"Unknown key '{known}'" not in engine and f"Unknown key: {known}" not in app

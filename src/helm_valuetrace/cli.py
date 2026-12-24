@@ -998,10 +998,10 @@ def _resolve_captured_values(
             ]
     if result.unknown and args.reference_values is None:
         # B6: a key a template names directly is used, whatever values.yaml lists.
-        from .analysis.templates import is_referenced, referenced_keys
+        from .analysis.templates import referenced_keys, still_unknown
 
-        referenced = referenced_keys(chart)
-        result.unknown = [u for u in result.unknown if not is_referenced(u.key, referenced)]
+        defaults = [((), default_values), *((s.path_prefix, s.values) for s in subcharts)]
+        result.unknown = still_unknown(result.unknown, referenced_keys(chart), defaults)
 
     from dataclasses import replace
 

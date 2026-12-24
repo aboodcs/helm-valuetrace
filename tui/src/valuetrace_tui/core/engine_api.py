@@ -50,8 +50,8 @@ try:  # pragma: no cover - exercised implicitly by every test
     )
     from helm_valuetrace.analysis.templates import (
         find_value_references,
-        is_referenced,
         referenced_keys,
+        still_unknown,
     )
     from helm_valuetrace.cli import _is_archive_path as is_chart_archive
     from helm_valuetrace.cli_errors import SafeArgumentParser
@@ -105,7 +105,7 @@ REQUIRED_FEATURES: tuple[tuple[str, str], ...] = (
     ("helm_valuetrace.parsers.chart_loader", "TgzChartLoader"),
     ("helm_valuetrace.cli", "_is_archive_path"),
     ("helm_valuetrace.analysis.templates", "referenced_keys"),
-    ("helm_valuetrace.analysis.templates", "is_referenced"),
+    ("helm_valuetrace.analysis.templates", "still_unknown"),
     ("helm_valuetrace.rendering.inputs", "chart_file"),
     ("helm_valuetrace.rendering.contracts", "UnsafeChartLink"),
     ("helm_valuetrace.values_args", "values_label"),

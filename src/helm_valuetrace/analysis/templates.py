@@ -17,11 +17,16 @@ LIMITATIONS:
 
 from __future__ import annotations
 
+import difflib
 import re
+from collections.abc import Iterable, Sequence
 from contextlib import closing
+from dataclasses import replace
 from pathlib import Path
+from typing import Any
 
 from helm_valuetrace.fileio import InputLimitError, iter_text_files
+from helm_valuetrace.models import PathKey, UnknownValue, path_text
 
 ROOT_VALUES_PATTERN = re.compile(r"\.Values(?![\w.])")
 VALUES_REF_PATTERN = re.compile(r"\.Values\.([a-zA-Z0-9_.[\]]+)")
@@ -37,7 +42,7 @@ LIMITATIONS: list[str] = [
 
 # The static scan of templates for .Values references. One scanner, with file and line:
 # find_value_reference_locations. find_value_references (files only), referenced_keys
-# and is_referenced are built on it, for the report, --template-analysis, unknown keys
+# and still_unknown are built on it, for the report, --template-analysis, unknown keys
 # and the terminal app.
 TEMPLATE_COMMENT_PATTERN = re.compile(r"{{-?\s*/\*.*?\*/\s*-?}}", re.DOTALL)
 TEMPLATE_ACTION_PATTERN = re.compile(r"{{-?(?P<body>.*?)-?}}", re.DOTALL)
@@ -111,6 +116,70 @@ def referenced_keys(chart_dir: Path) -> set[str]:
     return {key.rstrip(".") for key in found if key.strip(".")}
 
 
-def is_referenced(key: str, referenced: set[str]) -> bool:
-    """True when a template names *key*, or a section that contains it (B6)."""
-    return any(key == ref or key.startswith((ref + ".", ref + "[")) for ref in referenced)
+# How alike (difflib) two names must be for one to be a typo of the other.
+NEAR_MISS = 0.8
+
+
+def still_unknown(
+    unknown: Iterable[UnknownValue],
+    referenced: set[str],
+    defaults: Sequence[tuple[PathKey, Any]],
+) -> list[UnknownValue]:
+    """The unknown keys that the chart's templates do not explain (B6, N2).
+
+    A key is known when a template writes it, or a key below it. A template that only
+    mentions a section around it (``with .Values.image``) may read any key in there, so
+    the key is known too, unless it looks like a typo of a key that the chart defines in
+    the same place: ``image.tagg`` next to ``image.tag``.
+
+    ``defaults`` holds the chart's own values and those of its subcharts, each with the
+    path where it belongs. Both programs use this one function.
+    """
+    left = []
+    for item in unknown:
+        path = item.path if item.path is not None else tuple(item.key.split("."))
+        covered = _named_part(path, referenced)
+        if covered == 0:
+            left.append(item)
+        elif covered < len(path):
+            meant = _near_miss(path, covered, defaults)
+            if meant is not None:
+                left.append(replace(item, suggestion=path_text(meant), path=path))
+    return left
+
+
+def _named_part(path: PathKey, referenced: set[str]) -> int:
+    """How many parts of *path*, from its start, a template writes literally."""
+    key = path_text(path)
+    if key in referenced or any(ref.startswith((key + ".", key + "[")) for ref in referenced):
+        return len(path)
+    return next((n for n in range(len(path) - 1, 0, -1) if path_text(path[:n]) in referenced), 0)
+
+
+def _near_miss(
+    path: PathKey, covered: int, defaults: Sequence[tuple[PathKey, Any]]
+) -> PathKey | None:
+    """The key that the first undefined part of *path* is probably a typo of."""
+    for at in range(covered, len(path)):
+        siblings = _defined_names(path[:at], defaults)
+        name = str(path[at])
+        if name not in siblings:
+            close = difflib.get_close_matches(name, sorted(siblings), n=1, cutoff=NEAR_MISS)
+            return (*path[:at], close[0]) if close else None
+    return None
+
+
+def _defined_names(section: PathKey, defaults: Sequence[tuple[PathKey, Any]]) -> set[str]:
+    """The keys the chart itself defines directly in *section*."""
+    names: set[str] = set()
+    for prefix, values in defaults:
+        if section[: len(prefix)] != prefix:
+            if section == prefix[: len(section)]:
+                names.add(str(prefix[len(section)]))
+            continue
+        node = values
+        for part in section[len(prefix) :]:
+            node = node.get(part) if isinstance(node, dict) else None
+        if isinstance(node, dict):
+            names.update(str(key) for key in node)
+    return names
