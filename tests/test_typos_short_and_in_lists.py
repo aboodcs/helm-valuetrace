@@ -127,6 +127,6 @@ def test_a_name_the_schema_allows_is_not_reported(chart, capsys):
     (chart / "values.yaml").write_text(DEFAULTS.replace("mail: {}", "mail: {web: {port: 1}}"))
     values = {"mail": {"webx": {"port": 2}}}
     assert "did you mean 'mail.web'" in _unknown(chart, capsys, values)
-    schema = {"properties": {"mail": {"additionalProperties": {"type": "object"}}}}
+    schema = {"properties": {"mail": {"additionalProperties": {"properties": {"port": {}}}}}}
     (chart / "values.schema.json").write_text(json.dumps(schema))
     assert "nknown key" not in _unknown(chart, capsys, values)
