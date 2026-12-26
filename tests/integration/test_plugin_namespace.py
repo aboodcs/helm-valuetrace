@@ -1,4 +1,4 @@
-"""``helm valuetrace render-check CHART -n foo`` renders in ``foo`` (A6).
+"""``helm valuetrace tui CHART --usage -n foo`` renders in ``foo`` (A6).
 
 Helm takes ``-n/--namespace`` for itself and gives a plugin only ``HELM_NAMESPACE``.
 The plugin is installed from a copy of this checkout into temporary Helm folders, with
@@ -15,24 +15,12 @@ from pathlib import Path
 
 import pytest
 
-from helm_valuetrace.rendering.cli import build_render_parser
-
 from .test_packaging import _NEEDS_NETWORK, REPO_ROOT, clean_runtime_env
 
 TEMPLATE = (
     '{{ if ne .Release.Namespace "foo" }}{{ fail "wrong namespace" }}{{ end }}\n'
     'apiVersion: v1\nkind: ConfigMap\nmetadata: {name: c}\ndata: {x: "{{ .Values.x }}"}\n'
 )
-
-
-def test_plugin_default_is_helm_namespace_and_an_option_wins(monkeypatch):
-    monkeypatch.setenv("HELM_PLUGIN_DIR", "/plugin")
-    monkeypatch.setenv("HELM_NAMESPACE", "foo")
-    assert build_render_parser().parse_args(["c"]).namespace == "foo"
-    assert build_render_parser().parse_args(["c", "-n", "bar"]).namespace == "bar"
-    monkeypatch.delenv("HELM_PLUGIN_DIR")
-    # Outside a plugin, HELM_NAMESPACE from the user's shell is not used.
-    assert build_render_parser().parse_args(["c"]).namespace == "default"
 
 
 def _source_copy(target: Path) -> Path:
@@ -100,7 +88,7 @@ def test_namespace_reaches_helm_through_the_installed_plugin(tmp_path, variable)
 
     def check(*options: str) -> str:
         done = subprocess.run(
-            [helm, "valuetrace", "render-check", str(chart), *options],
+            [helm, "valuetrace", "tui", str(chart), "--usage", "--no-session", *options],
             capture_output=True,
             text=True,
             env=env,
@@ -109,6 +97,6 @@ def test_namespace_reaches_helm_through_the_installed_plugin(tmp_path, variable)
         )
         return done.stdout + done.stderr
 
-    assert "Samples completed: 3/3" in check("-n", "foo")
-    assert "Samples completed: 3/3" in check("--namespace", "foo")
-    assert "Samples completed: 0/3" in check()  # default namespace: the chart refuses it
+    assert "1 values: 1 used" in check("-n", "foo")
+    assert "1 values: 1 used" in check("--namespace", "foo")
+    assert "Cannot map values" in check()  # default namespace: the chart refuses it

@@ -246,6 +246,7 @@ class Analysis:
     subcharts_enabled: list[Any]
     denied: list[Any]
     declared_dependencies: list[dict[str, Any]] = field(default_factory=list)
+    base_patterns: list[str] | None = None  # patterns without what this setup's values add
     # (file, line, key) of integers Helm does not keep exactly (above 2**53)
     rounded_numbers: list[tuple[str, int, str]] = field(default_factory=list)
     # Keeps unpacked charts/*.tgz files readable; removed when this object goes away.
@@ -640,7 +641,7 @@ def _run(request: AnalysisRequest, redaction: RedactionPolicy, helm: HelmInfo) -
     except eng.ValueTraceError:
         pass
 
-    patterns = build_patterns(redaction)
+    patterns = base_patterns = build_patterns(redaction)
     if patterns is not None:
         # env-style entries: ``value`` is secret when the entry's ``name`` is.
         patterns = eng.with_context(patterns, result)
@@ -655,5 +656,6 @@ def _run(request: AnalysisRequest, redaction: RedactionPolicy, helm: HelmInfo) -
         subcharts_enabled=subcharts_enabled,
         denied=denied,
         declared_dependencies=declared,
+        base_patterns=base_patterns,
         unpacked=unpacked,
     )

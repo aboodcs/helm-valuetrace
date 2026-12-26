@@ -13,7 +13,6 @@ from __future__ import annotations
 
 import json
 import os
-import shutil
 import socket
 import subprocess
 import sys
@@ -137,21 +136,12 @@ class TestPackagingArtifacts(unittest.TestCase):
                 self.assertIsNotNone(member, relative)
                 self.assertEqual(member.read(), path.read_bytes(), relative)
 
-    def test_example_fixture_and_guides_in_wheel(self) -> None:
+    def test_the_wheel_holds_only_the_two_programs(self) -> None:
         with zipfile.ZipFile(self.whl_path) as wheel:
-            prefix = f"helm_valuetrace-{__version__}.data/data/share/helm-valuetrace/"
-            for path in sorted((REPO_ROOT / "examples/investigation").rglob("*")):
-                if path.is_file():
-                    relative = path.relative_to(REPO_ROOT).as_posix()
-                    self.assertEqual(wheel.read(prefix + relative), path.read_bytes())
-            for guide in ("commands.md", "render-check.md"):
-                self.assertEqual(
-                    wheel.read(prefix + "docs/" + guide),
-                    (REPO_ROOT / "docs" / guide).read_bytes(),
-                )
-            # D5: the old pilot kit (never released) is not installed any more.
-            names = wheel.namelist()
-            self.assertFalse([n for n in names if "/docs/pilot" in n], names)
+            top = {name.split("/")[0] for name in wheel.namelist()}
+        self.assertEqual(
+            top, {"helm_valuetrace", "valuetrace_tui", f"helm_valuetrace-{__version__}.dist-info"}
+        )
 
     def test_sdist_preserves_test_inputs_and_executable_installers(self) -> None:
         with tarfile.open(self.sdist_path) as sdist:
@@ -324,38 +314,17 @@ class TestPackagingArtifacts(unittest.TestCase):
             report = ["vt", str(demo), "-f", str(demo / "prod.yaml"), "--report", "--no-session"]
             self.assertIn("image.tag", self.run_app(venv_dir, report, tmpdir))
 
-            installed_example = venv_dir / "share/helm-valuetrace/examples/investigation"
-            self.assertTrue((installed_example / "chart/Chart.yaml").is_file())
             trace = subprocess.run(
-                [
-                    str(cli_bin),
-                    "./chart",
-                    "-f",
-                    "before.yaml",
-                    "--output",
-                    "json",
-                ],
+                [str(cli_bin), str(demo), "-f", str(demo / "prod.yaml"), "--output", "json"],
                 capture_output=True,
                 text=True,
                 check=False,
                 timeout=30,
                 env=clean_runtime_env(),
-                cwd=installed_example,
+                cwd=tmpdir,
             )
             self.assertEqual(trace.returncode, 0, trace.stderr)
             self.assertIn("values", json.loads(trace.stdout))
-            if shutil.which("helm"):
-                render = subprocess.run(
-                    [str(cli_bin), "render-check", "./chart", "-f", "before.yaml", "-o", "json"],
-                    capture_output=True,
-                    text=True,
-                    check=False,
-                    timeout=60,
-                    env=clean_runtime_env(),
-                    cwd=installed_example,
-                )
-                self.assertEqual(render.returncode, 0, render.stderr)
-                self.assertIn("NO_DIFFERENCES_OBSERVED", render.stdout)
 
     @_NEEDS_NETWORK
     def test_clean_sdist_installation(self) -> None:
@@ -481,34 +450,11 @@ class TestPackagingArtifacts(unittest.TestCase):
                 env=env,
             )
             self.assertEqual(p_trace.returncode, 0)
-            import json
-
             doc = json.loads(p_trace.stdout)
             self.assertIn("values", doc)
             keys = {r["key"] for r in doc["values"]}
             self.assertIn("replicaCount", keys)
 
-            packaged_example = extracted / "examples/investigation"
-            rendered = subprocess.run(
-                [
-                    "helm",
-                    "valuetrace",
-                    "render-check",
-                    "./chart",
-                    "-f",
-                    "before.yaml",
-                    "-o",
-                    "json",
-                ],
-                capture_output=True,
-                text=True,
-                check=False,
-                timeout=60,
-                env=env,
-                cwd=packaged_example,
-            )
-            self.assertEqual(rendered.returncode, 0, rendered.stderr)
-            self.assertIn("NO_DIFFERENCES_OBSERVED", rendered.stdout)
             uninstall = subprocess.run(
                 ["helm", "plugin", "uninstall", "valuetrace"],
                 capture_output=True,

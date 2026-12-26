@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from .rendering.contracts import RenderFailure
+from .snapshot import SnapshotError
 
 MAX_IGNORE_BYTES = 65536
 _MAX_RULES = 1024
@@ -43,11 +43,11 @@ def _compile(pattern):
             def character():
                 nonlocal i
                 if i >= len(pattern) or pattern[i] in "-]":
-                    raise RenderFailure("INVALID_HELMIGNORE_PATTERN")
+                    raise SnapshotError("INVALID_HELMIGNORE_PATTERN")
                 if pattern[i] == "\\":
                     i += 1
                 if i >= len(pattern):
-                    raise RenderFailure("INVALID_HELMIGNORE_PATTERN")
+                    raise SnapshotError("INVALID_HELMIGNORE_PATTERN")
                 value = ord(pattern[i])
                 i += 1
                 return value
@@ -65,7 +65,7 @@ def _compile(pattern):
         else:
             if c == "\\":
                 if i == len(pattern):
-                    raise RenderFailure("INVALID_HELMIGNORE_PATTERN")
+                    raise SnapshotError("INVALID_HELMIGNORE_PATTERN")
                 c = pattern[i]
                 i += 1
             tokens.append(("literal", c.encode("utf-8")))
@@ -90,17 +90,17 @@ class DirectoryRules:
         try:
             text = (data or b"").decode("utf-8-sig")
         except UnicodeError:
-            raise RenderFailure("UNSUPPORTED_HELMIGNORE_ENCODING") from None
+            raise SnapshotError("UNSUPPORTED_HELMIGNORE_ENCODING") from None
         if len(data or b"") > MAX_IGNORE_BYTES:
-            raise RenderFailure("HELMIGNORE_LIMIT")
+            raise SnapshotError("HELMIGNORE_LIMIT")
         for line in [*text.split("\n"), "templates/.?*"]:
             pattern = line.strip(_SPACE)
             if not pattern or pattern.startswith("#"):
                 continue
             if len(self.rules) >= _MAX_RULES or len(pattern) > _MAX_PATTERN:
-                raise RenderFailure("HELMIGNORE_LIMIT")
+                raise SnapshotError("HELMIGNORE_LIMIT")
             if "**" in pattern:
-                raise RenderFailure("INVALID_HELMIGNORE_PATTERN")
+                raise SnapshotError("INVALID_HELMIGNORE_PATTERN")
             _compile(pattern)  # Validate before Helm's prefix/suffix processing.
             negate = pattern.startswith("!")
             if negate:
@@ -110,26 +110,26 @@ class DirectoryRules:
                 pattern = pattern[:-1]
             if pattern.startswith("//"):
                 # Helm3's mutable root-prefix closure differs from Helm4 here.
-                raise RenderFailure("UNSUPPORTED_HELMIGNORE_PATTERN")
+                raise SnapshotError("UNSUPPORTED_HELMIGNORE_PATTERN")
             anchored = pattern.startswith("/")
             if anchored:
                 pattern = pattern[1:]
             try:
                 chunks = _compile(pattern)
-            except RenderFailure:
-                raise RenderFailure("UNSUPPORTED_HELMIGNORE_PATTERN") from None
+            except SnapshotError:
+                raise SnapshotError("UNSUPPORTED_HELMIGNORE_PATTERN") from None
             self.rules.append(_Rule(chunks, not anchored and "/" not in pattern, directory, negate))
 
     def _charge(self, amount=1):
         self.work += amount
         if self.work > _MAX_WORK:
-            raise RenderFailure("HELMIGNORE_MATCH_LIMIT")
+            raise SnapshotError("HELMIGNORE_MATCH_LIMIT")
 
     def _match(self, chunks, name):
         try:
             raw = name.encode("utf-8")
         except UnicodeError:
-            raise RenderFailure("UNSUPPORTED_HELMIGNORE_ENCODING") from None
+            raise SnapshotError("UNSUPPORTED_HELMIGNORE_ENCODING") from None
         self._charge(len(raw) + 1)  # Include UTF-8/rune preparation in the work bound.
         runes, offset = {}, 0
         for char in name:

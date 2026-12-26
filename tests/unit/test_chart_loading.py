@@ -10,11 +10,10 @@ import pytest
 import yaml
 
 from helm_valuetrace.cli import main
-from helm_valuetrace.impact import Classification, ImpactEngine, ImpactRequest
-from helm_valuetrace.rendering import ExecutionLimits, RenderRequest
-from helm_valuetrace.rendering.inputs import capture_inputs
+from helm_valuetrace.snapshot import InputSnapshot, SnapshotLimits, capture_inputs
 
-from .test_impact import HELM, MAJOR, REAL_HELM
+HELM = shutil.which("helm")
+REAL_HELM = pytest.mark.skipif(HELM is None, reason="installed Helm required")
 
 
 def chart(tmp_path, *, dependency=False, ignore="values.yaml\n", stem="worker"):
@@ -94,39 +93,6 @@ def flat(v, prefix=()):
 
 
 @REAL_HELM
-@pytest.mark.parametrize("dependency", [False, True])
-def test_ignored_defaults_two_changes_not_singleton_verified(tmp_path, dependency):
-    root = chart(
-        tmp_path,
-        dependency=dependency,
-        ignore="charts/worker/values.yaml\n" if dependency else "values.yaml\n",
-    )
-    after = overlay(
-        tmp_path,
-        {"worker": {"first": "phantom"}, "second": "new"}
-        if dependency
-        else {"first": "phantom", "second": "new"},
-    )
-    expected_before = helm_values(root, tmp_path / "before")
-    expected_after = helm_values(root, tmp_path / "after", (after,))
-    result = ImpactEngine().analyze(
-        ImpactRequest(
-            RenderRequest(root, helm_executable=HELM),
-            MAJOR,
-            after_values=(after,),
-            samples=2,
-            local_dependencies=dependency,
-        )
-    )
-    assert result.complete
-    assert json.loads(result.before_values_json) == expected_before
-    assert json.loads(result.after_values_json) == expected_after
-    assert len(result.graph.values) == 2
-    assert result.classification == Classification.ASSOCIATED
-    assert not any(e.kind.value == "VALUE_IMPACT_VERIFIED" for e in result.graph.edges)
-
-
-@REAL_HELM
 @pytest.mark.parametrize(
     "ignore",
     ["values.yaml\n", "/values.yaml\n", "value?.yaml\n", "[v]alues.yaml\n", "!*\nvalues.yaml\n"],
@@ -155,23 +121,6 @@ def test_explicit_ignored_file_keeps_file_provenance_and_precedence(tmp_path, ca
 
 
 @REAL_HELM
-def test_real_single_change_remains_verified_with_accurate_before(tmp_path):
-    root = chart(tmp_path)
-    after = overlay(tmp_path, {"second": "changed"})
-    result = ImpactEngine().analyze(
-        ImpactRequest(
-            RenderRequest(root, helm_executable=HELM),
-            MAJOR,
-            after_values=(after,),
-            samples=2,
-        )
-    )
-    assert result.complete and result.classification == Classification.VERIFIED
-    assert json.loads(result.before_values_json) == helm_values(root, tmp_path / "oracle")
-    assert len(result.graph.values) == 1
-
-
-@REAL_HELM
 def test_archive_does_not_apply_directory_ignore_rules(tmp_path, capsys):
     root = chart(tmp_path)
     expected = helm_values(root, tmp_path / "oracle", archive=True)
@@ -189,8 +138,6 @@ def test_ignored_large_file_is_not_opened_or_charged(tmp_path, monkeypatch):
     private.mkdir()
     with (private / "large").open("wb") as f:
         f.truncate(64 * 1024 * 1024)
-    from helm_valuetrace.rendering.inputs import InputSnapshot
-
     real = InputSnapshot.read
     opened = []
 
@@ -199,7 +146,7 @@ def test_ignored_large_file_is_not_opened_or_charged(tmp_path, monkeypatch):
         return real(self, fd)
 
     monkeypatch.setattr(InputSnapshot, "read", track)
-    with capture_inputs(root, ((),), ExecutionLimits(max_input_bytes=4096)) as inputs:
+    with capture_inputs(root, limits=SnapshotLimits(max_input_bytes=4096)) as inputs:
         assert not (inputs.chart / "private").exists()
     assert not any("/private/" in p for p in opened)
 
@@ -210,43 +157,23 @@ def test_child_ignore_file_is_not_reapplied_during_parent_load(tmp_path, capsys,
     root = chart(tmp_path, dependency=True, ignore="")
     (root / "charts/worker/.helmignore").write_text(child_rule)
     expected = helm_values(root, tmp_path / "oracle")
-    assert main([str(root), "--local-dependencies", "--no-redact", "-o", "json"]) == 0
+    assert main([str(root), "--no-redact", "-o", "json"]) == 0
     rows = json.loads(capsys.readouterr().out)["values"]
     assert {tuple(r["path"]): r["value"] for r in rows} == flat(expected)
 
 
 @REAL_HELM
-def test_hidden_dependency_scope_omitted_but_parent_prov_bytes_preserved(tmp_path):
+def test_hidden_dependency_scope_is_left_out_as_in_helm(tmp_path, capsys):
     root = chart(tmp_path, ignore=None)
     child = root / "charts/_shadow"
     child.mkdir(parents=True)
     (child / "Chart.yaml").write_text("apiVersion: v2\nname: _shadow\nversion: 1.0.0\n")
     (child / "values.yaml").write_text("ghost: phantom\n")
-    (child / "proof.prov").write_text("visible-to-parent")
     (root / "values.yaml").write_text("_shadow: {}\nsecond: old\n")
-    (root / "templates/config.yaml").write_text(
-        "apiVersion: v1\nkind: ConfigMap\nmetadata: {name: parent}\ndata:\n"
-        '  first: {{ .Values._shadow.ghost | default "missing" | quote }}\n'
-        "  second: {{ .Values.second | quote }}\n"
-        '  proof: {{ .Files.Get "charts/_shadow/proof.prov" | quote }}\n'
-    )
-    after = overlay(tmp_path, {"_shadow": {"ghost": "phantom"}, "second": "new"})
-    result = ImpactEngine().analyze(
-        ImpactRequest(
-            RenderRequest(root, helm_executable=HELM),
-            MAJOR,
-            after_values=(after,),
-            samples=2,
-            local_dependencies=True,
-        )
-    )
-    assert result.complete and result.classification == Classification.ASSOCIATED
-    assert len(result.graph.values) == 2
-    assert json.loads(result.before_values_json) == helm_values(root, tmp_path / "before")
-    assert json.loads(result.after_values_json) == helm_values(root, tmp_path / "after", (after,))
-    for observation in result.observations:
-        body = json.loads(observation.resources[0].manifest_json)
-        assert body["data"]["proof"] == "visible-to-parent"
+    expected = helm_values(root, tmp_path / "oracle")
+    assert main([str(root), "--no-redact", "-o", "json"]) == 0
+    rows = json.loads(capsys.readouterr().out)["values"]
+    assert {tuple(r["path"]): r["value"] for r in rows} == flat(expected)
 
 
 @REAL_HELM
@@ -262,30 +189,6 @@ def test_explicit_multidocument_and_cli_remain_independent_of_ignored_defaults(t
 
 
 @REAL_HELM
-def test_ignored_templates_do_not_manufacture_an_effect(tmp_path):
-    root = chart(tmp_path, ignore="templates/\n")
-    after = overlay(tmp_path, {"second": "new"})
-    for files in ((), ("-f", str(after))):
-        h = subprocess.run(
-            [HELM, "template", "test", str(root), *files],
-            check=True,
-            capture_output=True,
-            timeout=10,
-        )
-        assert not h.stdout.strip()
-    result = ImpactEngine().analyze(
-        ImpactRequest(
-            RenderRequest(root, helm_executable=HELM),
-            MAJOR,
-            after_values=(after,),
-            samples=2,
-        )
-    )
-    assert result.complete and not result.manifest_difference_observed
-    assert result.classification == Classification.ASSOCIATED
-
-
-@REAL_HELM
 @pytest.mark.parametrize("rule", ["**\n", "[broken\n"])
 def test_invalid_ignore_is_explicit_and_content_free(tmp_path, capsys, rule):
     root = chart(tmp_path, ignore=rule)
@@ -294,8 +197,6 @@ def test_invalid_ignore_is_explicit_and_content_free(tmp_path, capsys, rule):
     assert main([str(root), "-o", "json"]) == 3
     captured = capsys.readouterr()
     assert "INVALID_HELMIGNORE_PATTERN" in captured.err and not captured.out
-    result = ImpactEngine().analyze(ImpactRequest(RenderRequest(root), MAJOR, samples=2))
-    assert not result.complete and not result.observations and not result.graph.values
 
 
 @REAL_HELM

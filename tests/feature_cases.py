@@ -6,29 +6,9 @@ it. A new option without a row here fails the build.
 
 from __future__ import annotations
 
-import os
-import re
-import shutil
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path
-
-ROOT = Path(__file__).resolve().parents[1]
-# Accepted on the command line but answered with "put it in a file and use -f".
-REFUSED = {("render-check", "--set-file")} | {
-    ("whynot", f"--{kind}") for kind in ("set", "set-string", "set-json", "set-literal", "set-file")
-}
-RULE = "SERVICE_SELECTOR_NO_RENDERED_DEPLOYMENT_MATCH"
-
-# Fails the rendering unless Helm was started with the values the gate asks for.
-GATE = """\
-{{- $seen := dict "release" .Release.Name "namespace" .Release.Namespace
-  "kube" .Capabilities.KubeVersion.Version "upgrade" (toString .Release.IsUpgrade)
-  "api" (toString (.Capabilities.APIVersions.Has "example.test/v1")) }}
-{{- range $name, $wanted := .Values.gate }}
-{{- if ne (get $seen $name) $wanted }}{{ fail "gate" }}{{ end }}
-{{- end }}
-"""
 
 
 @dataclass(frozen=True)
@@ -42,22 +22,6 @@ class Case:
     shows: str = ""
     without: str | None = None
     without_code: int = 0
-    creates: str = ""
-
-
-def helm() -> tuple[str, str, str]:
-    """Return the Helm program, its major version and its exact version."""
-    binary = os.environ.get("HELM_BIN") or shutil.which("helm") or ""
-    if not binary:
-        return "", "4", ""
-    version = subprocess.run(
-        [binary, "version", "--template", "{{.Version}}"],
-        capture_output=True,
-        text=True,
-        timeout=20,
-        check=True,
-    ).stdout.strip()
-    return binary, re.match(r"v?(\d+)", version)[1], version
 
 
 def write(folder: Path) -> None:
@@ -79,24 +43,23 @@ def write(folder: Path) -> None:
         "two-documents.yaml": "port: 1\n---\nport: 2\n",
         "reference.yaml": "port: 1\nname: x\npassword: x\nunused: 1\nrequired: here\n",
         "text.txt": "FROM-FILE",
-        "gates/release.yaml": "gate: {release: shop}\n",
-        "gates/namespace.yaml": "gate: {namespace: team-a}\n",
-        "gates/kube.yaml": "gate: {kube: v1.31.0}\n",
-        "gates/upgrade.yaml": 'gate: {upgrade: "true"}\n',
-        "gates/api.yaml": 'gate: {api: "true"}\n',
     }
     for name, text in files.items():
         path = folder / name
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text)
-    for name in ("before", "after-release", "after-selector"):
-        shutil.copy(ROOT / f"examples/investigation/{name}.yaml", folder)
-    shutil.copytree(ROOT / "examples/investigation/chart", folder / "web")
-    (folder / "web/templates/gate.yaml").write_text(GATE)
-    shutil.copytree(folder / "web", folder / "parent")
-    with (folder / "parent/Chart.yaml").open("a") as chart:
-        chart.write("dependencies:\n  - {name: child, version: 1.0.0}\n")
-    shutil.copytree(folder / "app/charts/child", folder / "parent/charts/child")
+    # Two commits, for history: the first one has another port.
+    (folder / "port.yaml").write_text("port: 8080\n")
+    commit(folder, "First")
+    (folder / "port.yaml").write_text(files["port.yaml"])
+    commit(folder, "Second")
+
+
+def commit(folder: Path, subject: str) -> None:
+    git = ["git", "-C", str(folder), "-c", "user.name=Sam", "-c", "user.email=sam@example.test"]
+    git += ["-c", "commit.gpgSign=false", "-c", "init.defaultBranch=main"]
+    for words in (["init", "-q"], ["add", "-A"], ["commit", "-qm", subject]):
+        subprocess.run([*git, *words], check=True, capture_output=True, timeout=30)
 
 
 def _trace() -> list[Case]:
@@ -145,7 +108,6 @@ def _trace() -> list[Case]:
         row("--path", "app --path port", r"\A(?!.*unused)"),
         row("--template-analysis", "app --template-analysis", "(?i)template"),
         row("--experimental-subcharts", "app --experimental-subcharts", "Subcharts found"),
-        row("--local-dependencies", "app --local-dependencies", "Validated local dependency scope"),
         row(
             "--helm-major-version",
             "app -f two-documents.yaml --helm-major-version 4",
@@ -248,147 +210,54 @@ def _diff() -> list[Case]:
     return rows
 
 
-def _rendering(command: str) -> list[Case]:
-    """Options that control how Helm is started, the same on every rendering command."""
-    tail = {
-        "render-check": "",
-        "impact": "--helm-major-version {major}",
-        "diagnose": "--helm-major-version {major}",
-        "whynot": "--expect-kind Ingress --helm-major-version {major}",
-        "autopsy": f"--rule {RULE} --helm-major-version {{major}}",
-    }[command]
+def _history() -> list[Case]:
+    base = "port app -f port.yaml"
 
-    def run(gate: str = "") -> str:
-        file = f"gates/{gate}.yaml" if gate else "before.yaml"
-        if command in ("render-check", "whynot"):
-            return f"web -f {file} {tail}"
-        return f"web --before-values {file} --after-values {file} " + (
-            f"--after-values after-release.yaml {tail}"
-        )
+    def row(option: str, args: str, shows: str, without: str = base, **more) -> Case:
+        return Case("history", option, args, 0, shows, without, **more)
 
-    good = run()
-    rows = [Case(command, "chart", good)]
-    for option, value, gate in (
-        ("--release-name", "shop", "release"),
-        ("--namespace", "team-a", "namespace"),
-        ("--kube-version", "1.31.0", "kube"),
-        ("--api-versions", "example.test/v1", "api"),
-        ("--is-upgrade", "", "upgrade"),
-    ):
-        rows.append(Case(command, option, f"{run(gate)} {option} {value}", 0, "", run(gate), 3))
-    for option, value in (
-        ("--helm-executable", "./no-such-helm"),
-        ("--helm-version", "v9.9.9"),
-        ("--timeout", "0.001"),
-        ("--max-output-bytes", "20"),
-    ):
-        rows.append(Case(command, option, f"{good} {option} {value}", 3, "", good))
-    rows.append(Case(command, "--output", f"{good} -o json", 0, r"\A\s*\{", good))
-    advice = "helm-valuetrace impact" if command == "diagnose" else "Use --samples"
-    rows.append(Case(command, "--samples", f"{good} --samples 99", 3, advice, good))
-    return rows
+    return [
+        row("words", base, "8080 -> 8081", "size app -f port.yaml", without_code=1),
+        row("--values", base, "8080 -> 8081", "port app"),
+        row("--set", f"{base} --set port=9", r"Now: 9  \(--set\[1\]\)"),
+        row("--set-string", f"{base} --set-string port=9", 'Now: "9"'),
+        row("--set-json", f"{base} --set-json port=[1]", r"Now: \[1\]"),
+        row("--set-file", f"{base} --set-file port=text.txt", "FROM-FILE"),
+        row("--set-literal", f"{base} --set-literal port=a,b", "a,b"),
+        row("--limit", f"{base} --limit 1", "There are older changes"),
+        row(
+            "--helm-major-version",
+            "port app -f two-documents.yaml --helm-major-version 4",
+            "Now: 2",
+            "port app -f two-documents.yaml --helm-major-version 3",
+        ),
+        row("--output", f"{base} -o json", r'"reason": "port.yaml:1 was changed"'),
+        row(
+            "--wide",
+            f"name app --set name={'w' * 80} --wide",
+            "w{80}",
+            f"name app --set name={'w' * 80}",
+        ),
+        row("--redact-path", f"{base} --redact-path port", "<redacted> -> <redacted>"),
+        row("--redact-pattern", f"{base} --redact-pattern po*", "<redacted> -> <redacted>"),
+        row("--no-redact", "password app --no-redact", "CANARY-1", "password app"),
+        row("--version", "--version", r"\d+\.\d+\.\d+"),
+    ]
 
 
 def all_cases() -> list[Case]:
-    rows = [*_trace(), *_diff()]
-    for command in ("render-check", "impact", "diagnose", "whynot", "autopsy"):
-        rows += _rendering(command)
-    release = "web --before-values before.yaml --after-values after-release.yaml"
-    for command in ("impact", "diagnose"):
-        tail = "--helm-major-version {major}"
-        quiet = f"web --before-values before.yaml --after-values before.yaml {tail}"
-        loud = f"{release} {tail}"
-        shows = "Values: 4; " if command == "impact" else "findings: 1"
-        rows += [
-            Case(command, "--before-values", loud, 0, shows, quiet),
-            Case(command, "--after-values", loud, 0, shows, quiet),
-            Case(command, "--helm-major-version", loud, 0, "", f"{release} {tail}0", 1),
-            Case(
-                command,
-                "--local-dependencies",
-                f"{loud} --local-dependencies".replace("web ", "parent "),
-                0,
-                shows,
-                loud.replace("web ", "parent "),
-                3,
-            ),
-        ]
-    goal = "web -f before.yaml --expect-kind Ingress --helm-major-version {major}"
-    # whynot lists the --set options but works from files only: it must say so.
-    rows += [
-        Case("whynot", f"--{kind}", f"{goal} --{kind} useSecret=true", 3, "pass it with -f", goal)
-        for kind in ("set", "set-string", "set-json", "set-literal", "set-file")
-    ]
-    rows += [
-        Case("whynot", "--values", goal),
-        Case("whynot", "--helm-major-version", goal, 0, "", f"{goal}0", 1),
-        Case("whynot", "--expect-kind", goal, 0, "", goal.replace("Ingress", "Job"), 2),
-        Case("whynot", "--expect-name", f"{goal} --expect-name other", 2, "", goal),
-        Case("whynot", "--candidate", f"{goal} --candidate useSecret", 2, "", goal),
-        Case(
-            "whynot",
-            "--max-candidates",
-            f"{goal} --max-candidates 1",
-            2,
-            "exhausted: true",
-            goal,
-        ),
-        Case("whynot", "--max-renders", f"{goal} --max-renders 1", 3, "", goal),
-        Case("whynot", "--total-timeout", f"{goal} --total-timeout 0.01", 3, "", goal),
-        Case("whynot", "--export-witnesses", f"{goal} --export-witnesses w", creates="w"),
-    ]
-    check = "web -f before.yaml"
-    rows += [
-        Case("render-check", "--values", "web -f gates/release.yaml", 3, "", check),
-        Case("render-check", "--set", f"{check} --set gate.release=no", 3, "", check),
-        Case("render-check", "--set-string", f"{check} --set-string gate.release=1", 3, "", check),
-        Case(
-            "render-check", "--set-json", f'{check} --set-json gate={{"release":"x"}}', 3, "", check
-        ),
-        Case(
-            "render-check", "--set-literal", f"{check} --set-literal gate.release=a,b", 3, "", check
-        ),
-        Case(
-            "render-check",
-            "--set-file",
-            f"{check} --set-file image=text.txt",
-            3,
-            "--set-file is not",
-            check,
-        ),
-    ]
-    reduce = f"{release} --rule {RULE} --helm-major-version {{major}}"
-    other_rule = reduce.replace(RULE, "ENV_CONFIG_CHANGE_WITHOUT_POD_TEMPLATE_UPDATE")
-    rows += [
-        Case("autopsy", "--before-values", reduce),
-        Case("autopsy", "--after-values", reduce),
-        Case("autopsy", "--helm-major-version", reduce, 0, "", f"{reduce}0", 1),
-        Case("autopsy", "--rule", reduce, 0, "MINIM", other_rule),
-        Case("autopsy", "--max-changes", f"{reduce} --max-changes 1", 3, "", reduce),
-        Case("autopsy", "--max-evaluations", f"{reduce} --max-evaluations 1", 3, "", reduce),
-        Case("autopsy", "--max-renders", f"{reduce} --max-renders 1", 3, "", reduce),
-        Case("autopsy", "--total-timeout", f"{reduce} --total-timeout 0.01", 3, "", reduce),
-        Case("autopsy", "--export-reduction", f"{reduce} --export-reduction r", creates="r"),
-    ]
-    return rows
+    return [*_trace(), *_diff(), *_history()]
 
 
 def parsers() -> dict:
     """Every argument parser of the engine, by command name."""
     from helm_valuetrace import cli, diff_cli
-    from helm_valuetrace.autopsy.cli import build_autopsy_parser
-    from helm_valuetrace.impact.cli import build_impact_parser
-    from helm_valuetrace.rendering.cli import build_render_parser
-    from helm_valuetrace.whynot.cli import build_whynot_parser
+    from helm_valuetrace.history import cli as history_cli
 
     return {
         "trace": cli.build_parser(),
         "diff": diff_cli.build_parser(),
-        "render-check": build_render_parser(),
-        "impact": build_impact_parser("impact"),
-        "diagnose": build_impact_parser("diagnose"),
-        "whynot": build_whynot_parser(),
-        "autopsy": build_autopsy_parser(),
+        "history": history_cli.build_parser(),
     }
 
 

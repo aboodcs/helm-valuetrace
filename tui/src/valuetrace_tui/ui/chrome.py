@@ -48,13 +48,14 @@ class Header(Static):
             out.append(_plural(warnings, "warning"), style=WARN)
         if not (errors or warnings):
             out.append("no problems", style=OK)
-        version = f"Helm {a.helm.version}" if a.helm.version else "Helm version unknown"
+        short = (a.helm.version or "").partition("+")[0]  # without the build's own mark
+        version = f"Helm {short}" if short else "Helm version unknown"
         out.append(f"   {safe(version)}", style=DIM)
         self.update(out)
 
 
 class Tabs(Static):
-    """The five views; the open one is marked."""
+    """The six views; the open one is marked."""
 
     def show(self, current: str) -> None:
         out = Text(" ", no_wrap=True, overflow="ellipsis")
@@ -123,11 +124,12 @@ class CommandBar(ModalScreen["str | None"]):
                 if not word or any(n.startswith(word) for n in names):
                     rows.append((Text.assemble((shown.ljust(16), KEYCAP), (about, DIM)), bare))
         wanted = rest.strip() if word in keymap.ALIASES else query
+        opens = "history" if keymap.ALIASES.get(word) == "history" else "value"
         if wanted:
             for path in search_paths(self.analysis, wanted, limit=12):
                 label = Text.assemble((safe(path_text(path)), KEY), "  ")
                 label.append(self.analysis.preview(path, 40), style=DIM)
-                rows.append((label, f"history {path_text(path)}"))
+                rows.append((label, f"{opens} {path_text(path)}"))
         box = self.query_one("#cmd-list", OptionList)
         box.clear_options()
         self._actions = [action for _, action in rows]
@@ -173,13 +175,14 @@ class CommandBar(ModalScreen["str | None"]):
 
 TOUR = (
     "Left: every value. Right: the files and lines that set it.",
-    "1 to 5 switch views, / filters, Enter opens the file at that line.",
+    "1 to 6 switch views, / filters, Enter opens the file at that line.",
+    "h shows which Git commits changed the selected value.",
     "Your files are never changed. Press any key to start.",
 )
 
 
 class TourScreen(ModalScreen[None]):
-    """Shown once, on the first run: three short lines."""
+    """Shown once, on the first run: four short lines."""
 
     def compose(self) -> ComposeResult:
         with Vertical(id="tour"):

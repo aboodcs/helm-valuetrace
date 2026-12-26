@@ -220,8 +220,8 @@ _EXTRA_FLAGS: contextvars.ContextVar[tuple[str, ...]] = contextvars.ContextVar(
 class RenderContext:
     """What Helm is told about the release and cluster when values are rendered (B15).
 
-    The defaults leave Helm's own defaults alone. Values are checked like the engine's
-    render commands check them and passed as ``--flag=value``, so none can become a flag.
+    The defaults leave Helm's own defaults alone. Values are checked in ``cli.py`` and
+    passed as ``--flag=value``, so none can become a flag.
     """
 
     release_name: str = "vt-probe"

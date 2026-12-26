@@ -57,28 +57,19 @@ def test_missing_engine_gives_install_instructions(monkeypatch, capsys):
     monkeypatch.setattr(engine_api, "ENGINE_IMPORT_ERROR", "ImportError: nope")
     assert cli.main([]) == 1
     err = capsys.readouterr().err
-    assert "0.3.0 pre-release" in err and "  pip install helm-valuetrace\n" in err
+    assert "one package" in err
+    assert "  pip install --upgrade --force-reinstall helm-valuetrace\n" in err
     assert "  pip install -e ." in err  # the steps for a checkout stay
 
 
-def test_incompatible_engine_version_is_rejected(monkeypatch):
-    monkeypatch.setattr(engine_api.helm_valuetrace, "__version__", "0.3.1")
-    status = engine_api.check_engine()
-    assert not status.ok and "supports 0.3.0 pre-releases" in status.message
-    monkeypatch.setattr(engine_api.helm_valuetrace, "__version__", "0.1.9")
-    assert not engine_api.check_engine().ok
-    monkeypatch.setattr(engine_api.helm_valuetrace, "__version__", "0.3.0")
-    assert not engine_api.check_engine().ok  # final 0.3.0 needs a deliberate bump
-
-
-def test_engine_prereleases_of_this_repo_are_accepted(monkeypatch):
-    for version in ("0.3.0rc6.dev15", "0.3.0rc1", "0.3.0a2", "0.3.0.dev3"):
+def test_an_engine_of_another_version_is_rejected(monkeypatch):
+    # Both programs are one package, so another version means that two installations are mixed.
+    assert engine_api.check_engine().ok
+    for version in ("0.2.0", "0.3.0rc8", "9.9.9"):
         monkeypatch.setattr(engine_api.helm_valuetrace, "__version__", version)
-        assert engine_api.check_engine().ok, version
-    # 0.2.x lacks functions the TUI now needs; it used to be listed as supported.
-    for version in ("0.3.1rc1", "0.4.0.dev1", "0.3.0rc1x", "0.2.0", "0.2.9"):
-        monkeypatch.setattr(engine_api.helm_valuetrace, "__version__", version)
-        assert not engine_api.check_engine().ok, version
+        status = engine_api.check_engine()
+        assert not status.ok
+        assert __version__ in status.message and version in status.message
 
 
 def test_missing_engine_function_is_detected(monkeypatch):

@@ -114,9 +114,8 @@ def build_parser() -> argparse.ArgumentParser:
             unknown keys, reject forbidden override files, and compare an
             environment file with a reference structure.
 
-            Default trace analysis does not render templates. Experimental render-check,
-            impact, diagnose, whynot and autopsy commands invoke local Helm.
-            No command deploys resources or requires a live Kubernetes cluster.
+            It reads files only: it does not render templates, deploy anything or need a
+            Kubernetes cluster.
             """
         ),
         epilog=textwrap.dedent(
@@ -153,6 +152,9 @@ def build_parser() -> argparse.ArgumentParser:
                   --before-values before.yaml --after-values after.yaml
                 Run 'helm valuetrace diff --help' for diff options.
 
+              Find the commit that changed a value:
+                helm valuetrace history image.tag ./chart -f ./values/prod.yaml
+
             EXIT CODES
               0  Success: analysis completed; no enabled validation or policy failed.
               1  Usage / input error: invalid argument, missing file, or invalid syntax.
@@ -164,26 +166,12 @@ def build_parser() -> argparse.ArgumentParser:
             COMMAND SELECTION
               CHART [options]        Values provenance and reference-structure comparison
               CHART --explain KEY    Explain one effective value and its source history
-              render-check CHART    Observe repeated-render stability
-              impact CHART          Compare before/after values and manifest changes
-              diagnose CHART        Check supported offline configuration risks
-              whynot CHART          Test Boolean witnesses for an absent resource
-              autopsy CHART         Reduce one reproducible diagnostic regression
+              history [KEY]         Show which Git commits changed a value, and why
               diff                  Compare two resolved configurations (no rendering)
               tui [CHART]           Open the terminal app (Helm plugin; else valuetrace-tui)
               The console entrypoint 'helm-valuetrace' accepts the same arguments, except tui.
               There is no standalone 'trace' subcommand; use CHART options.
               A chart directory literally named like a command needs a path: ./diff, ./tui
-
-            EXPERIMENTAL EXAMPLES
-              helm valuetrace render-check ./chart -f values.yaml [-o json]
-              See 'helm valuetrace render-check --help' for its separate exit codes.
-              helm valuetrace impact ./chart --helm-major-version 4
-              helm valuetrace diagnose ./chart --helm-major-version 4
-              helm valuetrace whynot ./chart --expect-kind Ingress --helm-major-version 4
-              helm valuetrace autopsy ./chart --helm-major-version 4
-                --rule SERVICE_SELECTOR_NO_RENDERED_DEPLOYMENT_MATCH
-                --before-values before.yaml --after-values after.yaml [-o json]
 
             Run 'helm valuetrace --version' to print the installed version.
             """
@@ -316,12 +304,6 @@ def build_parser() -> argparse.ArgumentParser:
             "Also list the subcharts that were read. Their values are always included, "
             "with or without this option"
         ),
-    )
-    output.add_argument(
-        "--local-dependencies",
-        action="store_true",
-        help="Use secure snapshots and the validated one-level local dependency subset; "
-        "exact versions, aliases, flat globals and simple Boolean conditions only",
     )
 
     general = parser.add_argument_group("General")
@@ -529,27 +511,6 @@ def _detect_helm_major_version(explicit: str | None = None) -> int | None:
             file=sys.stderr,
         )
         return None
-
-
-def helm_major_for_program(explicit: int | None, executable: str) -> int:
-    """The Helm rules for a command that runs *executable* itself (C6).
-
-    --helm-major-version wins; else the major version of the program that will render, so
-    the two always agree. A bare name is looked up on PATH, and only an absolute result is
-    used (a relative PATH entry could pick up a file named helm from a downloaded chart).
-    """
-    if explicit is not None:
-        return explicit
-    program = executable if os.sep in executable else shutil.which(executable)
-    if not program or (os.sep not in executable and not Path(program).is_absolute()):
-        raise ValueTraceError(
-            "Helm was not found. Install it, pass --helm-executable FILE, "
-            "or choose the rules with --helm-major-version 3 or 4."
-        )
-    try:
-        return _helm_major(program)
-    except ValueTraceError as exc:
-        raise ValueTraceError(f"{exc}. Choose with --helm-major-version 3 or 4.") from None
 
 
 def _helm_major(helm_bin: str) -> int:
@@ -941,7 +902,7 @@ def _resolve_captured_values(
 
     subcharts = (
         []
-        if getattr(args, "local_dependencies", False) or not subchart_discovery
+        if not subchart_discovery
         else discover_subcharts(chart, displayed_chart=args.chart, unpack_to=unpack_to)
     )
 
@@ -959,19 +920,8 @@ def _resolve_captured_values(
         "subcharts": subcharts,
     }
 
-    if getattr(args, "local_dependencies", False):
-        from .subcharts import trace_local_values
-
-        trace_options.pop("subcharts")
-        result, subcharts, dependency_count = trace_local_values(chart, args.chart, trace_options)
-        print(
-            f"Validated local dependency scope: {len(subcharts)} enabled, "
-            f"{dependency_count - len(subcharts)} disabled; one level, no downloads.",
-            file=sys.stderr,
-        )
-    else:
-        result = trace_values(**trace_options)
-        subcharts = result.subcharts
+    result = trace_values(**trace_options)
+    subcharts = result.subcharts
 
     from .analysis.schema import load_schema
     from .analysis.schema import validate_values as validate_schema_values
@@ -1036,13 +986,10 @@ def _captured_chart_inputs(
     args: argparse.Namespace, chart: Path, *, archive: bool = False
 ) -> Iterator[tuple[Path, tuple[Path, ...]]]:
     """Capture the chart and the values files with size limits (a snapshot), as a context."""
-    from .rendering.contracts import ExecutionLimits, RenderFailure, UnsafeChartLink
-    from .rendering.inputs import capture_inputs
-    from .subcharts import LocalDependencyError
+    from .snapshot import SnapshotError, UnsafeChartLink, capture_inputs
 
     for path in args.values:
-        # A missing -f file is a configuration error (exit 1), not a chart or
-        # local-dependency layout problem: capture maps OSError to the latter.
+        # A missing -f file is a configuration error (exit 1), not a chart problem (exit 3).
         # exists() follows links: a dangling link is a missing values file too.
         if not path.exists():
             raise ValueTraceError(f"Values file not found: {path}. Check the path after -f")
@@ -1055,24 +1002,14 @@ def _captured_chart_inputs(
         # User-selected values files retain their explicit-input semantics,
         # including canonicalized links, independently of chart selection.
         selected = tuple(p.resolve() for p in args.values)
-        inputs = stack.enter_context(
-            capture_inputs(
-                chart,
-                (selected,),
-                ExecutionLimits(),
-                apply_helmignore=not archive,
-                allow_packages=not getattr(args, "local_dependencies", False),
-            )
-        )
-    except RenderFailure as error:
+        inputs = stack.enter_context(capture_inputs(chart, selected, apply_helmignore=not archive))
+    except SnapshotError as error:
         stack.close()
         if (
-            not getattr(args, "local_dependencies", False)
-            and str(error) in ("UNSUPPORTED_INPUT_SYMLINK", "UNSUPPORTED_INPUT_FILE")
+            str(error) in ("UNSUPPORTED_INPUT_SYMLINK", "UNSUPPORTED_INPUT_FILE")
             and not (chart / "Chart.yaml").is_symlink()
         ):
-            # Retain ordinary Trace's unsafe-input exit class (1). The
-            # validated dependency mode and chart metadata use chart errors.
+            # An unsafe input is exit 1; a problem with the chart's metadata is exit 3.
             detail = getattr(error, "detail", None)
             if detail:
                 link = isinstance(error, UnsafeChartLink)
@@ -1087,9 +1024,9 @@ def _captured_chart_inputs(
         # Only reading the inputs: an error while the caller works (such as a closed
         # pipe while printing) is not a chart layout problem.
         stack.close()
-        raise LocalDependencyError("LOCAL_DEPENDENCY_LAYOUT_UNSUPPORTED") from None
+        raise ChartError(f"Cannot read every file in {chart}. Check its permissions") from None
     with stack:
-        yield inputs.chart, inputs.configurations[0]
+        yield inputs.chart, inputs.files
 
 
 def _resolve_with_chart_dir(
@@ -1474,10 +1411,6 @@ def run(args: argparse.Namespace) -> int:
     is_archive = _is_archive_path(chart_path)
 
     if is_archive:
-        if args.local_dependencies:
-            from .subcharts import LocalDependencyError
-
-            raise LocalDependencyError("LOCAL_DEPENDENCY_LAYOUT_UNSUPPORTED")
         from .parsers.chart_loader import TgzChartLoader
 
         with TgzChartLoader(chart_path.resolve()) as chart_dir:
@@ -1544,30 +1477,14 @@ def _dispatch(argv: list[str] | None = None) -> int:
     parser = build_parser()
     try:
         arguments = list(sys.argv[1:] if argv is None else argv)
-        if arguments[:1] == ["render-check"]:
-            from .rendering.cli import run_render_check
-
-            return run_render_check(arguments[1:])
-        if arguments[:1] == ["impact"]:
-            from .impact.cli import run_impact
-
-            return run_impact(arguments[1:])
-        if arguments[:1] == ["diagnose"]:
-            from .diagnostics.cli import run_diagnose
-
-            return run_diagnose(arguments[1:])
-        if arguments[:1] == ["whynot"]:
-            from .whynot.cli import run_whynot
-
-            return run_whynot(arguments[1:])
         if arguments[:1] == ["diff"]:
             from .diff_cli import main as run_diff
 
             return run_diff(arguments[1:])
-        if arguments[:1] == ["autopsy"]:
-            from .autopsy.cli import run_autopsy
+        if arguments[:1] == ["history"]:
+            from .history.cli import main as run_history
 
-            return run_autopsy(arguments[1:])
+            return run_history(arguments[1:])
         args = parse_cli_args(parser, arguments)
         return run(args)
     except ChartError as exc:

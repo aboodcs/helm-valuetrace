@@ -66,10 +66,6 @@ valuetrace-extreme/
 .devtools.sh
 lab-chart/
 
-# Local pilot distributions and private release evidence
-pilot-dist/
-.pilot-work/
-
 # Pre-push hygiene (merge): local databases, archives and evidence/audit folders
 *.sqlite3
 *.zip

@@ -636,7 +636,7 @@ def trace_values(
     default_cols: dict[PathKey, int] | None = None,
     extra_set_entries: list[SetParseResult] | None = None,
     subcharts: list[SubchartInfo] | None = None,
-    process_dependencies: bool = True,
+    find_unknown: bool = True,
 ) -> TraceResult:
     """Resolve and trace Helm values following Helm's coalescing semantics.
 
@@ -655,8 +655,10 @@ def trace_values(
                             --set-file, --set-json, --set-literal.  Applied after
                             the regular --set entries, in the order supplied.
         subcharts:          Optional list of SubchartInfo objects discovered in charts/.
-        process_dependencies: Apply Helm's tags, conditions and import-values to
-                            *subcharts*. The ones left enabled are in the result.
+                            Helm's tags, conditions and import-values are applied to them;
+                            the ones left enabled are in the result.
+        find_unknown:       False leaves ``unknown`` empty, which is faster (history reads
+                            the values of every commit and reports no unknown keys).
 
     Returns:
         TraceResult with the final merged values and provenance history.
@@ -713,7 +715,6 @@ def trace_values(
         ),
         subcharts or (),
         helm4=(helm_major_version or 0) >= 4,
-        process_dependencies=process_dependencies,
         chart_source=default_source,
     )
 
@@ -866,7 +867,7 @@ def trace_values(
     sections = sorted({str(path[0]) for path in known if path})
     unknown: list[UnknownValue] = []
     seen: set[tuple[PathKey, str]] = set()
-    for unknown_path, source in unknown_entries:
+    for unknown_path, source in unknown_entries if find_unknown else ():
         key = path_text(unknown_path)
         identity = (unknown_path, source)
         if identity in seen:

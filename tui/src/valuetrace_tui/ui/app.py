@@ -80,7 +80,7 @@ class ValueTraceApp(App[None]):
                 signal.signal(number, handler)
 
     def _close_by(self, number: int) -> None:
-        from ..core.usage import stop_all
+        from ..core.background import stop_all
 
         self.ended_by = number
         signal.signal(number, signal.SIG_DFL)  # the same signal again ends it at once

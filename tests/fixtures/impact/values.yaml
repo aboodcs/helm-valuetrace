@@ -1,7 +1,0 @@
-replicaCount: 1
-image: nginx:1.27
-resourceName: impact-example
-mirror: false
-extra: false
-randomize: false
-unused: unchanged

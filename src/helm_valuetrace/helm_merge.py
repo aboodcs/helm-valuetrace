@@ -339,13 +339,13 @@ def import_paths(declaration: dict[str, Any]) -> Iterable[tuple[str, PathKey]]:
             yield child, () if parent == "." else tuple(parent.split("."))
 
 
-def _build(infos: list[SubchartInfo], prefix: PathKey, *, process: bool) -> list[ChartNode]:
+def _build(infos: list[SubchartInfo], prefix: PathKey) -> list[ChartNode]:
     nodes, seen = [], set()
     for info in infos:
         if info.path_prefix[:-1] != prefix:
             continue
         # One vendored chart may back several aliases; Helm starts from the chart.
-        selecting = process and info.parent_declarations is not None
+        selecting = info.parent_declarations is not None
         if selecting and info.chart_dir in seen:
             continue
         seen.add(info.chart_dir)
@@ -356,8 +356,8 @@ def _build(infos: list[SubchartInfo], prefix: PathKey, *, process: bool) -> list
                 version=info.version,
                 source=info.source_label,
                 info=info,
-                declarations=_declarations(infos, info.path_prefix) if process else None,
-                children=_build(infos, info.path_prefix, process=process),
+                declarations=_declarations(infos, info.path_prefix),
+                children=_build(infos, info.path_prefix),
             )
         )
     return nodes
@@ -383,25 +383,18 @@ def resolve_values(
     subcharts: Iterable[SubchartInfo] = (),
     *,
     helm4: bool,
-    process_dependencies: bool = True,
     chart_source: str = "",
 ) -> Resolved:
-    """Return the values Helm would render with, and the subcharts left enabled.
-
-    With ``process_dependencies=False`` every subchart given is used as it is:
-    callers that apply their own stricter selection rules pass the result here.
-    """
+    """Return the values Helm would render with, and the subcharts left enabled."""
     infos = list(subcharts)
-    process = process_dependencies
     root = ChartNode(
         name="",
         values=chart_values,
         source=chart_source,
-        declarations=_declarations(infos, ()) if process else None,
-        children=_build(infos, (), process=process),
+        declarations=_declarations(infos, ()),
+        children=_build(infos, ()),
     )
-    if process:
-        _select_dependencies(root, user_values, "", helm4=helm4)
+    _select_dependencies(root, user_values, "", helm4=helm4)
 
     enabled: list[SubchartInfo] = []
     known = {info.path_prefix: info for info in infos}
@@ -419,8 +412,7 @@ def resolve_values(
                 enabled.append(found or replace(child.info, alias=child.name, path_prefix=path))
 
     settle(root, ())
-    if process:
-        _import_child_values(root, helm4=helm4)
+    _import_child_values(root, helm4=helm4)
     located = _coalesce(root, _locate(user_values, (), None), merging=False, helm4=helm4)
 
     origins: dict[PathKey, Located] = {}

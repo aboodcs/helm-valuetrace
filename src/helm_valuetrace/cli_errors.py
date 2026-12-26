@@ -15,7 +15,7 @@ from typing import NoReturn
 
 from .exceptions import ValueTraceError
 
-COMMANDS = ("diff", "render-check", "impact", "diagnose", "whynot", "autopsy")
+COMMANDS = ("diff", "history")
 
 
 def did_you_mean(typed: str, known: Iterable[str]) -> str:

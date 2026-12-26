@@ -274,7 +274,7 @@ class TestConfigScreen:
 
 
 # ----------------------------------------------------------------------------- the frame
-def test_the_five_views_open_by_number():
+def test_the_six_views_open_by_number():
     async def scenario():
         async with main_screen() as (app, pilot):
             for i, name in enumerate(keymap.AREAS, 1):
@@ -303,7 +303,7 @@ def test_header_names_the_chart_sources_and_problems():
 def test_bottom_bar_is_always_visible_and_fits_80_columns():
     async def scenario():
         async with main_screen(size=(80, 24)) as (app, pilot):
-            for key in "12345":
+            for key in "123456":
                 await press(pilot, key)
                 last = screen_text(app).splitlines()[-1]
                 assert "q quit" in last and "esc back" in last, last
@@ -320,7 +320,7 @@ def test_tab_moves_between_list_and_details():
                 ("1", "val-table", "val-history"),
                 ("3", "pr-table", None),
                 ("4", "src-layers", "src-text"),
-                ("5", "help-list", None),
+                ("6", "help-list", None),
             ):
                 await press(pilot, key)
                 assert app.focused.id == left
@@ -343,13 +343,13 @@ def test_question_mark_opens_help_and_esc_returns():
             assert app.screen.current == "problems"
             await press(pilot, "question_mark", "question_mark")  # a second time closes it
             assert app.screen.current == "problems"
-            await press(pilot, "5", "question_mark", "question_mark", "question_mark")
+            await press(pilot, "6", "question_mark", "question_mark", "question_mark")
             assert app.screen.current == "values"  # never leaves the analysis
 
     run(scenario)
 
 
-@pytest.mark.parametrize("view", ["1", "2", "3", "5"])
+@pytest.mark.parametrize("view", ["1", "2", "3", "6"])
 def test_enter_also_works_from_the_details(view):
     async def scenario():
         opts = make_options(files=("staging.yaml", "local-debug.yaml"))
@@ -396,7 +396,7 @@ def test_esc_goes_back_one_step_and_twice_leaves():
 def _pressable(key: str) -> list[str]:
     """Turn the words of the key table into the keys a test can press."""
     names = {
-        "1 - 5": ["1", "2", "3", "4", "5"],
+        "1 - 6": ["1", "2", "3", "4", "5", "6"],
         "Right / Left": ["right", "left"],
         "/": ["slash"],
         ":": ["colon"],
@@ -431,7 +431,7 @@ def test_every_key_does_something_you_can_see(view):
                 # start somewhere else, so that the number of this view also moves
                 main.action_goto("problems" if view == "values" else "values")
                 await settle(pilot, 0.1)
-                if key not in "12345":
+                if key not in "123456":
                     main.action_goto(view)
                     await settle(pilot)
                 elif keymap.AREAS[int(key) - 1] == main.current:
@@ -473,7 +473,8 @@ def test_the_key_table_lists_exactly_the_keys_that_work():
 
 
 # ----------------------------------------------------------------------------- whole screens
-@pytest.mark.parametrize("view", [*keymap.AREAS, "compare"])
+# Not History: it shows this repository's own commits (test_history_view.py tests it).
+@pytest.mark.parametrize("view", [*(a for a in keymap.AREAS if a != "history"), "compare"])
 @pytest.mark.parametrize("size", [(80, 24), (120, 30)])
 def test_screen_looks_exactly_like_the_saved_one(view, size, monkeypatch):
     """One saved screen per view. After an intended change:
@@ -968,7 +969,7 @@ def test_terminal_resize_overlay_and_recovery():
 def test_every_view_renders_at_supported_sizes(size):
     async def scenario():
         async with main_screen(size=size) as (app, pilot):
-            for key in "12345":
+            for key in "123456":
                 await press(pilot, key)
                 text = screen_text(app)
                 assert "Terminal too small" not in text
@@ -984,7 +985,7 @@ def test_no_secret_ever_reaches_the_screen():
         opts = make_options(sets=(SetOption("set", "credentials.password=cli-secret-777"),))
         async with main_screen(opts) as (app, pilot):
             seen = []
-            for key in "12345":
+            for key in "123456":
                 await press(pilot, key, wait=0.5)
                 seen.append(screen_text(app))
             await press(pilot, "3", "i")
@@ -1086,7 +1087,7 @@ def test_only_the_terminals_own_colors_are_used():
         opts = make_options(files=("staging.yaml", "local-debug.yaml"))
         async with main_screen(opts) as (app, pilot):
             palette = set()
-            for key in "12345":
+            for key in "123456":
                 await press(pilot, key, wait=0.3)
                 palette |= used_colors(app)
             names = ("black", "red", "green", "yellow", "blue", "magenta", "cyan", "white")
@@ -1137,7 +1138,7 @@ def test_chart_files_untouched_by_a_session(tmp_path):
             autorun=True,
         )
         async with main_screen(opts) as (app, pilot):
-            for key in "12345":
+            for key in "123456":
                 await press(pilot, key)
             await command(app, pilot, "compare")
         assert snapshot() == before
@@ -1173,16 +1174,17 @@ def test_commands_open_their_view(typed, opens):
     run(scenario)
 
 
-def test_history_command_shows_a_value_a_list_or_a_map():
+def test_value_command_shows_a_value_a_list_or_a_map():
     async def scenario():
         async with main_screen() as (app, pilot):
             view = app.screen.query_one("#values", ValuesView)
             await press(pilot, "f", "f")  # a filter that hides the value is cleared
-            await command(app, pilot, "history image.tag")
+            await command(app, pilot, "value image.tag")
             assert view.shown == ("image", "tag") and view.mode == "all"
             await command(app, pilot, "trace resources")  # a map: the tree has a row for it
             assert view.shown == ("resources",) and view.tree_mode
-            await command(app, pilot, "history")
+            await press(pilot, "3")
+            await command(app, pilot, "value")
             assert app.screen.current == "values"
 
     run(scenario)
@@ -1225,10 +1227,10 @@ def test_command_bar_suggests_commands_and_values_as_you_type():
 
 
 # ----------------------------------------------------------------------------- first run
-def test_introduction_is_three_short_lines_and_any_key_closes_it():
+def test_introduction_is_four_short_lines_and_any_key_closes_it():
     from valuetrace_tui.ui.chrome import TOUR
 
-    assert len(TOUR) == 3 and all(len(line) <= 70 for line in TOUR)
+    assert len(TOUR) == 4 and all(len(line) <= 70 for line in TOUR)
 
     async def scenario():
         async with main_screen(size=(80, 24)) as (app, pilot):

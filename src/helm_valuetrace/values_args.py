@@ -28,7 +28,6 @@ import stat
 import sys
 import tempfile
 import time
-from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
 
@@ -98,17 +97,6 @@ def stdin_was_read(namespace: argparse.Namespace) -> bool:
     """True when an option of this command took its data from standard input."""
     taken = getattr(namespace, "_values_pipes", {}).values()
     return getattr(namespace, "_values_stdin_taken", False) or STDIN_LABEL in taken
-
-
-def refuse_piped_export(option: str, files: Iterable[Path]) -> None:
-    """An export names the values files, so that Helm can be run again with them."""
-    for path in files:
-        if is_piped(path):
-            raise ValueTraceError(
-                f"{option} needs values files that stay, and {values_label(path)} is not one: it "
-                "is read only once. Save it first (YOUR-COMMAND > saved.yaml) and use saved.yaml "
-                "instead"
-            )
 
 
 def _private_copy(data: bytes, label: str) -> Path:

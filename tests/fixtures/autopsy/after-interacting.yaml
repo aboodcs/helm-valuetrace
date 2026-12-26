@@ -1,7 +1,0 @@
-scenario: interacting
-flags:
-  first: true
-  second: true
-configText: updated
-replicas: 3
-image: nginx:1.28

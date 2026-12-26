@@ -14,8 +14,8 @@ Engine surface used:
   private  cli._schema_permits_key, cli._find_denied_sources (orchestration
            helpers that only exist inside the engine CLI module)
 
-Compatibility: a 0.3.0 pre-release of this repository, plus a
-feature check that every callable above exists (``REQUIRED_FEATURES``).
+Both programs are one package with one version. A different engine version means that two
+installations are mixed, and a missing function (``REQUIRED_FEATURES``) means a broken one.
 """
 
 from __future__ import annotations
@@ -23,15 +23,11 @@ from __future__ import annotations
 import argparse
 from dataclasses import dataclass
 
-# Pre-releases of this repository's engine line (e.g. 0.3.0rc6.dev15); whether one
-# really fits is then established by feature detection below. Engine 0.2.x lacks the
-# functions that follow Helm's dependency and multi-document rules.
-PRERELEASE_LINE = (0, 3, 0)
-SUPPORTED_TEXT = "0.3.0 pre-releases"
+from .. import __version__
+
 INSTALL_HINT = (
-    "Install the ValueTrace engine (helm-valuetrace, a 0.3.0 pre-release) in the same\n"
-    "Python environment as valuetrace-tui:\n"
-    "  pip install helm-valuetrace\n"
+    "The terminal app and its engine are one package. Install it again:\n"
+    "  pip install --upgrade --force-reinstall helm-valuetrace\n"
     "For development, from a checkout of this repository (run in its root folder):\n"
     "  pip install -e ."
 )
@@ -66,6 +62,15 @@ try:  # pragma: no cover - exercised implicitly by every test
         trace_values,
     )
     from helm_valuetrace.exceptions import ChartError, ValueTraceError
+    from helm_valuetrace.history import (
+        CommitChange,
+        History,
+        HistoryRequest,
+        Side,
+        ValueChange,
+        read_history,
+    )
+    from helm_valuetrace.history import only as only_changes_of
     from helm_valuetrace.models import (
         Assignment,
         DeniedSource,
@@ -80,8 +85,7 @@ try:  # pragma: no cover - exercised implicitly by every test
     from helm_valuetrace.parsers.chart_loader import TgzChartLoader
     from helm_valuetrace.parsers.set_parser import parse_all_set_arguments
     from helm_valuetrace.parsers.yaml_loader import collect_rounded_numbers, helm3_values_documents
-    from helm_valuetrace.rendering.contracts import UnsafeChartLink
-    from helm_valuetrace.rendering.inputs import chart_file
+    from helm_valuetrace.snapshot import UnsafeChartLink, chart_file
     from helm_valuetrace.subcharts import discover_subcharts
     from helm_valuetrace.values_args import (
         SetFile,
@@ -111,6 +115,8 @@ REQUIRED_FEATURES: tuple[tuple[str, str], ...] = (
     ("helm_valuetrace.core", "trace_values"),
     ("helm_valuetrace.core", "final_assignment"),
     ("helm_valuetrace.core", "removed_by_null"),
+    ("helm_valuetrace.history", "read_history"),
+    ("helm_valuetrace.history", "only"),
     ("helm_valuetrace.values_args", "ValuesFiles"),
     ("helm_valuetrace.values_args", "SetFile"),
     ("helm_valuetrace.values_args", "ValuesFile"),
@@ -122,8 +128,8 @@ REQUIRED_FEATURES: tuple[tuple[str, str], ...] = (
     ("helm_valuetrace.analysis.templates", "still_unknown"),
     ("helm_valuetrace.analysis.templates", "typos_in_lists"),
     ("helm_valuetrace.analysis.templates", "words_in_chart"),
-    ("helm_valuetrace.rendering.inputs", "chart_file"),
-    ("helm_valuetrace.rendering.contracts", "UnsafeChartLink"),
+    ("helm_valuetrace.snapshot", "chart_file"),
+    ("helm_valuetrace.snapshot", "UnsafeChartLink"),
     ("helm_valuetrace.values_args", "values_label"),
     ("helm_valuetrace.core", "flatten_values"),
     ("helm_valuetrace.core", "load_values_file"),
@@ -165,16 +171,6 @@ def missing_features() -> list[str]:
     return missing
 
 
-def _is_prerelease_of(text: str, line: tuple[int, int, int]) -> bool:
-    """True for e.g. 0.3.0rc6.dev15 / 0.3.0a1 / 0.3.0.dev2 when ``line`` is (0, 3, 0)."""
-    import re
-
-    match = re.fullmatch(r"(\d+)\.(\d+)\.(\d+)((?:a|b|rc)\d+)?(\.dev\d+)?", text.strip())
-    if not match or not (match.group(4) or match.group(5)):
-        return False
-    return tuple(int(part) for part in match.group(1, 2, 3)) == line
-
-
 def check_engine() -> EngineStatus:
     """Verify that a compatible engine is importable and exposes what we use."""
     if ENGINE_IMPORT_ERROR is not None:
@@ -184,12 +180,12 @@ def check_engine() -> EngineStatus:
             f"ValueTrace engine not importable ({ENGINE_IMPORT_ERROR}).\n{INSTALL_HINT}",
         )
     version = getattr(helm_valuetrace, "__version__", "0")
-    if not _is_prerelease_of(version, PRERELEASE_LINE):
+    if version != __version__:
         return EngineStatus(
             False,
             version,
-            f"Incompatible helm-valuetrace {version}; this preview supports "
-            f"{SUPPORTED_TEXT}.\n{INSTALL_HINT}",
+            f"This is the terminal app of version {__version__}, but it found the engine of "
+            f"version {version}.\n{INSTALL_HINT}",
         )
     missing = missing_features()
     if missing:
@@ -220,3 +216,10 @@ def schema_permits_key(schema, key, path=None) -> bool:
     if path is not None and by_path is not None:
         return by_path(schema, tuple(path))
     return engine_cli._schema_permits_key(schema, key)
+
+
+def run_history_command(argv: list[str]) -> int:
+    """``vt history``: the engine's own command."""
+    from helm_valuetrace.cli import main
+
+    return main(["history", *argv])
