@@ -21,9 +21,10 @@ on:
 permissions:
   contents: read
 
-# A new push replaces the run of the push before it. A release is never cancelled.
+# A new push replaces the run of the push before it, but not one started by hand. A release is
+# never cancelled.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name != 'release' }}
 
 jobs:

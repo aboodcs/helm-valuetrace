@@ -823,12 +823,12 @@ class HistoryView(View):
 
     def __init__(self, **kw: Any) -> None:
         super().__init__(**kw)
-        self.history: History | None = None
+        self.loaded: dict[PathKey, History] = {}  # by what was read, see history.scope()
         self.problem = ""  # why there is no history
         self.key: PathKey = ()  # follow only this value or section
         self.rows: list[CommitChange] = []
         self.values: list[ValueChange] = []
-        self._loading = False
+        self._loading: set[PathKey] = set()
 
     def compose(self) -> ComposeResult:
         columns = (Column("DATE", 10), Column("AUTHOR", most=0.3), Column("CHANGED"))
@@ -836,15 +836,29 @@ class HistoryView(View):
             yield ItemList(*columns, id=self.list_id)
         with Details(classes="details", can_focus=True):
             yield Static(classes="head")
+            yield Static(id="hist-why")
             yield ItemList(
                 Column("", most=0.5, keep="both"), Column(""), header=False, id="hist-values"
             )
             yield Static(classes="tail")
 
     @property
+    def history(self) -> History | None:
+        return self.loaded.get(git_history.scope(self.key))
+
+    @property
     def details(self) -> Any:
         table = self.query_one("#hist-values", ItemList)
         return table if table.items else self.query_one(Details)
+
+    def switch_side(self) -> None:
+        """List, values, and when it does not all fit the text around them, to scroll it."""
+        details, table = self.query_one(Details), self.query_one("#hist-values", ItemList)
+        if table.has_focus and details.max_scroll_y > 0:
+            details.focus()
+            details.scroll_home(animate=False)
+        else:
+            super().switch_side()
 
     # ----- loading -----------------------------------------------------------
     def bind_bundle(self, bundle: Bundle) -> None:
@@ -863,45 +877,51 @@ class HistoryView(View):
         self._load()
 
     def _load(self) -> None:
-        if self.history is not None or self.problem or self._loading:
+        scope = git_history.scope(self.key)
+        if scope in self.loaded or self.problem:
             self.refill()
             return
-        self._loading = True
         self._message("Reading the Git history. One moment.")
+        if scope in self._loading:
+            return
+        self._loading.add(scope)
         analysis = self.analysis
 
         def work() -> None:
             found, problem = None, ""
             try:
-                found = git_history.load(analysis)
+                found = git_history.load(analysis, scope)
             except git_history.NoHistory as exc:
                 problem = str(exc)
-            self.app.call_from_thread(self._loaded, found, problem)
+            self.app.call_from_thread(self._loaded, scope, found, problem)
 
-        self.run_worker(work, thread=True, exclusive=True, group="history")
+        self.run_worker(work, thread=True, group="history")
 
-    def _loaded(self, found: History | None, problem: str) -> None:
+    def _loaded(self, scope: PathKey, found: History | None, problem: str) -> None:
         if not is_open(self):
             return
-        self._loading = False
-        self.history, self.problem = found, problem
+        self._loading.discard(scope)
+        if found is not None:
+            self.loaded[scope] = found
+        self.problem = problem
         self.refill()
 
     # ----- the list ----------------------------------------------------------
     def refill(self) -> None:
-        if self.history is None:
+        history = self.history
+        if history is None:
             if self.problem:
                 self._message(f"{self.problem}.", WARN)
             return
         needle = self.text.lower()
-        found = only_changes_of(self.history.changes, self.key)
+        found = only_changes_of(history.changes, self.key)
         self.rows = [change for change in found if needle in self._words(change)]
         self.listing.fill([self._cells(change) for change in self.rows])
         name = safe(path_text(self.key)) if self.key else ""
         title = f"History of {name}, {len(self.rows)}" if name else f"History {len(self.rows)}"
         if self.text:
             title += f', "{safe(self.text)}"'
-        self.title(title + ("" if self.history.complete else ", older ones not read"))
+        self.title(title + ("" if history.complete else ", older ones not read"))
         if self.rows:
             self._describe(0)
         elif self.text:
@@ -948,6 +968,7 @@ class HistoryView(View):
         self.query_one("#hist-values", ItemList).fill([])
         self.query_one("#hist-values").display = False
         self.query_one(".head", Static).update(colored(safe(text), style))
+        self.query_one("#hist-why", Static).update("")
         self.query_one(".tail", Static).update("")
 
     def _describe(self, index: int) -> None:
@@ -959,19 +980,11 @@ class HistoryView(View):
         else:
             commit = change.commit
             head.append(safe(commit.subject), style=KEY)
-            head.append(f"\n\nCommit  {commit.id[:12]}", style=DIM)
-            head.append(f"\nBy      {safe(commit.author)}", style=DIM)
-            when = commit.date[:16].replace("T", " ")
-            head.append(f"\nDate    {when} {commit.date[19:]}", style=DIM)
+            head.append(f"\n{commit.short}  {safe(commit.author)}  ", style=DIM)
+            head.append(commit.date[:16].replace("T", " "), style=DIM)
         if change.skipped:
             head.append(f"\nOr in {', '.join(change.skipped)}: could not be read", style=WARN)
-        count = len(change.values)
-        head.append("\n\n")
-        if change.first:
-            head.append(f"First version, {count} value{'s'[: count != 1]}", style=KEY)
-        else:
-            head.append(f"Changed {count} value{'s'[: count != 1]}", style=KEY)
-        self.query_one(".head", Static).update(head)
+        self.query_one(".head", Static).update(head.append("\n"))
         table = self.query_one("#hist-values", ItemList)
         table.display = True
         table.fill(
@@ -984,26 +997,26 @@ class HistoryView(View):
             ]
         )
         self._why(0)
+        notes = self.history.notes if self.history is not None else []
+        tail = lines(*(Text(f"Note: {safe(note)}", style=DIM) for note in notes))
+        self.query_one(".tail", Static).update(tail)
         self.query_one(Details).scroll_home(animate=False)
 
     def _why(self, index: int) -> None:
-        tail = Text()
-        if index < len(self.values):
-            value = self.values[index]
-            if len(self.values) > 1:
-                tail.append(safe(path_text(value.path)) + "\n", style=KEY)
-            for word, side in (("Before  ", value.before), ("After   ", value.after)):
-                tail.append(word, style=DIM)
-                tail.append(display_side(side, 500))
-                if side.source:
-                    tail.append(f"  {safe(side.source)}", style=DIM)
-                tail.append("\n")
-            tail.append("Why     ", style=DIM)
-            tail.append(safe(value.reason))
-        assert self.history is not None
-        for note in self.history.notes:
-            tail.append(f"\n\nNote: {safe(note)}", style=DIM)
-        self.query_one(".tail", Static).update(tail)
+        """The selected value, above the list: so it is in view however long the list is."""
+        if index >= len(self.values):
+            return
+        value, count = self.values[index], len(self.values)
+        out = Text(safe(path_text(value.path)), style=KEY)
+        for word, side in (("Before  ", value.before), ("After   ", value.after)):
+            out.append(f"\n{word}", style=DIM)
+            out.append(display_side(side, 500), style="not bold")
+            if side.source:
+                out.append(f"  {safe(side.source)}", style=DIM)
+        out.append("\nWhy     ", style=DIM)
+        out.append(safe(value.reason), style="not bold")
+        out.append(f"\n\nChanged {count} value{'s'[: count != 1]}", style=KEY)
+        self.query_one("#hist-why", Static).update(out)
 
     def selected_path(self) -> PathKey | None:
         index = self.query_one("#hist-values", ItemList).index

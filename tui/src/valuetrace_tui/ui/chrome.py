@@ -57,14 +57,26 @@ class Header(Static):
 class Tabs(Static):
     """The six views; the open one is marked."""
 
+    current = "values"
+
     def show(self, current: str) -> None:
-        out = Text(" ", no_wrap=True, overflow="ellipsis")
-        for number, area in enumerate(keymap.AREAS, 1):
-            style = SELECTED if area == current else ""
-            out.append(f" {number} {keymap.AREA_TITLES[area]} ", style=style)
-            out.append(" ")
-        if current not in keymap.AREAS:
-            out.append(f" {keymap.AREA_TITLES[current]} ", style=SELECTED)
+        self.current = current
+        self._draw()
+
+    def on_resize(self, event: events.Resize) -> None:
+        self._draw()
+
+    def _draw(self) -> None:
+        for gap, pad in ((" ", " "), ("", " "), ("", "")):  # squeeze before cutting anything off
+            out = Text(gap, no_wrap=True, overflow="ellipsis")
+            for number, area in enumerate(keymap.AREAS, 1):
+                style = SELECTED if area == self.current else ""
+                out.append(f"{pad}{number} {keymap.AREA_TITLES[area]} ", style=style)
+                out.append(gap)
+            if self.current not in keymap.AREAS:
+                out.append(f"{pad}{keymap.AREA_TITLES[self.current]} ", style=SELECTED)
+            if out.cell_len <= self.size.width:
+                break
         self.update(out)
 
 

@@ -10,7 +10,8 @@ import yaml
 from helm_valuetrace.models import path_text
 from helm_valuetrace.output.safety import escaped_path, terminal_safe
 
-from .replay import CommitChange, History, HistoryRequest, Side, ValueChange, is_hidden
+from .replay import CommitChange, History, Side, ValueChange, is_hidden
+from .states import HistoryRequest
 
 VALUE_WIDTH = 60
 
@@ -53,8 +54,8 @@ def _plural(count: int, word: str) -> str:
 
 def _text(request: HistoryRequest, history: History, wide: bool) -> list[str]:
     width = None if wide else VALUE_WIDTH
-    one = len(request.key) > 0
-    name = path_text(request.key) if one else "every value"
+    one = len(history.key) > 0
+    name = path_text(history.key) if one else "every value"
     lines = [f"History of {name} in {_values(request)}", ""]
     for change in reversed(history.changes):
         lines.append(title(change))
@@ -62,10 +63,11 @@ def _text(request: HistoryRequest, history: History, wide: bool) -> list[str]:
             lines.append(f"    first version: {_plural(len(change.values), 'value')}")
         else:
             for value in change.values:
-                alone = value.path == request.key
+                alone = value.path == history.key
                 key = "" if alone else f"{path_text(value.path)}  "
                 if change.first:
-                    where = f"  (first version, {value.after.source})"
+                    source = f", {value.after.source}" if value.after.source else ""
+                    where = f"  (first version{source})"
                     lines.append(f"    {key}{shown(value.after, width)}{where}")
                     continue
                 lines.append(f"    {key}{arrow(value, width)}")
@@ -73,8 +75,8 @@ def _text(request: HistoryRequest, history: History, wide: bool) -> list[str]:
         if change.skipped:
             lines.append(f"        or in {', '.join(change.skipped)}, which could not be read")
         lines.append("")
-    if one and request.key in history.current:
-        now = history.current[request.key]
+    if one and history.key in history.current:
+        now = history.current[history.key]
         lines.append(f"Now: {shown(now, width)}" + (f"  ({now.source})" if now.source else ""))
     elif one and not history.current:
         lines.append("Now: (not set)")
@@ -86,7 +88,7 @@ def _text(request: HistoryRequest, history: History, wide: bool) -> list[str]:
         read = "read so far" if not history.complete else "that touch these files"
         lines.append(f"{_plural(changed, 'commit')} changed {what}, of {history.commits} {read}.")
     lines += [f"Note: {note}" for note in history.notes]
-    if not history.complete and request.limit is not None:
+    if history.limited:
         lines.append(f"There are older changes: --limit is {request.limit}.")
     return lines
 
@@ -129,7 +131,7 @@ def document(request: HistoryRequest, history: History) -> dict[str, Any]:
         "metadata": {
             "command": "history",
             "report_version": 1,
-            "key": path_text(request.key) if request.key else None,
+            "key": path_text(history.key) if history.key else None,
             "chart": str(request.chart),
             "values_files": [values_label(path) for path in request.values_files],
             "head": history.head,

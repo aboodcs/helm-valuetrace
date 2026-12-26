@@ -136,9 +136,6 @@ class MainScreen(Screen[None]):
         self.call_after_refresh(self._view(name).focus_list)
 
     def action_goto(self, name: str) -> None:
-        if name == self.current:
-            self._view(name).focus_list()
-            return
         self._stack.clear()
         self._view(name).opened()
         self._show(name)

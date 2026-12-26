@@ -24,6 +24,7 @@ _SAFE_CONFIG = (
     "core.fsmonitor=false",
     "core.hooksPath=/dev/null",
     "log.showSignature=false",
+    "log.mailmap=false",
     "protocol.allow=never",
 )
 # A caller such as a Git hook sets these for its own repository.
@@ -36,7 +37,8 @@ _REPOSITORY_VARIABLES = (
     "GIT_NAMESPACE",
     "GIT_PREFIX",
 )
-_FIELDS = "%H%x00%P%x00%aI%x00%aN%x00%s"
+_FIELDS = "%H%x00%P%x00%cI%x00%an%x00%s"
+TIMEOUT = 120  # seconds for one short command; reading the log is not limited
 
 
 class GitError(ValueTraceError):
@@ -47,7 +49,7 @@ class GitError(ValueTraceError):
 class Commit:
     id: str
     parents: tuple[str, ...]  # among the commits that touch the files asked for
-    date: str  # the author's date, ISO 8601
+    date: str  # when it was committed here (a rebase or squash merge renews it), ISO 8601
     author: str
     subject: str
 
@@ -71,6 +73,8 @@ class Repository:
     def __init__(self, root: Path) -> None:
         self.root = root
         self._processes: dict[str, subprocess.Popen[bytes]] = {}
+        self._partial: bool | None = None
+        self._merges: dict[str, list[str]] | None = None
 
     # ----- starting git ------------------------------------------------------
     @staticmethod
@@ -84,6 +88,7 @@ class Repository:
             command += ["-c", setting]
         environment = {k: v for k, v in os.environ.items() if k not in _REPOSITORY_VARIABLES}
         environment.update(
+            GIT_ALLOW_PROTOCOL="none",  # unlike the setting, a repository cannot undo it
             GIT_LITERAL_PATHSPECS="1",
             GIT_NO_LAZY_FETCH="1",
             GIT_OPTIONAL_LOCKS="0",
@@ -97,13 +102,17 @@ class Repository:
         command, environment = cls._command(folder, *arguments)
         if arguments[0] == "check-ignore":  # it takes plain paths and refuses the variable
             del environment["GIT_LITERAL_PATHSPECS"]
-        return subprocess.run(
-            command,
-            env=environment,
-            stdin=subprocess.DEVNULL,
-            capture_output=True,
-            check=False,
-        )
+        try:
+            return subprocess.run(
+                command,
+                env=environment,
+                stdin=subprocess.DEVNULL,
+                capture_output=True,
+                check=False,
+                timeout=TIMEOUT,
+            )
+        except subprocess.TimeoutExpired:
+            raise GitError(f"git gave no answer for {TIMEOUT} seconds") from None
 
     def _output(self, *arguments: str) -> str:
         done = self._run(self.root, *arguments)
@@ -142,9 +151,24 @@ class Repository:
     def is_ignored(self, path: str) -> bool:
         return self._run(self.root, "check-ignore", "--quiet", "--", path).returncode == 0
 
-    def tracked(self, path: str) -> list[str]:
-        """The files below *path* that Git knows now."""
-        return [name for name in self._output("ls-files", "-z", "--", path).split("\0") if name]
+    def tracked(self, path: str) -> list[tuple[str, str]]:
+        """(mode, name) of the files at or below *path* that Git knows now."""
+        lines = self._output("ls-files", "--stage", "-z", "--", path).split("\0")
+        return [(line[:6], line.partition("\t")[2]) for line in lines if line]
+
+    def is_partial(self) -> bool:
+        """A clone that leaves out old files until somebody needs them (--filter)."""
+        if self._partial is None:
+            wanted = r"^remote\..*\.(promisor|partialclonefilter)$"
+            done = self._run(self.root, "config", "--get-regexp", wanted)
+            self._partial = done.returncode == 0
+        return self._partial
+
+    def filtered(self, paths: list[str]) -> list[str]:
+        """The files that Git rewrites on the way in or out (git-crypt, LFS and the like)."""
+        fields = self._output("check-attr", "-z", "filter", "--", *paths).split("\0")
+        groups = zip(fields[::3], fields[2::3], strict=False)
+        return [name for name, value in groups if value not in ("unspecified", "unset")]
 
     def relative(self, path: Path) -> str | None:
         """*path* as Git names it, or None when it lies outside the repository."""
@@ -158,10 +182,10 @@ class Repository:
 
     # ----- commits -----------------------------------------------------------
     def log(self, start: str, paths: list[str]) -> Iterator[Commit]:
-        """Commits that touch *paths*, children before parents, read as they are needed.
+        """Commits that touch *paths* (none: every commit), children before parents.
 
-        Git leaves out a merge that took these files unchanged from one side, and names as
-        parents the nearest earlier commits that touch them.
+        They are read as they are needed. Git leaves out a merge that took these files
+        unchanged from one side, and names as parents the nearest earlier commits that touch them.
         """
         command, environment = self._command(
             self.root,
@@ -171,6 +195,7 @@ class Repository:
             "-z",
             "--no-color",
             "--no-show-signature",
+            "--encoding=UTF-8",
             f"--format=tformat:{_FIELDS}",
             start,
             "--",
@@ -202,26 +227,48 @@ class Repository:
                 process.kill()
             process.wait()
 
+    def merge_sides(self, commit: str) -> int:
+        """How many sides a commit joins; 0 when it is no merge."""
+        if self._merges is None:
+            lines = self._output("rev-list", "--merges", "--parents", "HEAD").splitlines()
+            self._merges = {line.split()[0]: line.split()[1:] for line in lines}
+        return len(self._merges.get(commit, ()))
+
     def parents(self, commit: str) -> list[str]:
         """The real parents of one commit."""
-        return self._output("rev-parse", f"{commit}^@").split()[-64:]
+        if self._merges and commit in self._merges:
+            return self._merges[commit]
+        return self._output("rev-parse", f"{commit}^@").split()
 
-    def renames(self, parent: str, commit: str) -> dict[str, str]:
-        """New name -> old name of the files that *commit* renamed."""
+    def order(self, start: str, wanted: set[str]) -> dict[str, int]:
+        """The place of each wanted commit in the history of *start*, newest first."""
+        found = {}
+        for position, commit in enumerate(self.log(start, [])):
+            if commit.id in wanted:
+                found[commit.id] = position
+                if len(found) == len(wanted):
+                    break
+        return found
+
+    def renames(self, parent: str, commit: str | None) -> dict[str, str]:
+        """New name -> old name of the files that *commit* renamed; None: what is staged."""
+        command = ["diff-index", "--cached"] if commit is None else ["diff-tree"]
         text = self._output(
-            "diff-tree",
+            *command,
             "-r",
             "-z",
             "--find-renames",
+            "-l0",
             "--diff-filter=R",
             "--name-status",
             "--no-ext-diff",
             "--no-textconv",
             parent,
-            commit,
+            *([commit] if commit is not None else []),
         )
         fields = text.split("\0")
-        return {fields[i + 2]: fields[i + 1] for i in range(0, len(fields) - 2, 3)}
+        pairs = [(fields[i + 2], fields[i + 1]) for i in range(0, len(fields) - 2, 3)]
+        return {new: old for new, old in pairs if "\n" not in old}
 
     # ----- objects -----------------------------------------------------------
     def _cat_file(self, mode: str, name: str) -> tuple[subprocess.Popen[bytes], bytes]:
@@ -240,15 +287,28 @@ class Repository:
         try:
             process.stdin.write(name.encode("utf-8", "surrogateescape") + b"\n")
             process.stdin.flush()
+            line = process.stdout.readline()
         except BrokenPipeError:
-            raise GitError("git stopped while reading the repository") from None
-        line = process.stdout.readline()
+            line = b""
         if not line:
-            raise GitError("git stopped while reading the repository")
+            self._processes.pop(mode)
+            process.kill()
+            process.wait()
+            raise GitError(self._incomplete())
         return process, line
+
+    def _incomplete(self) -> str:
+        if self.is_partial():
+            return (
+                "this is a partial clone (--filter), and the old files are not in it. "
+                "Make a full clone, or fetch them with 'git fetch --refetch --no-filter'"
+            )
+        return "git stopped while reading the repository; 'git fsck' says what is wrong"
 
     def entry(self, commit: str, path: str) -> Entry | None:
         """The file or folder at *path* in *commit*; None when it is not there."""
+        if "\n" in path:
+            return None  # one line is one question
         process, line = self._cat_file("--batch-check", f"{commit}:{path}")
         match = re.fullmatch(rb"([0-9a-f]{40,64}) (\w+) (\d+)\n", line)
         if match:
@@ -257,27 +317,29 @@ class Repository:
         if special:  # a link to nowhere inside this commit; its target follows
             assert process.stdout is not None
             process.stdout.read(int(special[2]) + 1)
+        elif self.is_partial() and self._output("ls-tree", commit, "--", path):
+            raise GitError(self._incomplete())  # it is there, but its content is not
         return None
 
-    def read(self, blob: str, size: int) -> bytes:
-        if size > MAX_BLOB_BYTES:
+    def read(self, entry: Entry) -> bytes:
+        if entry.size > MAX_BLOB_BYTES:
             raise GitError(f"a file is larger than {MAX_BLOB_BYTES // 1024 // 1024} MB")
-        process, line = self._cat_file("--batch", blob)
+        process, line = self._cat_file("--batch", entry.id)
         match = re.fullmatch(rb"[0-9a-f]{40,64} \w+ (\d+)\n", line)
-        if not match or int(match[1]) != size:
-            raise GitError("a file is missing from this clone")
+        if not match or int(match[1]) != entry.size:
+            raise GitError(self._incomplete())
         assert process.stdout is not None
-        return process.stdout.read(size + 1)[:size]
+        return process.stdout.read(entry.size + 1)[: entry.size]
 
-    def files(self, tree: str) -> list[tuple[str, str, str, int]]:
-        """(mode, blob, path, size) of every file below a folder. Links are not followed."""
+    def files(self, tree: str) -> list[tuple[str, Entry, str]]:
+        """(mode, file, path) of every file below a folder. Links are not followed."""
         found = []
         for line in self._output("ls-tree", "-r", "-l", "-z", "--full-tree", tree).split("\0"):
             head, tab, path = line.partition("\t")
             if tab:
                 mode, kind, blob, size = head.split()
                 if kind == "blob":  # not a submodule
-                    found.append((mode, blob, path, int(size)))
+                    found.append((mode, Entry(blob, kind, int(size)), path))
         return found
 
     def close(self) -> None:

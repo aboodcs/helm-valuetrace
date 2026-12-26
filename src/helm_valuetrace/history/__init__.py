@@ -4,13 +4,13 @@ from .git import Commit, GitError
 from .replay import (
     CommitChange,
     History,
-    HistoryRequest,
     Side,
     ValueChange,
     is_hidden,
     only,
     read_history,
 )
+from .states import HistoryRequest
 
 __all__ = [
     "Commit",

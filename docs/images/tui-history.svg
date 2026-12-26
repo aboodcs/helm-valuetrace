@@ -53,6 +53,10 @@
 <text x="373.2" y="123" fill="#d6d9e0" textLength="50.4" lengthAdjust="spacingAndGlyphs">&quot;1.27&quot;</text>
 <text x="507.6" y="123" fill="#56b6c2" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
 <text x="516.0" y="123" fill="#5c6370" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="532.8" y="123" fill="#858b98" textLength="58.8" lengthAdjust="spacingAndGlyphs">a7b5366</text>
+<text x="608.4" y="123" fill="#858b98" textLength="33.6" lengthAdjust="spacingAndGlyphs">Omar</text>
+<text x="658.8" y="123" fill="#858b98" textLength="84.0" lengthAdjust="spacingAndGlyphs">2026-12-01</text>
+<text x="751.2" y="123" fill="#858b98" textLength="42.0" lengthAdjust="spacingAndGlyphs">16:47</text>
 <text x="843.6" y="123" fill="#5c6370" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
 <text x="12.0" y="140" fill="#56b6c2" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
 <rect x="28.8" y="127" width="470.4" height="17" fill="#56b6c2"/>
@@ -64,8 +68,6 @@
 <text x="356.4" y="140" fill="#16191f" font-weight="bold" textLength="8.4" lengthAdjust="spacingAndGlyphs">2</text>
 <text x="507.6" y="140" fill="#56b6c2" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
 <text x="516.0" y="140" fill="#5c6370" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
-<text x="532.8" y="140" fill="#858b98" textLength="50.4" lengthAdjust="spacingAndGlyphs">Commit</text>
-<text x="600.0" y="140" fill="#858b98" textLength="100.8" lengthAdjust="spacingAndGlyphs">a7b5366d7398</text>
 <text x="843.6" y="140" fill="#5c6370" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
 <text x="12.0" y="157" fill="#56b6c2" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
 <text x="28.8" y="157" fill="#858b98" textLength="84.0" lengthAdjust="spacingAndGlyphs">2026-11-18</text>
@@ -76,8 +78,7 @@
 <text x="373.2" y="157" fill="#d6d9e0" textLength="50.4" lengthAdjust="spacingAndGlyphs">&quot;1.26&quot;</text>
 <text x="507.6" y="157" fill="#56b6c2" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
 <text x="516.0" y="157" fill="#5c6370" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
-<text x="532.8" y="157" fill="#858b98" textLength="16.8" lengthAdjust="spacingAndGlyphs">By</text>
-<text x="600.0" y="157" fill="#858b98" textLength="33.6" lengthAdjust="spacingAndGlyphs">Omar</text>
+<text x="532.8" y="157" fill="#d6d9e0" font-weight="bold" textLength="100.8" lengthAdjust="spacingAndGlyphs">replicaCount</text>
 <text x="843.6" y="157" fill="#5c6370" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
 <text x="12.0" y="174" fill="#56b6c2" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
 <text x="28.8" y="174" fill="#858b98" textLength="84.0" lengthAdjust="spacingAndGlyphs">2026-11-02</text>
@@ -88,72 +89,68 @@
 <text x="339.6" y="174" fill="#858b98" textLength="50.4" lengthAdjust="spacingAndGlyphs">values</text>
 <text x="507.6" y="174" fill="#56b6c2" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
 <text x="516.0" y="174" fill="#5c6370" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
-<text x="532.8" y="174" fill="#858b98" textLength="33.6" lengthAdjust="spacingAndGlyphs">Date</text>
-<text x="600.0" y="174" fill="#858b98" textLength="84.0" lengthAdjust="spacingAndGlyphs">2026-12-01</text>
-<text x="692.4" y="174" fill="#858b98" textLength="42.0" lengthAdjust="spacingAndGlyphs">16:47</text>
-<text x="742.8" y="174" fill="#858b98" textLength="50.4" lengthAdjust="spacingAndGlyphs">+00:00</text>
+<text x="532.8" y="174" fill="#858b98" font-weight="bold" textLength="50.4" lengthAdjust="spacingAndGlyphs">Before</text>
+<text x="600.0" y="174" fill="#d6d9e0" textLength="8.4" lengthAdjust="spacingAndGlyphs">5</text>
+<text x="625.2" y="174" fill="#858b98" font-weight="bold" textLength="92.4" lengthAdjust="spacingAndGlyphs">prod.yaml:2</text>
 <text x="843.6" y="174" fill="#5c6370" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
 <text x="12.0" y="191" fill="#56b6c2" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
 <text x="507.6" y="191" fill="#56b6c2" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
 <text x="516.0" y="191" fill="#5c6370" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="532.8" y="191" fill="#858b98" font-weight="bold" textLength="42.0" lengthAdjust="spacingAndGlyphs">After</text>
+<text x="600.0" y="191" fill="#d6d9e0" textLength="8.4" lengthAdjust="spacingAndGlyphs">2</text>
+<text x="625.2" y="191" fill="#858b98" font-weight="bold" textLength="109.2" lengthAdjust="spacingAndGlyphs">values.yaml:2</text>
 <text x="843.6" y="191" fill="#5c6370" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
 <text x="12.0" y="208" fill="#56b6c2" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
 <text x="507.6" y="208" fill="#56b6c2" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
 <text x="516.0" y="208" fill="#5c6370" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
-<text x="532.8" y="208" fill="#d6d9e0" font-weight="bold" textLength="58.8" lengthAdjust="spacingAndGlyphs">Changed</text>
-<text x="600.0" y="208" fill="#d6d9e0" font-weight="bold" textLength="8.4" lengthAdjust="spacingAndGlyphs">1</text>
-<text x="616.8" y="208" fill="#d6d9e0" font-weight="bold" textLength="42.0" lengthAdjust="spacingAndGlyphs">value</text>
+<text x="532.8" y="208" fill="#858b98" font-weight="bold" textLength="25.2" lengthAdjust="spacingAndGlyphs">Why</text>
+<text x="600.0" y="208" fill="#d6d9e0" textLength="75.6" lengthAdjust="spacingAndGlyphs">prod.yaml</text>
+<text x="684.0" y="208" fill="#d6d9e0" textLength="16.8" lengthAdjust="spacingAndGlyphs">no</text>
+<text x="709.2" y="208" fill="#d6d9e0" textLength="50.4" lengthAdjust="spacingAndGlyphs">longer</text>
+<text x="768.0" y="208" fill="#d6d9e0" textLength="33.6" lengthAdjust="spacingAndGlyphs">sets</text>
+<text x="810.0" y="208" fill="#d6d9e0" textLength="25.2" lengthAdjust="spacingAndGlyphs">it,</text>
 <text x="843.6" y="208" fill="#5c6370" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
 <text x="12.0" y="225" fill="#56b6c2" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
 <text x="507.6" y="225" fill="#56b6c2" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
 <text x="516.0" y="225" fill="#5c6370" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
-<text x="532.8" y="225" fill="#d6d9e0" textLength="100.8" lengthAdjust="spacingAndGlyphs">replicaCount</text>
-<text x="650.4" y="225" fill="#d6d9e0" textLength="8.4" lengthAdjust="spacingAndGlyphs">5</text>
-<text x="667.2" y="225" fill="#d6d9e0" textLength="16.8" lengthAdjust="spacingAndGlyphs">-&gt;</text>
-<text x="692.4" y="225" fill="#d6d9e0" textLength="8.4" lengthAdjust="spacingAndGlyphs">2</text>
+<text x="532.8" y="225" fill="#d6d9e0" textLength="16.8" lengthAdjust="spacingAndGlyphs">so</text>
+<text x="558.0" y="225" fill="#d6d9e0" textLength="25.2" lengthAdjust="spacingAndGlyphs">the</text>
+<text x="591.6" y="225" fill="#d6d9e0" textLength="58.8" lengthAdjust="spacingAndGlyphs">chart&#x27;s</text>
+<text x="658.8" y="225" fill="#d6d9e0" textLength="58.8" lengthAdjust="spacingAndGlyphs">default</text>
+<text x="726.0" y="225" fill="#d6d9e0" textLength="16.8" lengthAdjust="spacingAndGlyphs">is</text>
+<text x="751.2" y="225" fill="#d6d9e0" textLength="33.6" lengthAdjust="spacingAndGlyphs">used</text>
 <text x="843.6" y="225" fill="#5c6370" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
 <text x="12.0" y="242" fill="#56b6c2" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
 <text x="507.6" y="242" fill="#56b6c2" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
 <text x="516.0" y="242" fill="#5c6370" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="532.8" y="242" fill="#d6d9e0" textLength="126.0" lengthAdjust="spacingAndGlyphs">(values.yaml:2)</text>
 <text x="843.6" y="242" fill="#5c6370" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
 <text x="12.0" y="259" fill="#56b6c2" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
 <text x="507.6" y="259" fill="#56b6c2" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
 <text x="516.0" y="259" fill="#5c6370" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
-<text x="532.8" y="259" fill="#858b98" textLength="50.4" lengthAdjust="spacingAndGlyphs">Before</text>
-<text x="600.0" y="259" fill="#d6d9e0" textLength="8.4" lengthAdjust="spacingAndGlyphs">5</text>
-<text x="625.2" y="259" fill="#858b98" textLength="92.4" lengthAdjust="spacingAndGlyphs">prod.yaml:2</text>
 <text x="843.6" y="259" fill="#5c6370" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
 <text x="12.0" y="276" fill="#56b6c2" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
 <text x="507.6" y="276" fill="#56b6c2" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
 <text x="516.0" y="276" fill="#5c6370" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
-<text x="532.8" y="276" fill="#858b98" textLength="42.0" lengthAdjust="spacingAndGlyphs">After</text>
-<text x="600.0" y="276" fill="#d6d9e0" textLength="8.4" lengthAdjust="spacingAndGlyphs">2</text>
-<text x="625.2" y="276" fill="#858b98" textLength="109.2" lengthAdjust="spacingAndGlyphs">values.yaml:2</text>
+<text x="532.8" y="276" fill="#d6d9e0" font-weight="bold" textLength="58.8" lengthAdjust="spacingAndGlyphs">Changed</text>
+<text x="600.0" y="276" fill="#d6d9e0" font-weight="bold" textLength="8.4" lengthAdjust="spacingAndGlyphs">1</text>
+<text x="616.8" y="276" fill="#d6d9e0" font-weight="bold" textLength="42.0" lengthAdjust="spacingAndGlyphs">value</text>
 <text x="843.6" y="276" fill="#5c6370" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
 <text x="12.0" y="293" fill="#56b6c2" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
 <text x="507.6" y="293" fill="#56b6c2" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
 <text x="516.0" y="293" fill="#5c6370" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
-<text x="532.8" y="293" fill="#858b98" textLength="25.2" lengthAdjust="spacingAndGlyphs">Why</text>
-<text x="600.0" y="293" fill="#d6d9e0" textLength="75.6" lengthAdjust="spacingAndGlyphs">prod.yaml</text>
-<text x="684.0" y="293" fill="#d6d9e0" textLength="16.8" lengthAdjust="spacingAndGlyphs">no</text>
-<text x="709.2" y="293" fill="#d6d9e0" textLength="50.4" lengthAdjust="spacingAndGlyphs">longer</text>
-<text x="768.0" y="293" fill="#d6d9e0" textLength="33.6" lengthAdjust="spacingAndGlyphs">sets</text>
-<text x="810.0" y="293" fill="#d6d9e0" textLength="25.2" lengthAdjust="spacingAndGlyphs">it,</text>
+<text x="532.8" y="293" fill="#d6d9e0" textLength="100.8" lengthAdjust="spacingAndGlyphs">replicaCount</text>
+<text x="650.4" y="293" fill="#d6d9e0" textLength="8.4" lengthAdjust="spacingAndGlyphs">5</text>
+<text x="667.2" y="293" fill="#d6d9e0" textLength="16.8" lengthAdjust="spacingAndGlyphs">-&gt;</text>
+<text x="692.4" y="293" fill="#d6d9e0" textLength="8.4" lengthAdjust="spacingAndGlyphs">2</text>
 <text x="843.6" y="293" fill="#5c6370" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
 <text x="12.0" y="310" fill="#56b6c2" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
 <text x="507.6" y="310" fill="#56b6c2" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
 <text x="516.0" y="310" fill="#5c6370" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
-<text x="532.8" y="310" fill="#d6d9e0" textLength="16.8" lengthAdjust="spacingAndGlyphs">so</text>
-<text x="558.0" y="310" fill="#d6d9e0" textLength="25.2" lengthAdjust="spacingAndGlyphs">the</text>
-<text x="591.6" y="310" fill="#d6d9e0" textLength="58.8" lengthAdjust="spacingAndGlyphs">chart&#x27;s</text>
-<text x="658.8" y="310" fill="#d6d9e0" textLength="58.8" lengthAdjust="spacingAndGlyphs">default</text>
-<text x="726.0" y="310" fill="#d6d9e0" textLength="16.8" lengthAdjust="spacingAndGlyphs">is</text>
-<text x="751.2" y="310" fill="#d6d9e0" textLength="33.6" lengthAdjust="spacingAndGlyphs">used</text>
 <text x="843.6" y="310" fill="#5c6370" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
 <text x="12.0" y="327" fill="#56b6c2" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
 <text x="507.6" y="327" fill="#56b6c2" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
 <text x="516.0" y="327" fill="#5c6370" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
-<text x="532.8" y="327" fill="#d6d9e0" textLength="126.0" lengthAdjust="spacingAndGlyphs">(values.yaml:2)</text>
 <text x="843.6" y="327" fill="#5c6370" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
 <text x="12.0" y="344" fill="#56b6c2" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
 <text x="507.6" y="344" fill="#56b6c2" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>

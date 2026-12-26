@@ -12,6 +12,7 @@ import os
 import random
 import shutil
 import subprocess
+import time
 from pathlib import Path
 
 import pytest
@@ -617,6 +618,8 @@ def test_many_commits_do_not_start_many_programs(repo, capsys, monkeypatch):
 
 # --------------------------------------------------------------------------- the slow check
 FILES = ("values.yaml", "base.yaml", "prod.yaml")
+PRODUCTION = ("envs/live.yaml", "prod.yaml")
+HELM4 = ("--helm-major-version", "4")
 OPTIONS = ("-f", "base.yaml", "-f", "prod.yaml")
 
 
@@ -699,3 +702,429 @@ def test_the_changes_of_a_value_form_one_chain_through_merges(repo, capsys, seed
             last[value["key"]] = value["after"]
     now = {row["key"]: row["value"] for row in answer["current"]}
     assert {k: v["value"] for k, v in last.items() if v["present"]} == now
+
+
+# --------------------------------------------------------------------------- found in review
+def test_a_merge_of_a_rename_and_an_edit(repo, capsys):
+    repo.commit(
+        "Start", {"c/Chart.yaml": CHART, "c/values.yaml": "a: 1\n", "c/prod.yaml": "a: 5\n"}
+    )
+    repo.git("checkout", "-q", "-b", "side")
+    repo.git("mv", "c/prod.yaml", "c/production.yaml")
+    repo.commit("Rename")
+    repo.git("checkout", "-q", "main")
+    repo.commit("Seven", {"c/prod.yaml": "a: 7\n"}, "Mia")
+    repo.day += 1
+    repo.git("merge", "-q", "--no-ff", "-m", "Merge", "side", author="Max")
+    answer = ask(capsys, "a", "c", "-f", "c/production.yaml")
+    assert steps(answer) == [("Start", None, 5), ("Seven", 5, 7)]
+    assert answer["changes"][1]["author"] == "Mia"
+    assert "c/production.yaml was c/prod.yaml" in " ".join(answer["notes"])
+
+
+def test_an_old_branch_is_merged_after_the_chart_moved(repo, capsys):
+    text = "a: 1\n\n\n\nb: 1\n"
+    repo.commit("Start", {"Chart.yaml": CHART, "values.yaml": text, "t/x.yaml": "x: 1\n"})
+    repo.git("checkout", "-q", "-b", "old")
+    repo.commit("On the old branch", {"values.yaml": text.replace("b: 1", "b: 2")})
+    repo.git("checkout", "-q", "main")
+    (repo.root / "deploy").mkdir()
+    for name in ("Chart.yaml", "values.yaml", "t"):
+        repo.git("mv", name, f"deploy/{name}")
+    repo.commit("Move")
+    repo.commit("After the move", {"deploy/values.yaml": text.replace("a: 1", "a: 2")})
+    repo.day += 1
+    repo.git("merge", "-q", "--no-ff", "-m", "Merge", "old")
+    assert (repo.root / "deploy/values.yaml").read_text() == "a: 2\n\n\n\nb: 2\n"
+    assert steps(ask(capsys, "a", "deploy")) == [("Start", None, 1), ("After the move", 1, 2)]
+    assert steps(ask(capsys, "b", "deploy")) == [("Start", None, 1), ("On the old branch", 1, 2)]
+    subjects = [change["subject"] for change in ask(capsys, "deploy")["changes"]]
+    assert subjects == ["Start", "On the old branch", "After the move"] or subjects == [
+        "Start",
+        "After the move",
+        "On the old branch",
+    ]
+
+
+def test_a_moved_chart_with_a_rewritten_chart_file(repo, capsys):
+    values = "".join(f"k{n}: {n}\n" for n in range(9))
+    repo.commit("Start", {"old/Chart.yaml": CHART, "old/values.yaml": values})
+    repo.write(
+        {"new/Chart.yaml": "apiVersion: v2\nname: other\nversion: 9.9.9\ntype: application\n"}
+    )
+    repo.git("mv", "old/values.yaml", "new/values.yaml")
+    repo.git("rm", "-qf", "old/Chart.yaml")
+    repo.commit("Move and rename")
+    assert steps(ask(capsys, "k1", "new")) == [("Start", None, 1)]
+
+
+def test_a_rename_that_is_not_committed(repo, capsys):
+    repo.commit("Start", {"Chart.yaml": CHART, "values.yaml": "a: 1\n", "prod.yaml": "a: 5\n"})
+    repo.commit("Six", {"prod.yaml": "a: 6\n"})
+    repo.git("mv", "prod.yaml", "live.yaml")
+    answer = ask(capsys, "a", "-f", "live.yaml")
+    assert steps(answer) == [("Start", None, 5), ("Six", 5, 6)]
+    assert "live.yaml was prod.yaml in the last commit" in answer["notes"][0]
+
+
+@pytest.mark.parametrize("broken", ["Before", "Rename"])
+def test_a_rename_beside_a_broken_commit(repo, capsys, broken):
+    filler = "".join(f"k{n}: {n}\n" for n in range(20))
+    good, bad = filler + "a: 5\n", filler + "a: [5\n"
+    repo.commit("Start", {"Chart.yaml": CHART, "values.yaml": "a: 1\n", "old.yaml": good})
+    repo.commit("Before", {"old.yaml": bad if broken == "Before" else good + "b: 1\n"})
+    repo.git("mv", "old.yaml", "new.yaml")
+    repo.commit("Rename", {"new.yaml": bad if broken == "Rename" else good})
+    repo.commit("After", {"new.yaml": good + "c: 1\n"})
+    assert steps(ask(capsys, "a", "-f", "new.yaml")) == [("Start", None, 5)]
+
+
+def test_when_no_commit_can_be_read_it_says_so(repo, capsys):
+    repo.commit("Encrypted", {"Chart.yaml": CHART, "values.yaml": "a: 1\n"})
+    (repo.root / "values.yaml").write_bytes(b"\x00GITCRYPT\x00\xff\xfe")
+    repo.git("add", "-A")
+    repo.git("commit", "-q", "--amend", "-m", "Encrypted")
+    repo.write({"values.yaml": "a: 1\n"})  # as after git-crypt unlock
+    error = ask(capsys, "a", code=1)["error"]
+    assert "None of the 1 commits that touch these files can be read" in error
+
+
+def test_the_date_is_when_it_was_committed_here(repo, capsys):
+    repo.commit("Start", {"Chart.yaml": CHART, "values.yaml": "a: 1\n"})
+    repo.write({"values.yaml": "a: 2\n"})
+    repo.day += 48  # written two days ago, rebased today
+    repo.git("commit", "-qam", "Rebased", "--date", "2026-01-01T00:00:00+00:00")
+    assert ask(capsys, "a")["changes"][1]["date"].startswith("2026-01-03")
+
+
+# ----- links
+def test_a_link_that_a_commit_points_at_another_file(repo, capsys):
+    repo.write(
+        {"Chart.yaml": CHART, "values.yaml": "a: 1\n", "v1.yaml": "a: 5\n", "v2.yaml": "a: 6\n"}
+    )
+    (repo.root / "prod.yaml").symlink_to("v1.yaml")
+    repo.commit("Start")
+    repo.commit("Edit v1", {"v1.yaml": "a: 7\n"})
+    (repo.root / "prod.yaml").unlink()
+    (repo.root / "prod.yaml").symlink_to("v2.yaml")
+    repo.commit("Switch")
+    repo.commit("Unrelated", {"README.md": "x\n"})
+    answer = ask(capsys, "a", "-f", "prod.yaml")
+    assert steps(answer) == [("Start", None, 5), ("Edit v1", 5, 7), ("Switch", 7, 6)]
+    assert answer["metadata"]["commits_read"] == 3
+
+
+def test_links_inside_the_chart(repo, capsys):
+    files = {
+        "Chart.yaml": WITH_DB.format("1.0.0"),
+        "defaults/v.yaml": "a: 1\n",
+        "vendor/db/Chart.yaml": SUB.format("1.0.0"),
+        "vendor/db/values.yaml": "size: 1\n",
+    }
+    repo.write(files)
+    (repo.root / "values.yaml").symlink_to("defaults/v.yaml")
+    (repo.root / "charts").mkdir()
+    (repo.root / "charts/db").symlink_to("../vendor/db")
+    repo.commit("Start")
+    repo.commit("Default", {"defaults/v.yaml": "a: 2\n"})
+    repo.commit("Vendor", {"vendor/db/values.yaml": "size: 2\n"})
+    assert steps(ask(capsys, "a")) == [("Start", None, 1), ("Default", 1, 2)]
+    assert steps(ask(capsys, "db.size")) == [("Start", None, 1), ("Vendor", 1, 2)]
+
+
+def test_a_dependency_that_was_a_link_out_of_the_chart(repo, capsys):
+    repo.write(
+        {
+            "c/Chart.yaml": WITH_DB.format("1.0.0"),
+            "c/values.yaml": "a: 1\n",
+            "db/Chart.yaml": SUB.format("1.0.0"),
+            "db/values.yaml": "size: 1\n",
+        }
+    )
+    (repo.root / "c/charts").mkdir()
+    (repo.root / "c/charts/db").symlink_to("../../db")
+    repo.commit("Linked")
+    (repo.root / "c/charts/db").unlink()
+    repo.commit(
+        "Copied",
+        {"c/charts/db/Chart.yaml": SUB.format("1.0.0"), "c/charts/db/values.yaml": "size: 2\n"},
+    )
+    assert steps(ask(capsys, "db.size", "c")) == [("Linked", None, 1), ("Copied", 1, 2)]
+
+
+# ----- subcharts
+def test_a_dependency_of_a_subchart_that_git_ignores(repo, capsys):
+    api = (
+        "apiVersion: v2\nname: api\nversion: 1.0.0\ndependencies:\n  - {name: db, version: 1.0.0}\n"
+    )
+    files = {
+        "Chart.yaml": CHART + "dependencies:\n  - {name: api, version: 1.0.0}\n",
+        "values.yaml": "a: 1\n",
+        ".gitignore": "charts/api/charts/\n",
+        "charts/api/Chart.yaml": api,
+        "charts/api/values.yaml": "port: 1\n",
+    }
+    repo.commit("Start", files)
+    repo.commit("Port", {"charts/api/values.yaml": "port: 2\n"})
+    repo.write({"charts/api/charts/db/Chart.yaml": SUB.format("1.0.0")})
+    repo.write({"charts/api/charts/db/values.yaml": "size: 7\n"})
+    answer = ask(capsys)
+    assert steps(ask(capsys, "api.port")) == [("Start", None, 1), ("Port", 1, 2)]
+    assert steps(ask(capsys, "api.db.size")) == [("Start", None, 7)]
+    assert [c["subject"] for c in answer["changes"]] == ["Start", "Port"]
+    assert "today's copy in charts/ is used at every commit: db" in answer["notes"][0]
+
+
+def test_strange_dependencies_are_skipped_not_fatal(repo, capsys):
+    keep = {"charts/db/.gitkeep": "", "values.yaml": "a: 1\n"}
+    repo.commit("Empty folder", {"Chart.yaml": WITH_DB.format("1.0.0"), **keep})
+    long = CHART + f"dependencies:\n  - {{name: {'x' * 300}, version: 1.0.0}}\n"
+    broken = repo.commit("Long name", {"Chart.yaml": long, "values.yaml": "a: 2\n"})
+    repo.commit("Fixed", {"Chart.yaml": CHART, "values.yaml": "a: 3\n", "charts/db/.gitkeep": None})
+    answer = ask(capsys, "a")
+    assert steps(answer) == [("Empty folder", None, 1), ("Fixed", 1, 3)]
+    assert broken[:7] in " ".join(answer["notes"])
+    assert "/tmp" not in json.dumps(answer["notes"])
+
+
+def test_helmignore_counts_at_every_commit(repo, capsys):
+    files = {
+        "Chart.yaml": CHART,
+        "values.yaml": "a: 1\n",
+        ".helmignore": "charts/old/\n",
+        "charts/old/Chart.yaml": SUB.format("1.0.0").replace("db", "old"),
+        "charts/old/values.yaml": "x: 1\n",
+    }
+    repo.commit("Start", files)
+    assert [[v["key"] for v in c["values"]] for c in ask(capsys)["changes"]] == [["a"]]
+    repo.commit("Ignore the defaults", {".helmignore": "charts/old/\nvalues.yaml\n"})
+    assert steps(ask(capsys, "a")) == [("Start", None, 1), ("Ignore the defaults", 1, None)]
+
+
+def test_only_the_copies_that_helm_makes_of_global_are_left_out(repo, capsys):
+    values = "global: {region: eu}\nsettings:\n  global: {region: eu}\n"
+    files = {
+        "Chart.yaml": WITH_DB.format("1.0.0"),
+        "values.yaml": values,
+        "charts/db/Chart.yaml": SUB.format("1.0.0"),
+        "charts/db/values.yaml": "size: 1\n",
+    }
+    repo.commit("Start", files)
+    repo.commit(
+        "Ours", {"values.yaml": values.replace("  global: {region: eu}", "  global: {region: us}")}
+    )
+    repo.commit("Real", {"values.yaml": values.replace("eu", "us")})
+    assert steps(ask(capsys, "settings.global.region"))[1:] == [("Ours", "eu", "us")]
+    everything = ask(capsys)["changes"]
+    assert [v["key"] for v in everything[1]["values"]] == ["settings.global.region"]
+    assert [v["key"] for v in everything[2]["values"]] == ["global.region"]
+    assert steps(ask(capsys, "db.global.region"))[1:] == [("Real", "eu", "us")]
+
+
+# ----- reasons
+@pytest.mark.parametrize(
+    ("key", "defaults", "before", "after", "reason"),
+    [
+        ("a.b", "a: {b: 1}\n", "x: 1\n", "a: 5\n", "prod.yaml:1 replaces all of a"),
+        ("a.b", "a: {b: 1}\n", "a: 5\n", "x: 1\n",
+         "prod.yaml no longer replaces all of a, so the chart's default is used (values.yaml:1)"),
+        ("a", "a: {b: 1}\n", "a: 5\n", "x: 1\n",
+         "prod.yaml no longer sets one value here; it is a section now"),
+        ("a", "a: 1\n", "a: null\n", "x: 1\n",
+         "prod.yaml no longer removes it with null, "
+         "so the chart's default is used (values.yaml:1)"),
+        ("a.b", "a: {b: 1}\n", "x: 1\n", "a: null\n",
+         "prod.yaml:1 sets a to null, so Helm removes it"),
+    ],
+)  # fmt: skip
+def test_the_reason_when_a_section_or_null_is_involved(
+    repo, capsys, key, defaults, before, after, reason
+):
+    repo.commit("Start", {"Chart.yaml": CHART, "values.yaml": defaults, "prod.yaml": before})
+    repo.commit("Change", {"prod.yaml": after})
+    last = ask(capsys, key, "-f", "prod.yaml")["changes"][-1]
+    assert last["subject"] == "Change"
+    assert [v["reason"] for v in last["values"] if v["key"] == key] == [reason]
+
+
+def test_a_removed_chart(repo, capsys):
+    repo.commit("Start", {"Chart.yaml": CHART, "values.yaml": "a: 1\n"})
+    repo.commit("Remove", {"Chart.yaml": None})
+    repo.commit("Back", {"Chart.yaml": CHART})
+    answer = ask(capsys, "a")
+    assert steps(answer) == [("Start", None, 1), ("Remove", 1, None), ("Back", None, 1)]
+    assert reasons(answer)[1] == "the chart was removed"
+
+
+# ----- keys and paths
+def test_a_deleted_name_with_dots(repo, capsys):
+    repo.commit(
+        "Start", {"Chart.yaml": CHART, "values.yaml": "notes:\n  example.com/x: 1\n  y: 1\n"}
+    )
+    repo.commit("Remove", {"values.yaml": "notes:\n  y: 1\n"})
+    assert steps(ask(capsys, "notes.example.com/x")) == [("Start", None, 1), ("Remove", 1, None)]
+
+
+def test_a_chart_path_through_dots_and_links(repo, capsys, tmp_path, monkeypatch):
+    repo.commit(
+        "Start", {"c/Chart.yaml": CHART, "c/values.yaml": "a: 1\n", "envs/p.yaml": "a: 2\n"}
+    )
+    monkeypatch.chdir(repo.root / "envs")
+    assert steps(ask(capsys, "a", "../c", "-f", "p.yaml")) == [("Start", None, 2)]
+    (tmp_path / "link").symlink_to(repo.root)
+    monkeypatch.chdir(tmp_path)
+    assert steps(ask(capsys, "a", "link/c", "-f", "link/envs/p.yaml")) == [("Start", None, 2)]
+
+
+def test_empty_values_have_no_source_none(repo, capsys):
+    repo.commit("Start", {"Chart.yaml": CHART, "values.yaml": "a: {}\nb: {c: {}}\n"})
+    assert main(["history", "b", "--helm-major-version", "4"]) == 0
+    assert "None" not in capsys.readouterr().out
+
+
+# ----- the clone
+def test_a_partial_clone_names_the_cause(repo, capsys, tmp_path, monkeypatch):
+    repo.commit("Start", {"Chart.yaml": CHART, "values.yaml": "a: 1\n"})
+    repo.commit("Two", {"values.yaml": "a: 2\n"})
+    repo.git("config", "uploadpack.allowFilter", "true")
+    clone = tmp_path / "clone"
+    repo.git("clone", "-q", "--filter=blob:none", f"file://{repo.root}", str(clone))
+    monkeypatch.chdir(clone)
+    assert "this is a partial clone" in ask(capsys, "a", code=1)["error"]
+
+
+def test_a_shallow_clone_with_a_limit_that_was_not_reached(repo, capsys, tmp_path, monkeypatch):
+    clean_up(repo)
+    clone = tmp_path / "clone"
+    repo.git("clone", "-q", "--depth", "2", f"file://{repo.root}", str(clone))
+    monkeypatch.chdir(clone)
+    assert main(["history", "--limit", "50", "--helm-major-version", "4"]) == 0
+    out = capsys.readouterr().out
+    assert "shallow clone" in out and "--limit is" not in out
+
+
+def test_settings_that_would_hide_renames_or_names(repo, capsys):
+    repo.commit(
+        "Start", {"Chart.yaml": CHART, "values.yaml": "a: 1\n", "old.yaml": "a: 5\n"}, "Zoë"
+    )
+    repo.git("mv", "old.yaml", "new.yaml")
+    repo.commit("Move")
+    for name, value in (
+        ("diff.renameLimit", "1"),
+        ("diff.renames", "false"),
+        ("i18n.logOutputEncoding", "latin1"),
+    ):
+        repo.git("config", name, value)
+    answer = ask(capsys, "a", "-f", "new.yaml")
+    assert steps(answer) == [("Start", None, 5)] and answer["changes"][0]["author"] == "Zoë"
+
+
+def test_ctrl_c_ends_quietly(repo, monkeypatch, capsys):
+    from helm_valuetrace.history import replay
+
+    repo.commit("Start", {"Chart.yaml": CHART, "values.yaml": "a: 1\n"})
+
+    def interrupted(*_):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(replay._Reader, "_search", interrupted)
+    assert main(["history", "a", "--helm-major-version", "4"]) == 130
+    assert capsys.readouterr().err == ""
+
+
+def test_a_large_chart_does_not_take_quadratic_time(repo, capsys):
+    text = "".join(f"key{n}: {n}\n" for n in range(3000))
+    repo.commit("Start", {"Chart.yaml": CHART, "values.yaml": text})
+    repo.commit("One", {"values.yaml": text.replace("key7: 7", "key7: 8")})
+    start = time.monotonic()
+    assert steps(ask(capsys, "key7")) == [("Start", None, 7), ("One", 7, 8)]
+    assert time.monotonic() - start < 15  # about 2 seconds; it was 30
+
+
+def _grow(repo: Repo, rng: random.Random) -> None:
+    """A random history of branches and merges, some of which move the production file."""
+    filler = "".join(f"# line {n} of the production file\n" for n in range(20))
+    old, new = "prod.yaml", "envs/live.yaml"
+    where = {"main": old}
+
+    def change(branch: str, subject: str, move: bool = False) -> None:
+        files: dict[str, str | None] = {}
+        texts = {name: random_values(rng) for name in ("values.yaml", "prod")}
+        picked = rng.choice(["values.yaml", "prod"])
+        if picked == "values.yaml":
+            files["values.yaml"] = texts["values.yaml"]
+        if move and where[branch] == old:
+            (repo.root / "envs").mkdir(exist_ok=True)
+            repo.git("mv", old, new)
+            where[branch] = new
+        if picked == "prod":
+            files[where[branch]] = filler + texts["prod"]
+        repo.commit(subject, files)
+
+    start = {"values.yaml": random_values(rng), old: filler + random_values(rng)}
+    repo.commit("start", {"Chart.yaml": CHART, **start})
+    for number in range(4):
+        side = f"side{number}"
+        repo.git("checkout", "-q", "-b", side)
+        where[side] = where["main"]
+        moves = [rng.random() < 0.3 for _ in range(4)]
+        for step in range(2):
+            change(side, f"{side}.{step}", moves[step])
+        repo.git("checkout", "-q", "main")
+        for step in range(2):
+            change("main", f"main{number}.{step}", moves[2 + step])
+        repo.git("merge", "-q", "--no-ff", "--no-commit", side, check=False)
+        texts = [repo.git("show", f"{b}:{where[b]}") + "\n" for b in ("main", side)]
+        defaults = [repo.git("show", f"{b}:values.yaml") + "\n" for b in ("main", side)]
+        where["main"] = new if new in (where["main"], where[side]) else old
+        for name in (old, new):
+            (repo.root / name).unlink(missing_ok=True)
+        repo.commit(
+            f"merge{number}",
+            {"values.yaml": rng.choice(defaults), where["main"]: rng.choice(texts)},
+        )
+
+
+@pytest.mark.parametrize("seed", range(12))
+def test_every_change_is_true_through_merges_and_renames(repo, capsys, tmp_path, seed):
+    """Each change is compared with checkouts of the commit it names and of its parents."""
+    _grow(repo, random.Random(seed))
+    states: dict[str, dict[str, object]] = {}
+
+    def state(commit: str) -> dict[str, object]:
+        if commit not in states:
+            folder = tmp_path / commit
+            folder.mkdir()
+            names = repo.git("ls-tree", "-r", "--name-only", commit).split()
+            for name in names:
+                (folder / Path(name).name).write_text(repo.git("show", f"{commit}:{name}") + "\n")
+            production = next(str(folder / Path(n).name) for n in names if n in PRODUCTION)
+            capsys.readouterr()
+            assert main([str(folder), "-f", production, *HELM4, "-o", "json"]) == 0
+            rows = json.loads(capsys.readouterr().out)["values"]
+            states[commit] = {row["key"]: row["value"] for row in rows}
+        return states[commit]
+
+    def same(left: object, right: object) -> bool:
+        return json.dumps(left) == json.dumps(right)
+
+    name = next(name for name in PRODUCTION if (repo.root / name).exists())
+    answer = ask(capsys, "-f", name)
+    last: dict[str, object] = {}
+    for change in answer["changes"]:
+        here = state(change["commit"])
+        parents = [state(c) for c in repo.git("rev-parse", change["commit"] + "^@").split()]
+        for value in change["values"]:
+            key = value["key"]
+            old, new = (
+                value[side]["value"] if value[side]["present"] else "absent"
+                for side in ("before", "after")
+            )
+            told = (change["subject"], key, old, new)
+            assert same(new, here.get(key, "absent")), told
+            assert not any(same(new, parent.get(key, "absent")) for parent in parents), told
+            assert not parents or any(same(old, p.get(key, "absent")) for p in parents), told
+            assert same(old, last.get(key, "absent")), told
+            last[key] = new
+    now = {key: value for key, value in last.items() if value != "absent"}
+    assert same(dict(sorted(now.items())), dict(sorted(state(answer["metadata"]["head"]).items())))

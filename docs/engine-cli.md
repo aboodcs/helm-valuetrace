@@ -182,6 +182,7 @@ quietly with status 141, the shell's own status for a closed pipe.
 - **Client-side only:** Runs entirely locally without connecting to a Kubernetes cluster or reading a `kubeconfig`.
 - **Static template analysis:** `--template-analysis` statically scans `.Values.*` references; it does not evaluate dynamic template logic (`tpl`, `range`, `include`).
 - **Subcharts:** Dependencies already in `charts/` are always read, as folders or packaged `.tgz` files, by Helm's rules for version ranges, aliases, tags, conditions, `import-values` and `requirements.yaml`. Nothing is downloaded: run `helm dependency update` first. Packaged charts in `charts/` must end in `.tgz`.
+- **Helm versions:** every rule is checked against Helm 3.21.4 and 4.3.0. An older Helm 3 can treat some `null` values, mostly those of subcharts, in another way (seen with 3.19.0).
 - **YAML keys:** number and true/false keys become text, as in Helm. Keys that are null, a list or a mapping are refused with the line number.
 
 ## Install without internet access

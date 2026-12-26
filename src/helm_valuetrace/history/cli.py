@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import argparse
 import sys
+import time
+from dataclasses import replace
 from pathlib import Path
 
 from helm_valuetrace import __version__
@@ -14,13 +16,13 @@ from helm_valuetrace.cli import (
     add_value_source_arguments,
 )
 from helm_valuetrace.cli_errors import SafeArgumentParser, did_you_mean
-from helm_valuetrace.core import flatten_values
 from helm_valuetrace.exceptions import ValueTraceError
-from helm_valuetrace.models import PathKey, path_text
+from helm_valuetrace.models import path_text
 from helm_valuetrace.parsers.set_parser import _parse_key_path, parse_all_set_arguments
 
-from .replay import History, HistoryRequest, read_history
+from .replay import History, read_history
 from .report import render
+from .states import HistoryRequest
 
 
 def _program() -> str:
@@ -133,26 +135,46 @@ def _check_chart(chart: Path) -> None:
         )
 
 
-def _path(key: str, request: HistoryRequest) -> PathKey:
-    """The path of *key*. A name with a dot in it is found without escaping, as in --explain."""
-    path = _parse_key_path(key, argument_name="KEY")
-    for name in (request.chart / "values.yaml", *request.values_files):
-        from helm_valuetrace.core import load_values_file
-
-        if name.is_file():
-            values = flatten_values(load_values_file(name)[0])
-            known = {p[:i] for p in values for i in range(1, len(p) + 1)}
-            if path in known:
-                return path
-            same = [p for p in known if path_text(p) == key]
-            if len(same) == 1:
-                return same[0]
-    return path
+def _by_shown_name(request: HistoryRequest, name: str) -> History:
+    """A deleted value whose name has a dot, or an error that suggests a close name."""
+    history = _read(replace(request, key=(), name="", limit=None))
+    paths = [*history.current, *(v.path for c in history.changes for v in c.values)]
+    names = {path[:i]: path_text(path[:i]) for path in paths for i in range(1, len(path) + 1)}
+    same = [path for path, shown in names.items() if shown == name]
+    if len(same) != 1:
+        hint = did_you_mean(name, sorted(set(names.values())))
+        raise ValueTraceError(f"No commit has a value named {name!r}.{hint}")
+    return _read(replace(request, key=same[0]))
 
 
-def _not_found(key: str, history: History) -> str:
-    names = {path_text(path[:i]) for path in history.current for i in range(1, len(path) + 1)}
-    return f"No commit has a value named {key!r}.{did_you_mean(key, names)}"
+class _Progress:
+    """Says on a terminal that a long search is still running; asked at every commit."""
+
+    def __init__(self) -> None:
+        self.started = time.monotonic()
+        self.commits = 0
+        self.shown = 0.0
+
+    def __call__(self) -> bool:
+        self.commits += 1
+        now = time.monotonic()
+        if now - max(self.shown, self.started + 1) > 0.5 and sys.stderr.isatty():
+            self.shown = now
+            print(f"\rReading the Git history: {self.commits} commits", end="", file=sys.stderr)
+            sys.stderr.flush()
+        return False  # never stop because of this
+
+    def clear(self) -> None:
+        if self.shown:
+            print("\r\x1b[K", end="", file=sys.stderr)
+
+
+def _read(request: HistoryRequest) -> History:
+    progress = _Progress()
+    try:
+        return read_history(request, progress)
+    finally:
+        progress.clear()
 
 
 def run(args: argparse.Namespace) -> int:
@@ -185,20 +207,14 @@ def run(args: argparse.Namespace) -> int:
         limit=args.limit,
     )
     if key is not None:
-        request = _with_key(request, key)
-    history = read_history(request)
+        request = replace(request, key=_parse_key_path(key, argument_name="KEY"), name=key)
+    history = _read(request)
     if key is not None and not history.changes and not history.current:
-        raise ValueTraceError(_not_found(key, read_history(_with_key(request, None, limit=1))))
+        history = _by_shown_name(request, key)
     if args.no_redact:
         print("WARNING: redaction is OFF (--no-redact): secrets are shown.", file=sys.stderr)
     print(render(request, history, args.output, args.wide))
     return 0
-
-
-def _with_key(request: HistoryRequest, key: str | None, **changes) -> HistoryRequest:
-    from dataclasses import replace
-
-    return replace(request, key=_path(key, request) if key else (), **changes)
 
 
 def main(argv: list[str]) -> int:

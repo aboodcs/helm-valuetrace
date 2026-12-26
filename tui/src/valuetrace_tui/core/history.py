@@ -20,8 +20,18 @@ def stop() -> None:
     _STOP.set()
 
 
-def load(a: Analysis) -> eng.History:
-    """Every commit that changed a value of this setup, newest first. Runs in a thread."""
+def scope(path: eng.PathKey) -> eng.PathKey:
+    """What has to be read to follow *path*.
+
+    Every value is read together and only once. Two kinds are not among them and are read
+    alone: items of a list (a list is one value) and a subchart's own copy of ``global``.
+    """
+    alone = "global" in path[1:] or any(isinstance(part, int) for part in path)
+    return path if alone else ()
+
+
+def load(a: Analysis, key: eng.PathKey = ()) -> eng.History:
+    """The commits that changed a value of this setup, newest first. Runs in a thread."""
     _STOP.clear()
     names = Counter(path.name for path in a.request.values_files)
     files = [layer for layer in a.layers if layer.kind == "values-file"]
@@ -37,6 +47,7 @@ def load(a: Analysis) -> eng.History:
     request = eng.HistoryRequest(
         chart=a.chart.path,
         values_files=a.request.values_files,
+        key=key,
         set_entries=tuple(entries),
         helm_major_version=a.helm.major,
         patterns=None if a.patterns is None else tuple(a.base_patterns or ()),

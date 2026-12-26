@@ -72,4 +72,6 @@ def run_main(func: Callable[[list[str] | None], int], argv: list[str] | None = N
     except BrokenPipeError:
         _quiet_stdout()
         return BROKEN_PIPE_STATUS
+    except KeyboardInterrupt:
+        return 128 + signal.SIGINT  # Ctrl+C is not an error either: no traceback
     return code

@@ -22,6 +22,7 @@ from helpers import (
 from valuetrace_tui.cli import main as tui_main
 from valuetrace_tui.core import background, history
 from valuetrace_tui.core.config import SetOption
+from valuetrace_tui.core.engine_api import path_text
 
 
 def commit(folder: Path, author: str, subject: str, files: dict[str, str]) -> None:
@@ -207,7 +208,7 @@ def test_a_chart_without_git_says_so(tmp_path, monkeypatch):
 def test_git_is_read_only_when_somebody_looks_and_only_once(shop, monkeypatch):
     calls = []
     real = history.load
-    monkeypatch.setattr(history, "load", lambda a: calls.append(1) or real(a))
+    monkeypatch.setattr(history, "load", lambda *a: calls.append(1) or real(*a))
 
     async def scenario():
         async with main_screen(options(shop)) as (app, pilot):
@@ -216,6 +217,58 @@ def test_git_is_read_only_when_somebody_looks_and_only_once(shop, monkeypatch):
             await open_history(app, pilot)
             await press(pilot, "1", "5", "1", "h")
             assert calls == [1]
+
+    run(scenario)
+
+
+def test_h_on_a_list_item_and_on_a_copy_of_global(shop):
+    """Neither is among the values that are read together, so each is read alone."""
+    sub = "apiVersion: v2\nname: db\nversion: 1.0.0\n"
+    (shop / "charts/db").mkdir(parents=True)
+    base = "global: {region: eu}\nhosts: [{name: a}, {name: b}]\n"
+    files = {"charts/db/Chart.yaml": sub, "charts/db/values.yaml": "size: 1\n"}
+    commit(shop, "Sam", "Lists", {**files, "values.yaml": base})
+    commit(
+        shop, "Eva", "Edit", {"values.yaml": base.replace("eu", "us").replace("name: b", "name: c")}
+    )
+
+    async def scenario():
+        async with main_screen(options(shop)) as (app, pilot):
+            for name, expected in (
+                ("hosts[1].name", '"b" -> "c"'),
+                ("db.global.region", '"eu" -> "us"'),
+            ):
+                await command(app, pilot, f"history {name}")
+                await wait_for_text(app, pilot, f"History of {name}, 2")
+                assert rows(app)[0][1:] == ("Eva", expected)
+            await press(pilot, "5")
+            await wait_for_text(app, pilot, "History 5")
+            assert "db.global.region" not in screen_text(app)
+
+    run(scenario)
+
+
+@pytest.mark.parametrize("size", [(80, 24), (60, 14)])
+def test_the_reason_can_be_read_on_a_small_screen(shop, size):
+    many = "".join(f"value{n}: {n}\n" for n in range(40))
+    commit(shop, "Sam", "Many", {"prod.yaml": many})
+
+    async def scenario():
+        async with main_screen(options(shop), size=size) as (app, pilot):
+            assert "6 Help" in screen_text(app).splitlines()[1]
+            await press(pilot, "5")
+            await wait_for_text(app, pilot, "History 4")
+            seen = ""
+            await press(pilot, "tab", *["down"] * 20)  # value 20 or so of 42
+            chosen = path_text(app.screen.query_one("#history").selected_path())
+            await press(pilot, "tab")
+            for _ in range(30):
+                seen += unwrapped(screen_text(app)) + "\n"
+                await press(pilot, "down", wait=0.02)
+            assert chosen.startswith("value") and chosen in seen
+            assert "sets it now" in seen
+            await press(pilot, "tab")
+            assert app.focused.id == "hist-table"
 
     run(scenario)
 

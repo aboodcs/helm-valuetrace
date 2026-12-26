@@ -37,6 +37,9 @@ def build_parser() -> argparse.ArgumentParser:
         description=(
             "Interactive terminal UI for Helm ValueTrace. Read-only; never contacts a cluster."
         ),
+        epilog=(
+            "Which commit changed a value: vt history KEY [chart] -f FILE (see vt history --help)."
+        ),
     )
     p.add_argument(
         "chart",
