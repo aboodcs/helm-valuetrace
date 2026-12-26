@@ -49,9 +49,10 @@ def test_the_first_picture_shows_what_git_and_vt_really_print(tmp_path):
         done = subprocess.run(
             command.split(), cwd=shop, capture_output=True, text=True, check=True, timeout=60
         )
-        first = "bd8fa459" if command.startswith("git") else "2026-12-01"
-        line = next(x for x in done.stdout.splitlines() if x.startswith(first))
-        assert f">{line}<" in shown
+        # Git shows 7 or 8 characters of a commit here, depending on its version.
+        lines = [re.sub(r"^([0-9a-f]{7})[0-9a-f]+ ", r"\1 ", x) for x in done.stdout.splitlines()]
+        first = "bd8fa45 " if command.startswith("git") else "2026-12-01"
+        assert [f">{x}<" in shown for x in lines if x.startswith(first)] == [True]
 
 
 def test_the_steps_are_in_the_order_of_the_engine():
