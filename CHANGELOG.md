@@ -15,13 +15,17 @@ the terminal app.
   [the guide](docs/guide/history.md).
 - **The History view of the terminal app** (`5`): walk through the commits and see what each one
   changed. `h` on a value, in any view, shows only its own commits.
+- **`vt demo`** opens a small chart with a Git history and a question: who broke production? Any other
+  command runs on it too (`vt demo --report`, `vt demo history replicaCount`). Try it without
+  installing: `uvx --from helm-valuetrace vt demo`.
 
 ### Removed
 - **`render-check`, `impact`, `diagnose`, `whynot`, `autopsy` and `--local-dependencies`.** They were
   experiments beside the three questions this tool answers, and 40 % of the engine's code. To compare
   rendered manifests use `helm template` or helm-diff. They stay available in 0.3.0rc8
   (`pip install helm-valuetrace==0.3.0rc8`).
-- The documents and tools of the old pilot kit, and the pictures of version 0.2.
+- The documents and tools of the old pilot kit, the pictures of version 0.2, and the two video tours,
+  which showed 0.3.0rc7.
 
 ### Changed
 - In the terminal app Help is view `6` (or `?`). `:history NAME` opens the Git history of a value;

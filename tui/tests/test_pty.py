@@ -204,10 +204,14 @@ def test_tab_then_enter_opens_the_builtin_demo_from_a_non_chart_folder(
     monkeypatch.setenv("HOME", str(tmp_path))  # nothing else to list nearby
     term = launch(str(start))
     term.pump(4.0)
-    assert "Try the built-in demo chart" in term.text()
+    assert "Try the built-in demo: who broke production?" in term.text()
     term.send("\t", 0.8)  # focus moves to the charts-found list
     term.send("\r", 2.5)
-    assert "step 2 of 2" in term.text() and "shop" in term.text()
+    for _ in range(20):
+        if "the case" in term.text():
+            break
+        term.pump(0.5)
+    assert "the case" in term.text() and "shop 1.0.0" in term.text()
 
 
 def slow_helm(folder: Path) -> Path:

@@ -144,9 +144,10 @@ jobs:
           cd "$(dirname "$(find -L . -maxdepth 2 -name plugin.yaml | head -1)")"/tui/src/valuetrace_tui/demo/shop
           helm valuetrace --version
           helm valuetrace . -f prod.yaml --explain image.tag | tee /tmp/out.txt
-          grep -q 'prod.yaml:4' /tmp/out.txt
+          grep -q 'prod.yaml:3' /tmp/out.txt
           helm valuetrace tui --check
           "$HOME/.local/bin/vt" --check
+          "$HOME/.local/bin/vt" demo history replicaCount | grep Omar
       - name: Update and remove the plugin
         run: |
           helm plugin update valuetrace

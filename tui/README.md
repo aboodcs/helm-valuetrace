@@ -7,7 +7,7 @@ How to use it: [docs/guide/terminal-app.md](../docs/guide/terminal-app.md). It i
 | --- | --- |
 | `src/valuetrace_tui/core/` | what the screens show, without any screen: analysis, unused values, problems, history |
 | `src/valuetrace_tui/ui/` | the screens, built with [Textual](https://textual.textualize.io/) |
-| `src/valuetrace_tui/demo/` | the built-in demo chart |
+| `src/valuetrace_tui/demo/` | the built-in demo chart; `core/demo.py` gives it its Git history |
 | `tests/` | tests, with the saved screens in `tests/screens/` |
 | `examples/` | charts for the tests |
 

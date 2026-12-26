@@ -1,7 +1,7 @@
 # Where a value comes from
 
 **What it is for.** Helm builds the final values from the chart's `values.yaml`, then every
-`-f` file in order, then every `--set` option. When a value is not what you expect, you want
+`-f` file in order, then every `--set` option ([the exact order](../engine-cli.md#which-value-wins)). When a value is not what you expect, you want
 the file and line that set it, and the ones it replaced.
 
 ## Example

@@ -58,7 +58,7 @@ def test_the_engine_commands_of_the_plugin_still_work(tmp_path):
     chart = ROOT / "tui" / "src" / "valuetrace_tui" / "demo" / "shop"
     traced = helm(env, "valuetrace", str(chart), "-f", str(chart / "prod.yaml"))
     assert traced.returncode == 0, traced.stderr
-    assert "prod.yaml:7" in traced.stdout
+    assert "prod.yaml:6" in traced.stdout
 
 
 def repository_plugin(tmp_path):

@@ -193,16 +193,20 @@ TOUR = (
 )
 
 
-class TourScreen(ModalScreen[None]):
-    """Shown once, on the first run: four short lines."""
+class TourScreen(ModalScreen[str]):
+    """Shown once, on the first run: four short lines. The result is the key that closed it."""
+
+    def __init__(self, title: str = "welcome", text: tuple[str, ...] = TOUR) -> None:
+        super().__init__()
+        self._title, self._text = title, text
 
     def compose(self) -> ComposeResult:
         with Vertical(id="tour"):
-            yield Static(Text("\n".join(TOUR)))
+            yield Static(Text("\n".join(self._text)))
 
     def on_mount(self) -> None:
-        self.query_one("#tour").border_title = " welcome "
+        self.query_one("#tour").border_title = f" {self._title} "
 
     def on_key(self, event: events.Key) -> None:
         event.stop()
-        self.dismiss(None)
+        self.dismiss(event.key)

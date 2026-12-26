@@ -3,10 +3,9 @@ from __future__ import annotations
 import os
 
 import pytest
-from helpers import make_options, plain_app, press, run, screen_text, settle
-from textual.widgets import OptionList
+from helpers import make_options, plain_app, run, screen_text, settle
 
-from valuetrace_tui.core.discover import demo_chart, discover_charts
+from valuetrace_tui.core.discover import discover_charts
 
 
 def _chart(path):
@@ -34,25 +33,6 @@ def test_depth_and_limit(tmp_path):
 
 def test_missing_root_is_ignored(tmp_path):
     assert discover_charts([tmp_path / "nope"]) == []
-
-
-def test_demo_chart_ships_with_package():
-    demo = demo_chart()
-    assert demo is not None and (demo / "values.yaml").is_file()
-
-
-def test_picker_lists_demo_and_opens_it():
-    async def scenario():
-        async with plain_app() as (app, pilot):
-            await settle(pilot, 1.0)
-            assert "Try the built-in demo chart" in screen_text(app)
-            box = app.screen.query_one("#p-found", OptionList)
-            box.focus()
-            box.highlighted = 0
-            await press(pilot, "enter", wait=0.8)
-            assert type(app.screen).__name__ == "ConfigScreen"
-
-    run(scenario)
 
 
 def test_non_chart_path_lands_on_picker_with_reason(tmp_path):

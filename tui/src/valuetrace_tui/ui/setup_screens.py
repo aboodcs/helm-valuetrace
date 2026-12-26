@@ -14,11 +14,12 @@ from textual.screen import Screen
 from textual.widgets import Button, DirectoryTree, Input, OptionList, Static
 from textual.widgets.option_list import Option
 
+from ..core import demo
 from ..core import engine_api as eng
 from ..core.analysis import AnalysisError, ChartInfo, build_patterns, short_path, validate_chart
 from ..core.bundle import build_bundle
 from ..core.config import SET_KINDS, AnalysisRequest, SetOption, normalize_path
-from ..core.discover import demo_chart, discover_charts, has_chart
+from ..core.discover import discover_charts, has_chart
 from ..core.files import check_values_file
 from . import keys as keymap
 from .listing import Column, ItemList
@@ -133,16 +134,16 @@ class ProjectScreen(Screen[None]):
         box = self.query_one("#p-found", OptionList)
         box.clear_options()
         self._found = []
-        demo = demo_chart()
-        if demo is not None:
-            self._found.append(demo)
-            box.add_option(Option(Text("Try the built-in demo chart (safe to explore)", style=KEY)))
+        shipped = has_chart(demo.SHOP)
+        if shipped:
+            self._found.append(demo.SHOP)
+            box.add_option(Option(Text("Try the built-in demo: who broke production?", style=KEY)))
         for chart in charts:
             if chart in self._found:
                 continue
             self._found.append(chart)
             box.add_option(Option(Text(safe(str(chart)))))
-        if len(self._found) == (1 if demo else 0):
+        if len(self._found) == int(shipped):
             box.add_option(
                 Option(Text("No Helm charts found nearby. Type a path above.", style=DIM))
             )
@@ -155,6 +156,10 @@ class ProjectScreen(Screen[None]):
     def _pick_found(self, event: OptionList.OptionSelected) -> None:
         if event.option_index < len(self._found):
             chart = self._found[event.option_index]
+            if chart == demo.SHOP:
+                chart = demo.folder() or chart
+                self.app.initial_files = (chart / "prod.yaml",)  # type: ignore[attr-defined]
+                self.app.autorun = True  # type: ignore[attr-defined]
             self.query_one("#p-path", Input).value = str(chart)
             self._proceed(str(chart))
 
@@ -483,7 +488,8 @@ class ConfigScreen(Screen[None]):
             return
         # The copy of a pipe is gone after this run: nothing to open next time.
         kept = tuple(f for f in request.values_files if not eng.is_piped(f))
-        self.app.session.remember(request.chart, kept)  # type: ignore[attr-defined]
+        if not demo.is_demo(request.chart):  # it is gone after this run
+            self.app.session.remember(request.chart, kept)  # type: ignore[attr-defined]
         self._message("")
         self.app.push_screen(MainScreen(bundle, self.app.redaction))  # type: ignore[attr-defined]
 

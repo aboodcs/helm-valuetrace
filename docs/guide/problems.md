@@ -6,10 +6,10 @@ The report lists them with a plain explanation, and can fail a CI job.
 ## Example
 
 ```bash
-cd tui/src/valuetrace_tui/demo/shop
-valuetrace-tui . -f prod.yaml --report                    # values and problems as text
-valuetrace-tui . -f prod.yaml --report --fail-on warning  # exit status 2 on any problem
-helm-valuetrace . -f prod.yaml --strict-unknown           # exit status 2 on unknown keys
+vt demo --report                                         # the built-in demo
+vt CHART -f values-prod.yaml --report                    # your chart: values and problems as text
+vt CHART -f values-prod.yaml --report --fail-on warning  # exit status 2 on any problem
+helm-valuetrace CHART -f values-prod.yaml --strict-unknown  # exit status 2 on unknown keys
 ```
 
 ![--report on the demo: a type change, an unknown key and the NO trap](../images/report.svg)

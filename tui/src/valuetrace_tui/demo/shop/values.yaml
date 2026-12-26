@@ -1,4 +1,4 @@
-# Demo values. In valuetrace-tui try 2 (unused values) and 3 (problems).
+# Defaults of the shop chart
 replicaCount: 2
 image:
   repository: nginx
@@ -11,4 +11,4 @@ ingress:
 database:
   password: change-me
 country: GB
-legacyFlag: true        # nothing in the chart uses this
+legacyFlag: true

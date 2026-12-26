@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import os
 import re
 import signal
 import sys
@@ -38,7 +39,8 @@ def build_parser() -> argparse.ArgumentParser:
             "Interactive terminal UI for Helm ValueTrace. Read-only; never contacts a cluster."
         ),
         epilog=(
-            "Which commit changed a value: vt history KEY [chart] -f FILE (see vt history --help)."
+            "vt history KEY [chart] -f FILE: which commit changed a value (vt history --help). "
+            "vt demo [any option]: the same program on a built-in example."
         ),
     )
     p.add_argument(
@@ -440,6 +442,8 @@ def _main(argv: list[str] | None = None) -> int:
     words = list(sys.argv[1:] if argv is None else argv)
     if status.ok and words[:1] == ["history"]:  # a chart folder with this name: ./history
         return engine_api.run_history_command(words[1:])
+    if status.ok and words[:1] == ["demo"]:
+        return _demo(words[1:])
     try:
         args = build_parser().parse_args(argv)
     except Exception as exc:
@@ -495,6 +499,22 @@ def _main(argv: list[str] | None = None) -> int:
                 return 1
             args.no_session = True  # the unpacked path changes every run
         return _launch(args, chart_arg, sets)
+
+
+def _demo(rest: list[str]) -> int:
+    """``vt demo``: the app, or any other vt command, in the built-in demo's folder."""
+    from .core import demo
+
+    folder = demo.folder()
+    if folder is None:
+        print("The built-in demo is missing from this installation.", file=sys.stderr)
+        return 1
+    here = Path.cwd()
+    os.chdir(folder)
+    try:
+        return _main(demo.words(rest))
+    finally:
+        os.chdir(here)
 
 
 def _launch(args: argparse.Namespace, chart_arg: Path | None, sets: list[SetOption]) -> int:

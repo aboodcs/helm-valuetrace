@@ -6,10 +6,10 @@ setting, or a typo that Helm accepts without a word.
 ## Example
 
 ```bash
-cd tui/src/valuetrace_tui/demo/shop
-valuetrace-tui . -f prod.yaml --usage                   # every value: where it ends up
-valuetrace-tui . -f prod.yaml --where image.tag         # one value: who set it, where it goes
-valuetrace-tui . -f prod.yaml --usage --fail-on-unused  # exit status 2 if one is NOT SEEN
+vt demo --usage                                      # the built-in demo: where each value ends up
+vt CHART -f values-prod.yaml --usage                   # your chart
+vt CHART -f values-prod.yaml --where image.tag         # one value: who set it, where it goes
+vt CHART -f values-prod.yaml --usage --fail-on-unused  # exit status 2 if one is NOT SEEN
 ```
 
 ![--usage on the demo chart: seven values used, three NOT SEEN](../images/usage.svg)
