@@ -30,7 +30,7 @@ the terminal app.
 - The wheel holds the two programs only, without examples and documents.
 
 ### For contributors
-- CI takes about 3 minutes instead of 15 to 20: the oldest and the newest Python on every push, tests in
+- CI takes about 5 minutes instead of 15 to 20: the oldest and the newest Python on every push, tests in
   parallel, and a new push cancels the run before it. Every Python from 3.10 to 3.14 with Helm 3 and 4
   still has to pass before anything is published.
 
