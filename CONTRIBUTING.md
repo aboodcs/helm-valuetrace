@@ -4,13 +4,27 @@
 python3 -m venv .venv && . .venv/bin/activate
 pip install -e ".[dev]"
 export HELM_BIN="$(command -v helm)"        # as CI does; some tests need it
-pytest -q && (cd tui && pytest -q)          # engine, then the terminal app
+pytest -n auto && (cd tui && pytest -n auto)  # the engine, then the terminal app
 ruff check src tests tui scripts && ruff format --check src tests tui scripts
 ```
 
+| Folder | What belongs there |
+| --- | --- |
+| `src/helm_valuetrace/` | the engine and its command line; `history/` is the Git part |
+| `tui/` | the terminal app ([its rules](tui/README.md)) |
+| `tests/`, `tui/tests/` | the tests; `tests/fixtures/` holds small charts for them |
+| `docs/guide/` | one page for each feature |
+| `scripts/` | tools for this repository: pictures, videos, the feature table, the pre-push check |
+| `bin/`, `plugin.yaml`, `install-local.sh`, `scripts/install.sh` | the Helm plugin |
+
 - Every fix comes with a test that fails without it.
-- Never remove or weaken a test or a safety check; explain every changed test in the commit.
-- Nothing goes into the docs that you did not run. Pictures in `docs/images/` are made from
-  the real programs with `python scripts/make_screenshots.py`.
-- `docs/FEATURES.md` is generated: `python scripts/make_features.py`.
-- Run the suites with both Helm 3 and Helm 4 (`HELM_BIN=/path/to/helm`).
+- Never weaken a test or a safety check without saying why in the commit.
+- Nothing goes into the docs that you did not run. The pictures in `docs/images/` are made from
+  the real programs with `python scripts/make_screenshots.py`, and `docs/FEATURES.md` with
+  `python scripts/make_features.py`.
+
+CI runs both suites on the oldest and the newest Python, with Helm 3 and Helm 4. Every version in
+between is tested before a release.
+
+`sh scripts/install_hooks.sh` installs a check that stops a push with a secret in it, or to a
+remote that is not on this clone's list (`git config --add valuetrace.allowedRemote OWNER/NAME`).

@@ -19,7 +19,7 @@ Check it, and update it later:
 
 ```bash
 vt --check
-pip install --upgrade helm-valuetrace             # do not stay on 0.3.0rc7: it can use a lot of memory
+pip install --upgrade helm-valuetrace
 ```
 
 VirusTotal's command-line tool is also called `vt`. If you use it, install ValueTrace in its own
@@ -67,8 +67,7 @@ together with its `vt` command.
 ValueTrace uses the rules of the `helm` on your `PATH`. Choose another binary with
 `HELM_BIN=/path/to/helm`, or force the rules with `--helm-major-version 3` or `4`. Without Helm it
 follows Helm 3 and says so. These need Helm: the unused-values check (`--usage`, `--where` and the
-Unused view), the Helm plugin, and the advanced commands (without Helm they stop with status 3 and say
-`INCONCLUSIVE`).
+Unused view) and the Helm plugin. `history` needs Git.
 
 ## Troubleshooting
 
@@ -172,6 +171,11 @@ Say which rules you deploy with:
 vt CHART -f values-prod.yaml --helm-major-version 3
 ```
 
+### `is not in a Git repository`
+
+`vt history` reads the commits of the repository that holds the chart. Run it in your clone, not on a
+copy or an unpacked `.tgz`. In CI fetch every commit (`fetch-depth: 0` with `actions/checkout`).
+
 ### `needs an interactive terminal`
 
 You are in a script or in CI. Print text instead:
@@ -187,5 +191,3 @@ vt CHART -f values-prod.yaml --report
 ```bash
 vt --check
 ```
-
-More about the engine: [docs/engine-cli.md](engine-cli.md#troubleshooting).

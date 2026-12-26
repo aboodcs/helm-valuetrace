@@ -35,8 +35,9 @@ those too (shown as "same value, set elsewhere"; in JSON `WINNING_SOURCE_CHANGED
   are then named from there, and only real changes remain.
 - **Expecting rendered manifests.** `diff` compares values (and, with
   `--include-source-changes`, their sources). For the
-  rendered resources see `impact` in [advanced.md](../advanced.md).
+  rendered resources use `helm template` or helm-diff.
 - **Different Helm versions on the two sides.** Both sides follow the same Helm unless you
   give `--before-helm-major-version` or `--after-helm-major-version`.
 - **Secrets.** Redaction is always on in `diff`; a changed secret shows as changed, never
   its value.
+- **Looking for the commit that changed a value.** That is [history](history.md).

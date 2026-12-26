@@ -12,6 +12,7 @@ def test_no_video_is_kept_in_the_repository():
     assert [p.name for p in (ROOT / "docs").rglob("*.mp4")] == []
     assert {p.name for p in (ROOT / "docs" / "media").glob("*.gif")} >= {
         "demo.gif",
+        "history.gif",
         "tui-preview.gif",
     }
 
