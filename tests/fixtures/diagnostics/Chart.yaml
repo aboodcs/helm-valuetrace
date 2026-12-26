@@ -1,5 +1,0 @@
-apiVersion: v2
-name: diagnostic-example
-description: Offline environment-refresh and rendered Service-scope examples
-version: 0.1.0
-type: application

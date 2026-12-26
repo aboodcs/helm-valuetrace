@@ -1,4 +1,4 @@
-"""The workspace: one frame, five views and a way back."""
+"""The workspace: one frame, six views and a way back."""
 
 from __future__ import annotations
 
@@ -21,6 +21,7 @@ from .chrome import Bar, CommandBar, Header, Tabs, TourScreen
 from .views import (
     CompareView,
     HelpView,
+    HistoryView,
     ProblemsView,
     SourcesView,
     UnusedView,
@@ -41,6 +42,7 @@ class MainScreen(Screen[None]):
         ],
         Binding("tab,shift+tab", "switch_side", "Details", priority=True, show=False),
         Binding("slash", "filter", "Filter", show=False),
+        Binding("h", "history", "History", show=False),
         Binding("colon", "command", "Command", show=False),
         Binding("question_mark", "help", "Help", show=False),
         Binding("q", "quit_app", "Quit", show=False),
@@ -64,6 +66,7 @@ class MainScreen(Screen[None]):
             yield UnusedView(id="unused")
             yield ProblemsView(id="problems")
             yield SourcesView(id="sources")
+            yield HistoryView(id="history")
             yield HelpView(id="help")
             yield CompareView(id="compare")
         yield Bar(id="bar")
@@ -81,13 +84,13 @@ class MainScreen(Screen[None]):
             self.call_after_refresh(lambda: self.app.push_screen(TourScreen()))
 
     def on_unmount(self) -> None:
-        from ..core.usage import stop_all
+        from ..core.background import stop_all
 
         stop_all()  # Ctrl+C: quitting never waits for helm
 
     def _leave(self, then: Any) -> None:
         """Stop the unused check first: Textual waits for running workers."""
-        from ..core.usage import stop_all
+        from ..core.background import stop_all
 
         stop_all()
         then()
@@ -133,9 +136,6 @@ class MainScreen(Screen[None]):
         self.call_after_refresh(self._view(name).focus_list)
 
     def action_goto(self, name: str) -> None:
-        if name == self.current:
-            self._view(name).focus_list()
-            return
         self._stack.clear()
         self._view(name).opened()
         self._show(name)
@@ -177,6 +177,19 @@ class MainScreen(Screen[None]):
         self._push_to("values")
         self.query_one("#values", ValuesView).select(path)
 
+    def show_history(self, path: PathKey) -> None:
+        """The commits that changed one value, or a section."""
+        self.query_one("#history", HistoryView).follow(path)
+        self._push_to("history")
+
+    def action_history(self) -> None:
+        view = self._view(self.current)
+        path = view.selected_path()
+        if path is not None:
+            self.show_history(path)
+        else:
+            self.notify("Select a value first; h shows which commits changed it.")
+
     def open_source(self, layer: int, line: int | None, target: Analysis | None = None) -> None:
         self.query_one(SourcesView).open(layer, line, target or self.bundle.analysis)
         self._push_to("sources")
@@ -214,20 +227,23 @@ class MainScreen(Screen[None]):
             self._leave(self.app.exit)
         elif command == "tour":
             self.app.push_screen(TourScreen())
-        elif command == "history":
-            self._history(rest.strip())
+        elif command in ("value", "history"):
+            self._named(command, rest.strip())
         elif command == "compare" and self.current != "compare":
             self._push_to("compare")
         else:
             self.action_goto(command)
 
-    def _history(self, wanted: str) -> None:
+    def _named(self, command: str, wanted: str) -> None:
+        """``:value NAME`` and ``:history NAME``."""
         if not wanted:
-            self.action_goto("values")
+            self.action_goto("values" if command == "value" else "history")
             return
         hits = search_paths(self.bundle.analysis, wanted, limit=50)
-        exact = [p for p in hits if path_text(p) == wanted]
-        if exact or hits:
-            self.show_value((exact or hits)[0])
-        else:
+        path = next((p for p in hits if path_text(p) == wanted), hits[0] if hits else None)
+        if path is None:
             self.notify(f"No value matches {wanted!r}.", markup=False)
+        elif command == "value":
+            self.show_value(path)
+        else:
+            self.show_history(path)

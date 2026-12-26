@@ -1,7 +1,6 @@
 """A missing -f/--values file is an input error: exit 1 with a clear message.
 
-Bug: input capture mapped the resulting OSError to
-LOCAL_DEPENDENCY_LAYOUT_UNSUPPORTED and exit 3 (chart/dependency error).
+Bug: input capture reported it as a chart problem (exit 3).
 """
 
 from __future__ import annotations

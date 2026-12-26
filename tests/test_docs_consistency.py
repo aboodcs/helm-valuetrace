@@ -14,24 +14,18 @@ from pathlib import Path
 import pytest
 
 from helm_valuetrace import __version__ as ENGINE_VERSION
-from helm_valuetrace.autopsy.cli import build_autopsy_parser
 from helm_valuetrace.cli import build_parser as build_trace_parser
 from helm_valuetrace.diff_cli import build_parser as build_diff_parser
-from helm_valuetrace.impact.cli import build_impact_parser
-from helm_valuetrace.rendering.cli import build_render_parser
-from helm_valuetrace.whynot.cli import build_whynot_parser
+from helm_valuetrace.history.cli import build_parser as build_history_parser
 
 ROOT = Path(__file__).resolve().parents[1]
 REPO_URL = "https://github.com/aboodcs/helm-valuetrace"
 RAW_URL = "https://raw.githubusercontent.com/aboodcs/helm-valuetrace/main/"
 
-# The user-facing docs. docs/pilot/ is a record of an old pilot kit, and the changelog
-# describes earlier versions, so neither has to match today's programs.
+# The user-facing docs. The changelog describes earlier versions, so it does not have to
+# match today's programs.
 TOP_DOCS = ("README.md", "tui/README.md", "CONTRIBUTING.md", "SECURITY.md")
-USER_DOCS = sorted(
-    {ROOT / name for name in TOP_DOCS}
-    | {p for p in (ROOT / "docs").rglob("*.md") if "pilot" not in p.relative_to(ROOT).parts}
-)
+USER_DOCS = sorted({ROOT / name for name in TOP_DOCS} | set((ROOT / "docs").rglob("*.md")))
 
 
 def read(path: Path) -> str:
@@ -46,38 +40,17 @@ def project_version(pyproject: str) -> str:
 # --- versions ---------------------------------------------------------------------------
 
 
-def semver(version: str) -> str:
-    """0.3.0rc6.dev17 (PEP 440) -> 0.3.0-rc.6.dev17 (the Helm plugin's SemVer)."""
-    match = re.fullmatch(r"(\d+\.\d+\.\d+)(?:(a|b|rc)(\d+))?(?:\.dev(\d+))?", version)
-    assert match, version
-    base, kind, number, dev = match.groups()
-    text = base + (f"-{kind}.{number}" if kind else "")
-    return text + (f".dev{dev}" if dev else "")
-
-
-def test_the_engine_version_is_the_same_everywhere():
+def test_one_version_everywhere():
+    """The package, the Helm plugin, the commands and the terminal app have one version."""
     project = project_version("pyproject.toml")
-    plugin = re.search(r"^version:\s*(\S+)", read(ROOT / "plugin.yaml"), re.M).group(1)
-    assert project == ENGINE_VERSION, "pyproject.toml and src/helm_valuetrace/__init__.py"
-    assert plugin == semver(project), "plugin.yaml"
-    for name in ("docs/versioning.md", "docs/engine-cli.md"):
-        text = read(ROOT / name)
-        assert f"`{project}`" in text or f"**{project}**" in text, name
-        assert semver(project) in text, name
-    assert f"version-v{project}-" in read(ROOT / "docs/engine-cli.md"), "the version badge"
-    assert f"`helm-valuetrace` {project}," in read(ROOT / "docs/FEATURES.md")
-    base = re.match(r"\d+\.\d+\.\d+(?:rc\d+)?", project).group(0)
-    assert f"Version {base} (engine)" in read(ROOT / "README.md"), "the README preview note"
-
-
-def test_the_terminal_app_version_is_the_same_everywhere():
-    # The app ships in the engine's package; its own version is only in the module.
-    project = re.search(
-        r'__version__ = "([^"]+)"', read(ROOT / "tui/src/valuetrace_tui/__init__.py")
-    ).group(1)
-    assert f"and {project} (terminal app)" in read(ROOT / "README.md")
+    app = re.search(r'__version__ = "([^"]+)"', read(ROOT / "tui/src/valuetrace_tui/__init__.py"))
+    plugin = re.search(r"^version:\s*(\S+)", read(ROOT / "plugin.yaml"), re.M)
+    assert re.fullmatch(r"\d+\.\d+\.\d+", project), "a release has only numbers"
+    assert project == ENGINE_VERSION == app.group(1) == plugin.group(1)
     assert f"`{project}`" in read(ROOT / "docs/versioning.md")
-    assert f"`valuetrace-tui` {project}." in read(ROOT / "docs/FEATURES.md")
+    assert f"Helm ValueTrace {project}." in read(ROOT / "docs/FEATURES.md")
+    assert f"\nVersion {project}. " in read(ROOT / "README.md")
+    assert re.search(r"^## (\S+) \(", read(ROOT / "CHANGELOG.md"), re.M).group(1) == project
 
 
 # --- links ------------------------------------------------------------------------------
@@ -142,11 +115,7 @@ def engine_parsers() -> dict[str, set[str]]:
     return {
         "": parser_options(build_trace_parser()),
         "diff": parser_options(build_diff_parser()),
-        "render-check": parser_options(build_render_parser()),
-        "impact": parser_options(build_impact_parser("impact")),
-        "diagnose": parser_options(build_impact_parser("diagnose")),
-        "whynot": parser_options(build_whynot_parser()),
-        "autopsy": parser_options(build_autopsy_parser()),
+        "history": parser_options(build_history_parser()),
     }
 
 
@@ -164,7 +133,7 @@ ENGINE_START = re.compile(
     r"python3? -m helm_valuetrace(?:\.cli)?)(?=\s|$)"
 )
 TUI_START = re.compile(r"(?:^|[\s(`$])(?:valuetrace-tui|vt|helm valuetrace tui)(?=\s|$)")
-SUBCOMMANDS = ("diff", "render-check", "impact", "diagnose", "whynot", "autopsy")
+SUBCOMMANDS = ("diff", "history")
 END = re.compile(r"\s(?:#|\||&&|;|>)")
 
 
@@ -186,6 +155,8 @@ def documented_commands():
             engine = ENGINE_START.search(line)
             if tui and (not engine or tui.start() <= engine.start() or " tui" in tui.group(0)):
                 words, program, sub = line[tui.end() :].split(), "tui", ""
+                if words[:1] == ["history"]:  # vt history is the engine's command
+                    program, sub = "engine", "history"
             elif engine:
                 words, program = line[engine.end() :].split(), "engine"
                 sub = words[0] if words and words[0] in SUBCOMMANDS else ""
@@ -220,14 +191,10 @@ def test_the_check_finds_commands_in_the_docs():
 
 
 CURRENT_DOCS = [
-    path
-    for path in [
-        ROOT / "README.md",
-        ROOT / "CONTRIBUTING.md",
-        ROOT / "tui" / "README.md",
-        *sorted((ROOT / "docs").rglob("*.md")),
-    ]
-    if "pilot" not in path.relative_to(ROOT).parts  # kept as history
+    ROOT / "README.md",
+    ROOT / "CONTRIBUTING.md",
+    ROOT / "tui" / "README.md",
+    *sorted((ROOT / "docs").rglob("*.md")),
 ]
 
 

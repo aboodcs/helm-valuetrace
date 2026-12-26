@@ -326,7 +326,7 @@ class HelmCompatibilityMatrix(unittest.TestCase):
 
     # Merge note: Line A's test_normal_mode_ignores_dependency_artifacts is not ported.
     # Line B rejects packaged dependency archives in trace (PACKAGED_DEPENDENCIES_UNSUPPORTED,
-    # a decompression-bomb safeguard in rendering/inputs.py); that gate is kept.
+    # a safeguard against decompression bombs); that gate is kept.
 
 
 class HarnessTests(unittest.TestCase):

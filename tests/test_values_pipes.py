@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 import os
-import re
 import signal
 import socket
 import subprocess
@@ -167,49 +166,6 @@ def test_the_source_has_a_clear_name(work, command):
     for bad in ("/proc/", "/dev/fd", "pipe:[", "valuetrace-values-"):
         assert bad not in shown, shown
     assert list((work / "tmp").iterdir()) == []
-
-
-@pytest.mark.parametrize(
-    ("command", "expected"),
-    [
-        ("render-check c --samples 2 -f <(echo 'a: 1')", '"completed_samples": 2'),
-        (
-            "impact c --before-values <(echo 'a: 1') --after-values <(echo 'a: 2')",
-            '"classification": "VERIFIED"',
-        ),
-        (
-            "whynot c --expect-kind Secret --candidate a -f <(echo 'a: 1')",
-            '"baseline_validated": true',
-        ),
-    ],
-)
-def test_rendering_commands_read_pipes(work, command, expected):
-    helm = os.environ.get("HELM_BIN")
-    if not helm:
-        pytest.skip("HELM_BIN is not set")
-    done = bash(work, f"{ENGINE} {command} -o json --helm-executable {helm}")
-    assert expected in done.stdout, done.stdout + done.stderr
-    assert list((work / "tmp").iterdir()) == []
-
-
-@pytest.mark.parametrize(
-    "command",
-    [
-        "whynot c --expect-kind Secret --candidate a -f <(echo 'a: 1') --export-witnesses out",
-        "autopsy c --rule IMMUTABLE_SELECTOR_CHANGE --before-values <(echo 'a: 1') "
-        "--after-values mid.yaml --export-reduction out",
-    ],
-)
-def test_an_export_cannot_name_a_pipe(work, command):
-    rules = bash(work, f"{ENGINE} autopsy --help").stdout
-    first = re.search(r"--rule \{([^,}]+)", rules)
-    assert first
-    done = bash(
-        work, f"{ENGINE} {command.replace('IMMUTABLE_SELECTOR_CHANGE', first[1].split()[0])}"
-    )
-    assert done.returncode == 1 and "needs values files that stay" in done.stderr, done.stderr
-    assert "YOUR-COMMAND > saved.yaml" in done.stderr and "saved.yaml" in done.stderr
-    assert not (work / "out").exists()
 
 
 @pytest.mark.parametrize("args", ["-f /dev/stdin -f /dev/stdin", "-f - -f /dev/stdin"])

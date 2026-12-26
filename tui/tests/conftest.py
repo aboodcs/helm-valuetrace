@@ -10,7 +10,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).parent))
 
-from valuetrace_tui.core import engine_api
+from valuetrace_tui.core import engine_api, history, usage
 from valuetrace_tui.core.config import AnalysisRequest, RedactionPolicy, SetOption
 from valuetrace_tui.core.helm import HelmInfo, detect_helm
 
@@ -47,6 +47,14 @@ def pytest_collection_modifyitems(config, items):
     for item in items:
         if "helm" in item.keywords:
             item.add_marker(skip)
+
+
+@pytest.fixture(autouse=True)
+def nothing_is_stopped():
+    """A test that closes the app ends all checks of the process. That must not end the checks
+    of the next test, whichever that is: tests run in parallel, so their order changes."""
+    usage._STOP.clear()
+    history._STOP.clear()
 
 
 @pytest.fixture(scope="session")

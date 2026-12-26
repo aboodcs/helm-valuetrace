@@ -149,34 +149,19 @@ def test_second_link_is_named_when_it_leaves(tmp_path, capsys):
     assert ("hop points outside" in err) or ("templates/x.yaml points outside" in err)
 
 
-def test_render_check_follows_inside_links_and_explains_refusals(tmp_path, capsys):
-    if not os.environ.get("HELM_BIN"):
-        pytest.skip("HELM_BIN is not set")
-    chart = make_chart(tmp_path)
-    inside(chart)
-    assert main(["render-check", str(chart), "--helm-executable", os.environ["HELM_BIN"]]) == 0
-    capsys.readouterr()
-    leaves(chart)
-    assert main(["render-check", str(chart), "--helm-executable", os.environ["HELM_BIN"]]) == 3
-    out = capsys.readouterr().out
-    assert "UNSUPPORTED_INPUT_SYMLINK" in out
-    assert "points outside the chart folder" in out and "names the link" in out
-
-
 def test_a_folder_larger_than_the_file_budget_is_refused(tmp_path):
     # Entries are sorted before the scan; a folder is read into memory only up to the budget.
-    from helm_valuetrace.rendering.contracts import ExecutionLimits, RenderFailure
-    from helm_valuetrace.rendering.inputs import capture_inputs
+    from helm_valuetrace.snapshot import SnapshotError, SnapshotLimits, capture_inputs
 
     chart = make_chart(tmp_path)
     for n in range(8):
         (chart / "shared" / f"f{n}.yaml").write_text("{}\n")
     with (
-        pytest.raises(RenderFailure) as caught,
-        capture_inputs(chart, ((),), ExecutionLimits(max_files=5)),
+        pytest.raises(SnapshotError) as caught,
+        capture_inputs(chart, limits=SnapshotLimits(max_files=5)),
     ):
         pass
     assert str(caught.value) == "INPUT_FILE_LIMIT"
-    with capture_inputs(chart, ((),), ExecutionLimits(max_files=64)) as captured:
+    with capture_inputs(chart, limits=SnapshotLimits(max_files=64)) as captured:
         names = sorted(p.name for p in (captured.chart / "shared").iterdir())
     assert names == ["base.yaml", "cm.yaml"] + [f"f{n}.yaml" for n in range(8)]

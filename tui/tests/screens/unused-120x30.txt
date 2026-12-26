@@ -1,5 +1,5 @@
  demo-app 1.4.0   4 sources   2 errors  2 warnings   Helm v4.test
-  1 Values   2 Unused   3 Problems   4 Sources   5 Help
+  1 Values   2 Unused   3 Problems   4 Sources   5 History   6 Help
 ╭─ Unused 3 of 23 ─────────────────────────────────────────────────────╮╭─ Details ────────────────────────────────────╮
 │ NAME               VALUE                                   STATE     ││ imaage.pullPolicy                            │
 │ imaage.pullPolicy  "Always"                                unused    ││                                              │
@@ -11,7 +11,7 @@
 │                                                                      ││ Value   "Always"  (string)                   │
 │                                                                      ││ Set by  local-debug.yaml:6                   │
 │                                                                      ││                                              │
-│                                                                      ││ History, last one wins                       │
+│                                                                      ││ Set in, last one wins                        │
 │                                                                      ││ > local-debug.yaml:6  "Always"               │
 │                                                                      ││                                              │
 │                                                                      ││ Not in the chart's own defaults. Check the   │

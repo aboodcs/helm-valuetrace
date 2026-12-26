@@ -1,7 +1,7 @@
 # The terminal app
 
-**What it is for.** The same answers as the commands, to browse: every value with its
-history, the unused values and the problems, each one key away.
+**What it is for.** The same answers as the commands, to browse: every value with who set it,
+the commits that changed it, the unused values and the problems, each one key away.
 
 ## Example
 
@@ -17,42 +17,58 @@ Without a chart it starts with a list of charts near you and the built-in demo:
 ![The start screen: type a folder or pick a chart found nearby](../images/tui-picker.svg)
 
 Every view has the same frame: chart and problems on top, the list on the left, the details
-of the selected row on the right, the keys at the bottom. `1` to `5` switch views.
+of the selected row on the right, the keys at the bottom.
 
-![View 2, Unused: values that change nothing in the rendered chart](../images/tui-unused.svg)
+![View 1, Values: the list on the left; who set the selected value and what it replaced on the right](../images/tui-values.svg)
 
-![View 3, Problems: each problem with why it matters and where it is](../images/tui-problems.svg)
+| Key | View | What it shows |
+| --- | --- | --- |
+| `1` | Values | every final value; the details show each file and line that set it, and the winner |
+| `2` | Unused | values that change nothing in the rendered chart ([how](unused-values.md)) |
+| `3` | Problems | schema errors, unknown keys, type changes, YAML traps ([list](problems.md)) |
+| `4` | Sources | every file and option in order, subcharts included |
+| `5` | History | the Git commits that changed a value, and why ([how](history.md)) |
+| `6` | Help | every key and word on one page |
+
+![View 5, History: the commits on the left; what one of them changed, and why, on the right](../images/tui-history.svg)
+
+A key does the same in every view:
 
 | Key | What it does |
 | --- | --- |
-| `1` to `5` | Values, Unused, Problems, Sources, Help |
 | `Tab` | between the list and the details |
 | `Enter` | open the file at the line that set the value |
+| `h` | the commits that changed the selected value |
 | `/` | filter the list (in a file: find text) |
 | `:` | a command, or part of any value name (`:compare` compares two setups) |
 | `Esc` | go back, `?` help, `q` quit |
 
-On the first screen, where you type a chart's path, `q` is a letter: press `Ctrl+Q` to quit there.
+On the first screen, where you type a chart's path, `q` is a letter: press `Ctrl+Q` to quit
+there. Every key of every view: [FEATURES.md](../FEATURES.md#keys-of-valuetrace-tui).
 
-All keys: [FEATURES.md](../FEATURES.md#keys-of-valuetrace-tui). Full guide:
-[tui/README.md](../../tui/README.md).
+### The word in the STATE column
 
-## Before and after
+| Word | Meaning |
+| --- | --- |
+| `default` | nobody changed the chart's own value |
+| `changed` | a later file or `--set` replaced it |
+| `added` | it is not in the chart's defaults; check the spelling |
+| `secret` | hidden, because the name looks sensitive |
+| `warning`, `error` | there is a problem with it; the details say which |
 
-The views were redesigned in this version. Before (commit 14a060e), one table with seven
-areas and a box below it:
+## Good to know
 
-![Before: one table, details in a box below, seven numbered areas](../images/before-tui-values.svg)
-
-After: five views, the same two frames everywhere:
-
-![After: list on the left, details on the right, five views](../images/tui-values.svg)
+- `--no-redact` shows secrets and keeps a `REDACTION OFF` warning on the screen.
+- It remembers your last charts and the order of their files, never a value or a `--set` option
+  (`~/.config/valuetrace-tui/session.json`). `--no-session` turns that off, `--clear-session`
+  deletes it.
+- When templates depend on them, tell it what Helm is told: `--release-name`, `--namespace`,
+  `--kube-version` and `--api-versions`.
 
 ## Common mistakes
 
 - **Running it without a terminal.** In scripts and CI use `--report`, `--usage` or
   `--where` instead.
-- **Looking for the old keys.** `u` (unused) is now view `2`, the problems are view `3`, and
-  the old command names (`:diag`, `:deps`, `:summary`) still work.
 - **A packaged `.tgz` chart.** Give it on the command line (`vt chart-1.0.0.tgz`); the
   chart picker inside the app lists folders only. Sessions are not saved for an archive.
+- **Missing subcharts.** They must already be in `charts/`; nothing is downloaded.

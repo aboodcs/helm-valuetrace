@@ -9,14 +9,15 @@ the file and line that set it, and the ones it replaced.
 ```bash
 cd tui/src/valuetrace_tui/demo/shop
 helm-valuetrace . -f prod.yaml                       # every final value and its source
-helm-valuetrace . -f prod.yaml --explain image.tag   # the whole history of one value
+helm-valuetrace . -f prod.yaml --explain image.tag   # every place that set one value
 helm-valuetrace . -f prod.yaml --path image -o json  # one part, as JSON for scripts
 ```
 
 ![helm-valuetrace --explain: the value, every assignment in order, and the winner](../images/cli-explain.svg)
 
-The terminal app shows the same history on the right of the Values view
-([terminal-app.md](terminal-app.md)).
+The terminal app shows the same on the right of the Values view
+([terminal-app.md](terminal-app.md)). To see which **commit** changed a value, use
+[history](history.md).
 
 ## Common mistakes
 

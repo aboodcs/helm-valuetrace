@@ -13,12 +13,22 @@ from textual.binding import Binding
 from textual.containers import Horizontal, Vertical
 from textual.widgets import DataTable, Static
 
+from ..core import history as git_history
 from ..core import plain
-from ..core.analysis import MISSING, Analysis, compact, value_kind
+from ..core.analysis import MISSING, Analysis, compact, display, value_kind
 from ..core.bundle import Bundle, build_bundle
 from ..core.diagnostics import Diagnostic
 from ..core.diff import SYMBOL, DiffEntry, DiffResult, comparison_presets, diff_analyses
-from ..core.engine_api import PathKey, load_values_file, path_text
+from ..core.engine_api import (
+    CommitChange,
+    History,
+    PathKey,
+    Side,
+    ValueChange,
+    load_values_file,
+    only_changes_of,
+    path_text,
+)
 from ..core.source import SourceView, load_source
 from ..core.trace import TraceEvent, build_ladder
 from ..core.usage import NOT_PROBED
@@ -56,6 +66,10 @@ class View(Horizontal):
     @property
     def analysis(self) -> Analysis:
         return self.bundle.analysis
+
+    def selected_path(self) -> PathKey | None:
+        """The value the selected row is about; for the key h."""
+        return None
 
     @property
     def main(self) -> Any:
@@ -275,6 +289,9 @@ class ValuesView(View):
         self.describe(path)
 
     # ----- the details -------------------------------------------------------
+    def selected_path(self) -> PathKey | None:
+        return self.shown
+
     def usage_ready(self) -> None:
         """Only the text below the history depends on it: the user's place there stays."""
         if self.shown is not None:
@@ -331,7 +348,7 @@ class ValuesView(View):
         table = self.query_one(f"#{self.history_id}", ItemList)
         table.display = bool(rows)
         if rows:
-            head.append("\n\nHistory, last one wins", style=KEY)
+            head.append("\n\nSet in, last one wins", style=KEY)
         self.query_one(".head", Static).update(head)
         last = max((i for i, (_, wins) in enumerate(found) if wins), default=len(rows) - 1)
         table.fill(rows, cursor=last)
@@ -545,6 +562,10 @@ class ProblemsView(View):
         self.query_one("#pr-detail", Static).update(out)
         self.query_one(Details).scroll_home(animate=False)
 
+    def selected_path(self) -> PathKey | None:
+        index = self.listing.index
+        return self.items[index].path or None if index is not None and self.items else None
+
     def _where(self, d: Diagnostic) -> str | None:
         """The place to open: an exact line if there is one, else the file."""
         own = None if d.category == "schema" else d.source  # a schema's source is a rule
@@ -695,6 +716,10 @@ class SourcesView(View):
     def _line_moved(self, event: SourceLines.CursorMoved) -> None:
         self._describe_line()
 
+    def selected_path(self) -> PathKey | None:
+        found = self._line_path()
+        return found[0] if found and self.target is self.analysis else None
+
     def _line_path(self) -> tuple[PathKey, int] | None:
         if self.file is None:
             return None
@@ -787,6 +812,255 @@ def _subcharts(a: Analysis) -> tuple[dict[str, str], list[tuple[str, str]]]:
         if name not in seen:
             other.append((f"subchart {name} (missing)", "Not in charts/. Nothing is downloaded."))
     return given, other
+
+
+# --------------------------------------------------------------------------- history
+class HistoryView(View):
+    """Which commits changed a final value. The values are resolved again at every commit."""
+
+    list_id = "hist-table"
+    KEY_ROWS = 500  # values listed for one commit
+
+    def __init__(self, **kw: Any) -> None:
+        super().__init__(**kw)
+        self.loaded: dict[PathKey, History] = {}  # by what was read, see history.scope()
+        self.problem = ""  # why there is no history
+        self.key: PathKey = ()  # follow only this value or section
+        self.rows: list[CommitChange] = []
+        self.values: list[ValueChange] = []
+        self._loading: set[PathKey] = set()
+
+    def compose(self) -> ComposeResult:
+        columns = (Column("DATE", 10), Column("AUTHOR", most=0.3), Column("CHANGED"))
+        with Vertical(classes="list"):
+            yield ItemList(*columns, id=self.list_id)
+        with Details(classes="details", can_focus=True):
+            yield Static(classes="head")
+            yield Static(id="hist-why")
+            yield ItemList(
+                Column("", most=0.5, keep="both"), Column(""), header=False, id="hist-values"
+            )
+            yield Static(classes="tail")
+
+    @property
+    def history(self) -> History | None:
+        return self.loaded.get(git_history.scope(self.key))
+
+    @property
+    def details(self) -> Any:
+        table = self.query_one("#hist-values", ItemList)
+        return table if table.items else self.query_one(Details)
+
+    def switch_side(self) -> None:
+        """List, values, and when it does not all fit the text around them, to scroll it."""
+        details, table = self.query_one(Details), self.query_one("#hist-values", ItemList)
+        if table.has_focus and details.max_scroll_y > 0:
+            details.focus()
+            details.scroll_home(animate=False)
+        else:
+            super().switch_side()
+
+    # ----- loading -----------------------------------------------------------
+    def bind_bundle(self, bundle: Bundle) -> None:
+        self.bundle = bundle
+        self.title("History")
+
+    def opened(self) -> None:
+        """Opened with its number: every value. Git is read only when somebody looks."""
+        if self.key:
+            self.key = ()
+            self.text = ""
+        self._load()
+
+    def follow(self, path: PathKey) -> None:
+        self.key, self.text = path, ""
+        self._load()
+
+    def _load(self) -> None:
+        scope = git_history.scope(self.key)
+        if scope in self.loaded or self.problem:
+            self.refill()
+            return
+        self._message("Reading the Git history. One moment.")
+        if scope in self._loading:
+            return
+        self._loading.add(scope)
+        analysis = self.analysis
+
+        def work() -> None:
+            found, problem = None, ""
+            try:
+                found = git_history.load(analysis, scope)
+            except git_history.NoHistory as exc:
+                problem = str(exc)
+            self.app.call_from_thread(self._loaded, scope, found, problem)
+
+        self.run_worker(work, thread=True, group="history")
+
+    def _loaded(self, scope: PathKey, found: History | None, problem: str) -> None:
+        if not is_open(self):
+            return
+        self._loading.discard(scope)
+        if found is not None:
+            self.loaded[scope] = found
+        self.problem = problem
+        self.refill()
+
+    # ----- the list ----------------------------------------------------------
+    def refill(self) -> None:
+        history = self.history
+        if history is None:
+            if self.problem:
+                self._message(f"{self.problem}.", WARN)
+            return
+        needle = self.text.lower()
+        found = only_changes_of(history.changes, self.key)
+        self.rows = [change for change in found if needle in self._words(change)]
+        self.listing.fill([self._cells(change) for change in self.rows])
+        name = safe(path_text(self.key)) if self.key else ""
+        title = f"History of {name}, {len(self.rows)}" if name else f"History {len(self.rows)}"
+        if self.text:
+            title += f', "{safe(self.text)}"'
+        self.title(title + ("" if history.complete else ", older ones not read"))
+        if self.rows:
+            self._describe(0)
+        elif self.text:
+            self._message("Nothing matches. Press Esc to clear the filter.")
+        elif self.key:
+            self._message(f"No commit changed {name}.")
+        else:
+            self._message("No commit changed a value.")
+
+    @staticmethod
+    def _words(change: CommitChange) -> str:
+        """What the filter looks at. Values are the shown ones, so a secret cannot be probed."""
+        words = [path_text(value.path) for value in change.values]
+        words += [display_side(s) for v in change.values for s in (v.before, v.after)]
+        if change.commit is None:
+            words.append("not committed")
+        else:
+            commit = change.commit
+            words += [commit.id, commit.author, commit.subject, commit.date]
+        return "\n".join(words).lower()
+
+    def _cells(self, change: CommitChange) -> tuple[Text, ...]:
+        commit = change.commit
+        first, *more = change.values
+        if change.first and more:
+            what = f"first version, {len(change.values)} values"
+        elif first.path == self.key:
+            what = display_side(first.after) if change.first else display_change(first)
+        elif more:
+            what = f"{path_text(first.path)} and {len(more)} more"
+        else:
+            what = f"{path_text(first.path)}  {display_change(first)}"
+        return (
+            Text(commit.date[:10] if commit else "now", style=DIM),
+            Text(safe(commit.author) if commit else "not committed", style="" if commit else WARN),
+            Text(safe(what), style=DIM if change.first else ""),
+        )
+
+    # ----- the details -------------------------------------------------------
+    def _message(self, text: str, style: str = "") -> None:
+        self.rows = []
+        self.values = []
+        self.listing.fill([])
+        self.query_one("#hist-values", ItemList).fill([])
+        self.query_one("#hist-values").display = False
+        self.query_one(".head", Static).update(colored(safe(text), style))
+        self.query_one("#hist-why", Static).update("")
+        self.query_one(".tail", Static).update("")
+
+    def _describe(self, index: int) -> None:
+        change = self.rows[index]
+        self.values = list(change.values)[: self.KEY_ROWS]
+        head = Text()
+        if change.commit is None:
+            head.append("Not committed yet", style=KEY)
+        else:
+            commit = change.commit
+            head.append(safe(commit.subject), style=KEY)
+            head.append(f"\n{commit.short}  {safe(commit.author)}  ", style=DIM)
+            head.append(commit.date[:16].replace("T", " "), style=DIM)
+        if change.skipped:
+            head.append(f"\nOr in {', '.join(change.skipped)}: could not be read", style=WARN)
+        self.query_one(".head", Static).update(head.append("\n"))
+        table = self.query_one("#hist-values", ItemList)
+        table.display = True
+        table.fill(
+            [
+                (
+                    Text(safe(path_text(v.path))),
+                    Text(display_side(v.after) if change.first else display_change(v)),
+                )
+                for v in self.values
+            ]
+        )
+        self._why(0)
+        notes = self.history.notes if self.history is not None else []
+        tail = lines(*(Text(f"Note: {safe(note)}", style=DIM) for note in notes))
+        self.query_one(".tail", Static).update(tail)
+        self.query_one(Details).scroll_home(animate=False)
+
+    def _why(self, index: int) -> None:
+        """The selected value, above the list: so it is in view however long the list is."""
+        if index >= len(self.values):
+            return
+        value, count = self.values[index], len(self.values)
+        out = Text(safe(path_text(value.path)), style=KEY)
+        for word, side in (("Before  ", value.before), ("After   ", value.after)):
+            out.append(f"\n{word}", style=DIM)
+            out.append(display_side(side, 500), style="not bold")
+            if side.source:
+                out.append(f"  {safe(side.source)}", style=DIM)
+        out.append("\nWhy     ", style=DIM)
+        out.append(safe(value.reason), style="not bold")
+        out.append(f"\n\nChanged {count} value{'s'[: count != 1]}", style=KEY)
+        self.query_one("#hist-why", Static).update(out)
+
+    def selected_path(self) -> PathKey | None:
+        index = self.query_one("#hist-values", ItemList).index
+        return self.values[index].path if index is not None and self.values else None
+
+    def step_back(self) -> bool:
+        if super().step_back():
+            return True
+        if self.key and not self.main._stack:
+            self.key = ()
+            self.refill()
+            return True
+        return False
+
+    @on(DataTable.RowHighlighted)
+    def _moved(self, event: DataTable.RowHighlighted) -> None:
+        if event.data_table is self.listing:
+            index = self.listing.index
+            if index is not None and index < len(self.rows):
+                self._describe(index)
+        elif event.data_table.id == "hist-values" and self.values:
+            self._why(event.cursor_row)
+
+    @on(DataTable.RowSelected)
+    def _opened(self, event: DataTable.RowSelected) -> None:
+        if event.data_table is self.listing:
+            self.details.focus()
+            return
+        path = self.values[event.cursor_row].path
+        if self.analysis.raw_at(path) is MISSING:
+            self.app.notify("This value is not in the final values any more.")
+        else:
+            self.main.show_value(path)
+
+
+def display_side(side: Side, limit: int = 60) -> str:
+    return safe(display(side.value, limit)) if side.present else "not set"
+
+
+def display_change(change: ValueChange) -> str:
+    before, after = display_side(change.before, 40), display_side(change.after, 40)
+    if before == after:  # two secrets, or two long lists that look the same when shortened
+        return f"{after} (changed)"
+    return f"{before} -> {after}"
 
 
 # --------------------------------------------------------------------------- compare
@@ -890,6 +1164,10 @@ class CompareView(View):
             title += f', "{safe(self.text)}"'
         self.title(title)
         self._describe(0)
+
+    def selected_path(self) -> PathKey | None:
+        index = self.listing.index
+        return self.entries[index].path if index is not None and self.entries else None
 
     @staticmethod
     def _cell(shown: str | None, style: str) -> Text:

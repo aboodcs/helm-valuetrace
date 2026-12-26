@@ -1,5 +1,5 @@
  demo-app 1.4.0   4 sources   2 errors  2 warnings   Helm v4.test
-  1 Values   2 Unused   3 Problems   4 Sources   5 Help
+  1 Values   2 Unused   3 Problems   4 Sources   5 History   6 Help
 ╭─ Problems 4 (11 notes hidden) ───────────────╮╭─ Details ────────────────────╮
 │ LEVEL    PROBLEM                             ││ error                        │
 │ error    Schema validation failed: (root)    ││ Schema validation failed:    │

@@ -13,11 +13,6 @@ recursive-include examples *.md *.yaml *.json
 recursive-include docs *.md
 recursive-include tests *.py *.yaml *.json
 global-exclude __pycache__ *.py[cod] *.log *.tmp *.bak
-exclude docs/task*-verification.md
-
-prune pilot-dist
-prune .pilot-work
-recursive-include tools *.py
 
 # Private notes and benchmarks stay out of releases.
 prune docs/development

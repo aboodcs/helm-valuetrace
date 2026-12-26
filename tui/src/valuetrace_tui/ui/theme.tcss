@@ -25,6 +25,8 @@ ItemList { height: 1fr; padding: 0 0 0 1; scrollbar-size-vertical: 1; overflow-x
 Details { scrollbar-size-vertical: 1; }
 Details ItemList { height: auto; margin: 0 0 1 0; padding: 0; scrollbar-size-vertical: 0; }
 Details Static { height: auto; }
+/* a long list scrolls inside, so the reason above it stays in view */
+#hist-values { max-height: 12; scrollbar-size-vertical: 1; }
 SourceLines { scrollbar-size: 0 1; }
 #src-info { height: auto; max-height: 6; border-top: solid ansi_bright_black; }
 

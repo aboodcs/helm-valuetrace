@@ -1,6 +1,6 @@
 [project]
 name = "helm-valuetrace"
-version = "0.3.0rc8"
+version = "0.3.0"
 description = "Trace, validate, and compare values used by Helm charts"
 readme = "README.md"
 license = "MIT"
@@ -34,6 +34,7 @@ dependencies = [
 dev = [
     "ruff>=0.4.0",
     "pytest>=8",
+    "pytest-xdist>=3.6",
     "hypothesis>=6.100",
     "pyte>=0.8",
 ]
@@ -62,32 +63,6 @@ valuetrace_tui = [
     "ui/*.tcss",
     "demo/shop/*.yaml",
     "demo/shop/templates/*.yaml",
-]
-
-[tool.setuptools.data-files]
-"share/helm-valuetrace/examples/investigation" = [
-    "examples/investigation/before.yaml",
-    "examples/investigation/after-selector.yaml",
-    "examples/investigation/after-release.yaml",
-    "examples/investigation/README.md",
-]
-"share/helm-valuetrace/examples/investigation/chart" = [
-    "examples/investigation/chart/Chart.yaml",
-    "examples/investigation/chart/values.yaml",
-]
-"share/helm-valuetrace/examples/investigation/chart/templates" = [
-    "examples/investigation/chart/templates/resources.yaml",
-]
-"share/helm-valuetrace/docs" = [
-    "docs/input-security.md",
-    "docs/versioning.md",
-    "docs/commands.md",
-    "docs/render-check.md",
-    "docs/impact.md",
-    "docs/local-dependencies.md",
-    "docs/diagnose.md",
-    "docs/whynot.md",
-    "docs/autopsy.md",
 ]
 
 # ---------------------------------------------------------------------------
@@ -143,4 +118,4 @@ line-ending = "auto"
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src"]
-addopts = "-v --tb=short"
+addopts = "--tb=short"

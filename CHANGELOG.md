@@ -1,5 +1,39 @@
 # Changelog
 
+## 0.3.0 (2026-12-26)
+
+The first stable release. One version now covers the package, the Helm plugin, the commands and
+the terminal app.
+
+### New: which commit changed a value
+- **`vt history KEY -f prod.yaml`** (also `helm-valuetrace history` and `helm valuetrace history`)
+  shows the Git commits that changed a final value: when, who, the old and the new value, and why.
+  The values are resolved again at every commit, so it finds what `git blame` cannot: a commit that
+  deleted a line, after which the chart's default took over. It follows merges into the branch a
+  value came from, renamed files and moved charts, and lists changes that are not committed yet.
+  Without a KEY it lists every change. `-o json` and `-o yaml` for scripts. See
+  [the guide](docs/guide/history.md).
+- **The History view of the terminal app** (`5`): walk through the commits and see what each one
+  changed. `h` on a value, in any view, shows only its own commits.
+
+### Removed
+- **`render-check`, `impact`, `diagnose`, `whynot`, `autopsy` and `--local-dependencies`.** They were
+  experiments beside the three questions this tool answers, and 40 % of the engine's code. To compare
+  rendered manifests use `helm template` or helm-diff. They stay available in 0.3.0rc8
+  (`pip install helm-valuetrace==0.3.0rc8`).
+- The documents and tools of the old pilot kit, and the pictures of version 0.2.
+
+### Changed
+- In the terminal app Help is view `6` (or `?`). `:history NAME` opens the Git history of a value;
+  which files set it is `:value NAME`.
+- `vt --version` and `helm-valuetrace --version` print the same number.
+- The wheel holds the two programs only, without examples and documents.
+
+### For contributors
+- CI takes about 3 minutes instead of 15 to 20: the oldest and the newest Python on every push, tests in
+  parallel, and a new push cancels the run before it. Every Python from 3.10 to 3.14 with Helm 3 and 4
+  still has to pass before anything is published.
+
 ## 0.3.0rc8 (2026-12-24; valuetrace-tui 0.2.0a5)
 
 **Upgrade from 0.3.0rc7.** That version has two serious mistakes, both fixed here: its

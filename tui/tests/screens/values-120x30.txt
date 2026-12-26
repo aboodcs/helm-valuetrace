@@ -1,12 +1,12 @@
  demo-app 1.4.0   4 sources   2 errors  2 warnings   Helm v4.test
-  1 Values   2 Unused   3 Problems   4 Sources   5 Help
+  1 Values   2 Unused   3 Problems   4 Sources   5 History   6 Help
 ╭─ Values 23 ──────────────────────────────────────────────────────────╮╭─ Details ────────────────────────────────────╮
 │ NAME                         VALUE                         STATE     ││ image.tag                                    │
 │ annotations                  {}                            default   ││                                              │
 │ auth.token                   <redacted>                    secret    ││ Value   "debug"  (string)                    │
 │ cache.enabled                true                          changed   ││ Set by  local-debug.yaml:4                   │
 │ cache.global.region          "unset"                       default   ││                                              │
-│ cache.maxMemory              "128mb"                       default   ││ History, last one wins                       │
+│ cache.maxMemory              "128mb"                       default   ││ Set in, last one wins                        │
 │ credentials.password         <redacted>                    secret    ││   chart values:4      "2.1.0"                │
 │ credentials.username         <redacted>                    secret    ││   staging.yaml:3      "2.3.0"                │
 │ env                          [2 items]                     default   ││ > local-debug.yaml:4  "debug"                │
@@ -27,4 +27,4 @@
 │ service.type                 "ClusterIP"                   default   ││                                              │
 │                                                                      ││                                              │
 ╰──────────────────────────────────────────────────────────────────────╯╰──────────────────────────────────────────────╯
- / filter   enter open file   tab details   f by state   ? help   esc back   q quit
+ / filter   enter open file   tab details   h history   f state   ? help   esc back   q quit

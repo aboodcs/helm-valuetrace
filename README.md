@@ -2,7 +2,7 @@
 
 <h1>Helm ValueTrace</h1>
 
-**Find the file and line behind every Helm value, before you deploy.**
+**Find the file, the line and the commit behind every Helm value.**
 
 [![CI](https://github.com/aboodcs/helm-valuetrace/actions/workflows/test.yaml/badge.svg)](https://github.com/aboodcs/helm-valuetrace/actions/workflows/test.yaml)
 [![PyPI](https://img.shields.io/pypi/v/helm-valuetrace?color=3776ab)](https://pypi.org/project/helm-valuetrace/)
@@ -10,11 +10,11 @@
 ![Helm 3 and 4](https://img.shields.io/badge/helm-3%20%7C%204-0f1689)
 [![License: MIT](https://img.shields.io/badge/license-MIT-2ea44f)](https://github.com/aboodcs/helm-valuetrace/blob/main/LICENSE)
 
-[Videos](#watch-it-work) ·
 [Quick start](#quick-start) ·
 [Features](#features) ·
 [Use it in CI](#use-it-in-ci) ·
 [Compare](#how-it-compares) ·
+[Videos](#videos) ·
 [Docs](#documentation)
 
 <img src="https://raw.githubusercontent.com/aboodcs/helm-valuetrace/main/docs/images/hero.svg" width="100%" alt="Lines of values.yaml and prod.yaml traced to three answers: image.tag is 1.26, set by prod.yaml line 4; country is false, because YAML reads NO as false; imaage.pullPolicy changes nothing, because it is a typo of image">
@@ -27,14 +27,28 @@ wrong image tag. Helm shows you the result, but not which file caused it.
 **ValueTrace does.** It merges your values with the same rules as your Helm, remembers where each
 one was set, and points at the line. It only reads files and never contacts a cluster.
 
-## Watch it work
+## `git blame` accuses the wrong person
 
-There are **two videos**, one for each way to use ValueTrace. Both have voice and captions, and every command in them really runs. Click a picture to download the video (12 MB).
+Production went from 5 replicas to 2. `git blame` says Lina: she wrote `replicaCount: 2` in
+`values.yaml`. But the change was Omar's. He deleted the 5 from `prod.yaml`, and a deleted line
+has nothing left to blame.
 
-| 💻 Video 1: the commands (CLI) | 🖥️ Video 2: the full-screen app (TUI) |
-| :---: | :---: |
-| <a href="https://github.com/aboodcs/helm-valuetrace/releases/download/v0.3.0rc7/helm-valuetrace-cli-tour.mp4"><img src="https://raw.githubusercontent.com/aboodcs/helm-valuetrace/main/docs/media/demo.gif" width="370" alt="Preview of video 1: the commands"></a> | <a href="https://github.com/aboodcs/helm-valuetrace/releases/download/v0.3.0rc7/helm-valuetrace-tui-tour.mp4"><img src="https://raw.githubusercontent.com/aboodcs/helm-valuetrace/main/docs/media/tui-preview.gif" width="370" alt="Preview of video 2: the full-screen app"></a> |
-| **`helm-valuetrace`** · 9 minutes<br>Type a command, read the answer: who set a value, what is wrong, checks for CI | **`vt`** · 7 minutes<br>Everything on one screen: browse the values, filter, open files, compare setups |
+```bash
+vt history replicaCount -f prod.yaml
+```
+
+```text
+2026-12-01  a7b5366  Omar  Clean up prod values
+    5 -> 2
+        prod.yaml no longer sets it, so the chart's default is used (values.yaml:2)
+```
+
+ValueTrace resolves the final values again at every commit, so it finds what really changed them:
+through merges, renames and deleted lines. In the terminal app, press `h` on any value:
+
+![Walking through the commits that changed the values: date, author, old and new value, and the reason](https://raw.githubusercontent.com/aboodcs/helm-valuetrace/main/docs/media/history.gif)
+
+[How it works and its limits](https://github.com/aboodcs/helm-valuetrace/blob/main/docs/guide/history.md)
 
 <a name="install"></a>
 
@@ -85,13 +99,13 @@ You need Linux and Python 3.10 or newer. More ways to install are in the
 ### Browse everything in one screen
 
 Every value, who set it, what it replaced, and the Kubernetes field it ends up in. Press `Enter`
-to open the file at that line, `/` to filter, `q` to quit.
+to open the file at that line, `h` for the commits that changed it, `/` to filter, `q` to quit.
 
 ```bash
 vt CHART -f values-prod.yaml
 ```
 
-![The terminal app: every value on the left; on the right, who set the selected one, its history and where the chart uses it](https://raw.githubusercontent.com/aboodcs/helm-valuetrace/main/docs/images/png/tui-values.png)
+![The terminal app: every value on the left; on the right, who set the selected one, what it replaced and where the chart uses it](https://raw.githubusercontent.com/aboodcs/helm-valuetrace/main/docs/images/png/tui-values.png)
 
 ### Find values that do nothing
 
@@ -133,7 +147,6 @@ helm-valuetrace diff --before-chart CHART --after-chart CHART --after-values val
 | Know where one value ends up | `vt CHART -f values-prod.yaml --where image.tag` |
 | Refuse `--set` overrides | `helm-valuetrace CHART -f values-prod.yaml --deny-cli-overrides` |
 | Feed another tool | `helm-valuetrace CHART -f values-prod.yaml -o json` |
-| Test a rendered change in depth | [`render-check`, `impact`, `diagnose`, `whynot`, `autopsy`](https://github.com/aboodcs/helm-valuetrace/blob/main/docs/advanced.md) |
 
 ## Use it in CI
 
@@ -157,15 +170,16 @@ jobs:
 
 These tools answer different questions, and they work well together.
 
-| | `helm get values` | `helm template` | [helm-diff](https://github.com/databus23/helm-diff) | ValueTrace |
-| --- | :---: | :---: | :---: | :---: |
-| Final values | ✅ | | | ✅ |
-| Rendered manifests | | ✅ | | |
-| What an upgrade changes in the cluster | | | ✅ | |
-| **File and line behind each value** | | | | ✅ |
-| **What each value replaced** | | | | ✅ |
-| **Values the chart never uses** | | | | ✅ |
-| **Typos and YAML traps, explained** | | | | ✅ |
+| | `helm get values` | `helm template` | [helm-diff](https://github.com/databus23/helm-diff) | `git blame` | ValueTrace |
+| --- | :---: | :---: | :---: | :---: | :---: |
+| Final values | ✅ | | | | ✅ |
+| Rendered manifests | | ✅ | | | |
+| What an upgrade changes in the cluster | | | ✅ | | |
+| Who wrote a line that is still there | | | | ✅ | |
+| **File and line behind each value** | | | | | ✅ |
+| **The commit that changed a final value** | | | | | ✅ |
+| **Values the chart never uses** | | | | | ✅ |
+| **Typos and YAML traps, explained** | | | | | ✅ |
 
 ## Try the demo from the command line
 
@@ -183,22 +197,34 @@ valuetrace-tui . -f prod.yaml                   # all of it in the terminal app 
 
 ## Safe by design
 
-- **Read-only.** It never edits your charts or values and never reads your kubeconfig.
-- **Secrets are hidden by default** in every view and report. They are found by rules, so check a report
-  before you share it, and add your own rules with `--redact-path` and `--redact-pattern`.
+- **Read-only.** It never edits your charts, values or repository, and never reads your kubeconfig.
+- **Secrets are hidden by default** in every view and report, old ones in the history too. They are
+  found by rules, so check a report before you share it, and add your own rules with `--redact-path`
+  and `--redact-pattern`.
 - **Use it on charts you trust.** The unused-values check runs the chart's templates with `helm template`.
 
 More in [SECURITY.md](https://github.com/aboodcs/helm-valuetrace/blob/main/SECURITY.md) and the [threat model](https://github.com/aboodcs/helm-valuetrace/blob/main/docs/THREAT-MODEL.md).
+
+## Videos
+
+Two tours with voice and captions. Click a picture to download the video (12 MB). They were recorded
+with a preview version (0.3.0rc7): `history` is not in them yet, and the last chapter of the first one
+shows five advanced commands that 0.3.0 no longer has.
+
+| 💻 The commands · 9 minutes | 🖥️ The full-screen app · 7 minutes |
+| :---: | :---: |
+| <a href="https://github.com/aboodcs/helm-valuetrace/releases/download/v0.3.0rc7/helm-valuetrace-cli-tour.mp4"><img src="https://raw.githubusercontent.com/aboodcs/helm-valuetrace/main/docs/media/demo.gif" width="370" alt="Preview of video 1: the commands"></a> | <a href="https://github.com/aboodcs/helm-valuetrace/releases/download/v0.3.0rc7/helm-valuetrace-tui-tour.mp4"><img src="https://raw.githubusercontent.com/aboodcs/helm-valuetrace/main/docs/media/tui-preview.gif" width="370" alt="Preview of video 2: the full-screen app"></a> |
 
 ## Documentation
 
 | Guides | Reference |
 | --- | --- |
-| [Where values come from](https://github.com/aboodcs/helm-valuetrace/blob/main/docs/guide/where-values-come-from.md) | [Every command, option and key](https://github.com/aboodcs/helm-valuetrace/blob/main/docs/FEATURES.md) |
-| [Unused values](https://github.com/aboodcs/helm-valuetrace/blob/main/docs/guide/unused-values.md) | [Command line and Helm plugin](https://github.com/aboodcs/helm-valuetrace/blob/main/docs/engine-cli.md) |
-| [Problems and CI](https://github.com/aboodcs/helm-valuetrace/blob/main/docs/guide/problems.md) | [Advanced commands](https://github.com/aboodcs/helm-valuetrace/blob/main/docs/advanced.md) |
-| [The terminal app](https://github.com/aboodcs/helm-valuetrace/blob/main/docs/guide/terminal-app.md) | [Install guide](https://github.com/aboodcs/helm-valuetrace/blob/main/docs/install.md) |
-| [Comparing two setups](https://github.com/aboodcs/helm-valuetrace/blob/main/docs/guide/compare.md) | [Changelog](https://github.com/aboodcs/helm-valuetrace/blob/main/CHANGELOG.md) |
+| [Where values come from](https://github.com/aboodcs/helm-valuetrace/blob/main/docs/guide/where-values-come-from.md) | [The command line](https://github.com/aboodcs/helm-valuetrace/blob/main/docs/engine-cli.md) |
+| [Which commit changed a value](https://github.com/aboodcs/helm-valuetrace/blob/main/docs/guide/history.md) | [Every command, option and key](https://github.com/aboodcs/helm-valuetrace/blob/main/docs/FEATURES.md) |
+| [Unused values](https://github.com/aboodcs/helm-valuetrace/blob/main/docs/guide/unused-values.md) | [Install guide](https://github.com/aboodcs/helm-valuetrace/blob/main/docs/install.md) |
+| [Problems and CI](https://github.com/aboodcs/helm-valuetrace/blob/main/docs/guide/problems.md) | [Changelog](https://github.com/aboodcs/helm-valuetrace/blob/main/CHANGELOG.md) |
+| [The terminal app](https://github.com/aboodcs/helm-valuetrace/blob/main/docs/guide/terminal-app.md) | |
+| [Comparing two setups](https://github.com/aboodcs/helm-valuetrace/blob/main/docs/guide/compare.md) | |
 
 ## Troubleshooting
 
@@ -225,9 +251,9 @@ pip install --upgrade --force-reinstall helm-valuetrace
 
 ## Status
 
-**Preview.** Version 0.3.0rc8 (engine) and 0.2.0a5 (terminal app). Every change is tested on Linux with
-Python 3.10 to 3.14 and Helm 3 and 4. macOS should work but is not tested yet; on Windows, use WSL.
-Options and output may still change before 1.0.
+Version 0.3.0. Every release is tested on Linux with Python 3.10 to 3.14 and Helm 3 and 4. macOS should
+work but is not tested yet; on Windows, use WSL. Before 1.0 an option can still change; the
+[changelog](https://github.com/aboodcs/helm-valuetrace/blob/main/CHANGELOG.md) says so when it does.
 
 ## Contributing
 

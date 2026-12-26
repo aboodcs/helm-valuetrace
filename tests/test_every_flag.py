@@ -8,14 +8,13 @@ import re
 import pytest
 
 from helm_valuetrace.cli import main
-from tests.feature_cases import all_cases, helm, option_name, parsers, write
+from tests.feature_cases import all_cases, option_name, parsers, write
 
 CASES = all_cases()
-HELM, MAJOR, _ = helm()
 
 
 def run(capsys, command: str, line: str) -> tuple[int, str]:
-    words = line.replace("{major}", MAJOR).split()
+    words = line.split()
     if command != "trace":
         words.insert(0, command)
     capsys.readouterr()
@@ -30,17 +29,11 @@ def run(capsys, command: str, line: str) -> tuple[int, str]:
 
 @pytest.mark.parametrize("case", CASES, ids=lambda case: f"{case.command} {case.option}")
 def test_option(case, tmp_path, monkeypatch, capsys):
-    if case.command not in ("trace", "diff") and not HELM:
-        pytest.skip("this command renders with Helm")
     monkeypatch.chdir(tmp_path)
-    if HELM:
-        monkeypatch.setenv("HELM_BIN", HELM)
     write(tmp_path)
     code, text = run(capsys, case.command, case.args)
     assert code == case.code, text
     assert re.search(case.shows, text, re.DOTALL), text
-    if case.creates:
-        assert any((tmp_path / case.creates).iterdir())
     if case.without is not None:
         code, plain = run(capsys, case.command, case.without)
         assert code == case.without_code, plain

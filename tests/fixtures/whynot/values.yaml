@@ -1,4 +1,0 @@
-route:
-  publish: false
-quiet: true
-mode: stable

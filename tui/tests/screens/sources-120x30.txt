@@ -1,5 +1,5 @@
  demo-app 1.4.0   4 sources   2 errors  2 warnings   Helm v4.test
-  1 Values   2 Unused   3 Problems   4 Sources   5 Help
+  1 Values   2 Unused   3 Problems   4 Sources   5 History   6 Help
 ╭─ Sources 4, later wins ──────────────────────╮╭─ chart defaults (values.yaml) ───────────────────────────────────────╮
 │ #   SOURCE                             SETS  ││  1  replicaCount: 1                                                  │
 │ 1   subchart cache values              3     ││  2  image:                                                           │

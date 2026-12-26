@@ -14,8 +14,8 @@ from .core import engine_api
 from .core.config import RedactionPolicy, SetOption, normalize_path
 from .core.discover import has_chart
 
-# The same rules as the engine's render commands (rendering/helm_cli.py), so a value can
-# never start with "-" and be read by Helm as another flag.
+# Helm's own rules for these names, so a value can never start with "-" and be read by
+# Helm as another flag.
 _RELEASE = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,51}[a-z0-9])?")
 _NAMESPACE = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?")
 _KUBE_VERSION = re.compile(r"v?[0-9]+\.[0-9]+\.[0-9]+")
@@ -36,6 +36,9 @@ def build_parser() -> argparse.ArgumentParser:
         prog="valuetrace-tui",
         description=(
             "Interactive terminal UI for Helm ValueTrace. Read-only; never contacts a cluster."
+        ),
+        epilog=(
+            "Which commit changed a value: vt history KEY [chart] -f FILE (see vt history --help)."
         ),
     )
     p.add_argument(
@@ -434,6 +437,9 @@ def main(argv: list[str] | None = None) -> int:
 
 def _main(argv: list[str] | None = None) -> int:
     status = engine_api.check_engine()
+    words = list(sys.argv[1:] if argv is None else argv)
+    if status.ok and words[:1] == ["history"]:  # a chart folder with this name: ./history
+        return engine_api.run_history_command(words[1:])
     try:
         args = build_parser().parse_args(argv)
     except Exception as exc:
@@ -549,7 +555,7 @@ def _launch(args: argparse.Namespace, chart_arg: Path | None, sets: list[SetOpti
     finally:
         # However the app ended, Python waits for the unused check's thread at
         # exit: end its helm now, so that quitting never waits for a render.
-        from .core.usage import stop_all
+        from .core.background import stop_all
 
         stop_all()
     if app.ended_by is not None and app.ended_by != signal.SIGINT:

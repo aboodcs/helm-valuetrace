@@ -39,6 +39,8 @@ import wave
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from demo_repo import build as build_demo_repo
+
 ROOT = Path(__file__).resolve().parents[1]
 MEDIA = ROOT / "docs" / "media"
 TOURS_OUT = ROOT / "build" / "tours"
@@ -263,40 +265,22 @@ CLI: list[Chapter] = [
         Step("Now helm valuetrace works exactly like the stand-alone command.",
              run="helm valuetrace . -f prod.yaml --path replicaCount 2>/dev/null"),
     ]),
-    ("Advanced investigations", [
-        Step("Five advanced commands go further, by rendering the chart with Helm. render-check "
-             "renders it several times, and confirms that the output is stable, with no random "
-             "or time-based differences.",
-             run="helm-valuetrace render-check ./chart -f before.yaml | head -3",
-             cwd="investigation"),
-        Step("impact compares two configurations, and lists the rendered fields that the change "
-             "touches: a ConfigMap's data, a Service selector, the replicas, and the container "
-             "image.",
-             run="helm-valuetrace impact ./chart --before-values before.yaml --after-values "
-                 "after-release.yaml --helm-major-version 4 | head -12", cwd="investigation"),
-        Step("diagnose checks a change against known risks. It found one: after this change, "
-             "the Service no longer matches the Pods of the Deployment. That is the kind of "
-             "mistake that silently breaks traffic.",
-             run="helm-valuetrace diagnose ./chart --before-values before.yaml --after-values "
-                 "after-release.yaml --helm-major-version 4 | head -9", cwd="investigation"),
-        Step("Four values changed. Which one caused it? autopsy tests smaller and smaller parts "
-             "of the change, and keeps the smallest one that still breaks the Service: one "
-             "change out of four. Export it, and there is the culprit: serviceTarget, set to "
-             "missing.",
-             run="helm-valuetrace autopsy ./chart --before-values before.yaml --after-values "
-                 "after-release.yaml --rule SERVICE_SELECTOR_NO_RENDERED_DEPLOYMENT_MATCH "
-                 "--helm-major-version 4 --export-reduction reduction | head -6 && "
-                 "cat reduction/retained.values.json", cwd="investigation"),
-        Step("And whynot answers the opposite question: why is a resource missing? We expect an "
-             "Ingress, but none is rendered. whynot flips the chart's switches, one experiment "
-             "at a time, and finds the one that makes the Ingress appear: publishRoute, true.",
-             run="helm-valuetrace whynot ./chart -f before.yaml --expect-kind Ingress "
-                 "--helm-major-version 4 --export-witnesses witnesses | head -5 && "
-                 "cat witnesses/witness-000001.values.json", cwd="investigation"),
+    ("Which commit changed it", [
+        Step("Production went from five replicas to two. Who did that? git blame looks at the line "
+             "that is there now, and names Lina.",
+             run="git blame -s -L2,2 values.yaml && git log --format='%h %an: %s' -- values.yaml",
+             cwd="history"),
+        Step("history resolves the final values again at every commit. It was Omar: he deleted the "
+             "five from prod.yaml, so the chart's default took over. A deleted line has nothing "
+             "left to blame.",
+             run="helm-valuetrace history replicaCount -f prod.yaml", cwd="history"),
+        Step("Without a name, it lists every commit that changed a value, with the old and the new "
+             "one, and the reason.",
+             run="helm-valuetrace history -f prod.yaml", cwd="history"),
     ]),
     ("Summary", [
         Step("That is the whole command line. Where every value comes from, what is never used, "
-             "and what is wrong. Policies for CI, comparisons, and deep investigations. All "
+             "what is wrong, and which commit changed it. Policies for CI, and comparisons. All "
              "local and read-only, with secrets hidden. Next, watch the terminal app tour, where "
              "all of this lives on one interactive screen. Helm ValueTrace is free and open "
              "source. Try it on your own charts today.",
@@ -316,7 +300,7 @@ TUI: list[Chapter] = [
              "the problems, and the files. Each one is a single key away. Let's take the full "
              "tour.",
              card=("The terminal app", ["vt: every answer on one screen",
-                                        "Five views  ·  one key each"], [])),
+                                        "Six views  ·  one key each"], [])),
     ]),
     ("Choose a chart", [
         Step("Start it with no arguments. Step one: choose your chart. Type the chart folder, "
@@ -352,7 +336,7 @@ TUI: list[Chapter] = [
     ]),
     ("View 1: Values", [
         Step("This is the main screen. At the top: the chart, the number of sources, the "
-             "number of warnings, and the Helm version whose rules are used. Below it, the five "
+             "number of warnings, and the Helm version whose rules are used. Below it, the six "
              "views, one key each.",
              keys=[]),
         Step("On the left, every final value with its state: changed, default, secret, or "
@@ -426,9 +410,14 @@ TUI: list[Chapter] = [
              keys=[DOWN, ENTER], label="Down  Enter"),
     ]),
     ("View 5: Help", [
-        Step("View five is the help: every key, every view, the commands, the colours, and the "
+        Step("View five is the history: the Git commits that changed a value. Omar deleted a line, "
+             "and production went from five replicas to two. Press h on any value to see only its "
+             "own commits.",
+             launch="vt . -f prod.yaml --analyze --no-session", cwd="history",
+             keys=["5", DOWN], label="5"),
+        Step("View six is the help: every key, every view, the commands, the colours, and the "
              "rules for which value wins. The ? key brings you here from anywhere.",
-             keys=[ESC, "5"], label="5"),
+             keys=[ESC, "6"], label="6"),
         Step("Words and colours explains every state: default, changed, added, secret, unused, "
              "not sure, warning and error.",
              keys=[DOWN] * 8, label="Down x8"),
@@ -494,8 +483,8 @@ TUI: list[Chapter] = [
              keys=["q"], label="q"),
     ]),
     ("Summary", [
-        Step("That is the terminal app. Five views: values, unused, problems, sources and help. "
-             "Filters, a tree, the files themselves, a command line, and a comparison of two "
+        Step("That is the terminal app. Six views: values, unused, problems, sources, history and "
+             "help. Filters, a tree, the files themselves, a command line, and a comparison of two "
              "setups. Everything local, read-only, with secrets hidden. Helm ValueTrace is free "
              "and open source. Try it on your own charts today.",
              card=("Try it today", ["github.com/aboodcs/helm-valuetrace",
@@ -570,7 +559,7 @@ def workspace() -> None:
     (WORK / ".valuetrace-tour").touch()
     shutil.copytree(DEMO, WORK / "shop")
     shutil.copytree(ROOT / "examples" / "layered", WORK / "layered")
-    shutil.copytree(ROOT / "examples" / "investigation", WORK / "investigation")
+    build_demo_repo(WORK / "history")
     (WORK / "shop" / "multi.yaml").write_text("replicaCount: 3\n---\nreplicaCount: 8\n")
     (WORK / "shop" / "staging.yaml").write_text(
         '# Staging: fewer replicas, the next image\nreplicaCount: 1\nimage:\n  tag: "1.27-rc1"\n'

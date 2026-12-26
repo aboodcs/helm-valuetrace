@@ -6,9 +6,7 @@ each picture names the versions that made it.
 
     python scripts/make_screenshots.py [NAME ...]
 
-Needs the test extras (pyte) and Helm. VALUETRACE_TUI chooses another valuetrace-tui
-program and VALUETRACE_PICTURE_COMMIT its commit (for the "before" pictures of the old
-terminal UI), VALUETRACE_PICTURE_PREFIX a prefix for the file names.
+Needs the test extras (pyte), Git and Helm.
 """
 
 from __future__ import annotations
@@ -29,6 +27,7 @@ import time
 from pathlib import Path
 
 import pyte
+from demo_repo import build as build_demo_repo
 
 ROOT = Path(__file__).resolve().parents[1]
 DEMO = ROOT / "tui" / "src" / "valuetrace_tui" / "demo" / "shop"
@@ -45,11 +44,12 @@ COLORS = {
 BACKGROUND, FOREGROUND, FAINT = "#16191f", "#d6d9e0", "#858b98"
 CELL_W, CELL_H, FONT = 8.4, 17, 14  # pixels per character cell, font size
 
-TUI = os.environ.get("VALUETRACE_TUI", "valuetrace-tui")
+TUI = "valuetrace-tui"
 APP = [TUI, ".", "-f", "prod.yaml", "--analyze", "--no-session"]
 DOWN = "\x1b[B"
 
-# name: (command, keys typed one after the other, columns, rows, folder: demo or empty)
+# name: (command, keys typed one after the other, columns, rows, folder: demo, empty, or
+# history: the demo with commits, see demo_repo.py)
 SHOTS: dict[str, tuple[list[str], list[str], int, int, str]] = {
     "cli-trace": (["helm-valuetrace", ".", "-f", "prod.yaml"], [], 92, 20, "demo"),
     "cli-explain": (
@@ -72,6 +72,7 @@ SHOTS: dict[str, tuple[list[str], list[str], int, int, str]] = {
     "tui-values": (APP, ["x", DOWN * 4], 100, 24, "demo"),
     "tui-unused": (APP, ["x", "2"], 100, 24, "demo"),
     "tui-problems": (APP, ["x", "3", DOWN], 100, 24, "demo"),
+    "tui-history": (APP, ["5", DOWN], 100, 24, "history"),
     "tui-picker": ([TUI, "--no-session"], [], 100, 24, "empty"),
 }
 
@@ -133,13 +134,9 @@ def versions() -> str:
         done = subprocess.run(command, capture_output=True, text=True, check=False)
         return (done.stdout or done.stderr).strip().splitlines()[0] if done.returncode == 0 else "?"
 
-    engine = first_line("helm-valuetrace", "--version")
-    tui = first_line(TUI, "--version")
+    program = first_line("helm-valuetrace", "--version")
     helm = first_line(os.environ.get("HELM_BIN", "helm"), "version", "--short")
-    commit = os.environ.get("VALUETRACE_PICTURE_COMMIT") or first_line(
-        "git", "-C", str(ROOT), "rev-parse", "--short", "HEAD"
-    )
-    return f"real output of {engine}, {tui} (commit {commit}), Helm {helm}"
+    return f"real output of {program}, Helm {helm.partition('+')[0]}"
 
 
 def to_svg(screen: Screen, title: str, note: str) -> str:
@@ -207,18 +204,18 @@ def main() -> int:
     import sys
 
     names = sys.argv[1:] or list(SHOTS)
-    prefix = os.environ.get("VALUETRACE_PICTURE_PREFIX", "")
     IMAGES.mkdir(parents=True, exist_ok=True)
     note = versions()
     for name in names:
         command, keys, columns, rows, where = SHOTS[name]
         with tempfile.TemporaryDirectory() as empty:
             folder = DEMO if where == "demo" else Path(empty) / "my-project"
+            if where == "history":
+                folder = build_demo_repo(Path(empty) / "shop")
             folder.mkdir(exist_ok=True)
             screen = run(command, keys, columns, rows, folder)
-        shown = ["valuetrace-tui" if part == TUI else part for part in command]
-        target = IMAGES / f"{prefix}{name}.svg"
-        target.write_text(to_svg(screen, "$ " + " ".join(shown), note), encoding="utf-8")
+        target = IMAGES / f"{name}.svg"
+        target.write_text(to_svg(screen, "$ " + " ".join(command), note), encoding="utf-8")
         print(f"wrote {target.relative_to(ROOT)}")
     return 0
 
