@@ -7,6 +7,7 @@ is shipped, and CI never gets write access or secrets.
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import subprocess
@@ -96,31 +97,6 @@ def test_ci_workflows_never_get_write_permissions_secrets_or_a_persisted_token()
                     assert step.get("with", {}).get("persist-credentials") is False, path
 
 
-def _install_before_tests(job):
-    """The pip install command(s) that run before the job's pytest step."""
-    steps = [step.get("run", "") for step in job["steps"]]
-    tests = next(i for i, command in enumerate(steps) if "python -m pytest" in command)
-    return " ".join(command for command in steps[:tests] if "pip install" in command)
-
-
-def test_ci_runs_every_test_on_every_supported_python_and_helm():
-    import yaml
-
-    workflow = yaml.safe_load((ROOT / ".github" / "workflows" / "test.yaml").read_text())
-    supported = {"3.10", "3.11", "3.12", "3.13", "3.14"}
-    for name in ("test", "tui"):
-        matrix = workflow["jobs"][name]["strategy"]["matrix"]
-        assert supported <= set(matrix["python"]), name
-        assert matrix["helm"] == ["v3.21.4", "v4.3.0"], name
-    engine = _install_before_tests(workflow["jobs"]["test"])
-    # Without these, the property tests and tests/test_plugin_tui.py would skip silently.
-    assert "hypothesis" in engine
-    assert "pip install . " in engine  # the package holds both programs
-    package = (ROOT / "pyproject.toml").read_text()
-    assert "hypothesis" in package and "pyte" in package
-    assert ".[dev]" in _install_before_tests(workflow["jobs"]["tui"])
-
-
 def _workflow(name):
     import yaml
 
@@ -133,11 +109,40 @@ def test_ci_runs_on_pull_requests_read_only():
     workflow, triggers = _workflow("test.yaml")
     assert "pull_request" in triggers and "pull_request_target" not in triggers
     assert workflow["permissions"] == {"contents": "read"}
-    plugin = workflow["jobs"]["plugin-from-github"]
+    plugin = workflow["jobs"]["plugin"]
     env = next(
         s["env"] for s in plugin["steps"] if s.get("name") == "Install the plugin from GitHub"
     )
     assert "github.event.pull_request.head.sha" in env["COMMIT"]  # the PR's own commit
+
+
+def _supported_pythons() -> list[str]:
+    text = (ROOT / "pyproject.toml").read_text()
+    return re.findall(r'"Programming Language :: Python :: (3\.\d+)"', text)
+
+
+def test_every_push_tests_both_suites_on_the_oldest_and_newest_python():
+    # The full set took 15 minutes on every push. The short one finds what the versions in
+    # between would, and the full one still has to pass before a release (next test).
+    workflow, _ = _workflow("test.yaml")
+    pythons = _supported_pythons()
+    plan = workflow["jobs"]["plan"]["steps"][0]["run"]
+    full, short = (json.loads(found) for found in re.findall(r"python=(\[[^\]]*\])", plan))
+    assert full == pythons
+    assert short == [pythons[0], pythons[-1]]
+    matrix = workflow["jobs"]["test"]["strategy"]["matrix"]
+    assert matrix["suite"] == ["engine", "app"] and matrix["helm"] == ["3", "4"]
+    # Excluded from the short set only: one Helm for each of the two Pythons.
+    assert [(e["helm"], "inputs.full && 'none'" in e["python"]) for e in matrix["exclude"]] == [
+        ("4", True),
+        ("3", True),
+    ]
+    steps = " ".join(step.get("run", "") for step in workflow["jobs"]["test"]["steps"])
+    assert ".[dev]" in steps  # the property tests and the pseudo-terminal tests need it
+    assert "skipped although both Helm versions" in steps
+    setup = (ROOT / ".github/actions/setup/action.yml").read_text()
+    assert "sha256sum --check" in setup
+    assert "HELM${version:1:1}_BIN" in setup and "v3." in setup and "v4." in setup
 
 
 def test_publishing_waits_for_the_full_test_workflow():
@@ -146,15 +151,5 @@ def test_publishing_waits_for_the_full_test_workflow():
     _, triggers = _workflow("test.yaml")
     assert "workflow_call" in triggers
     assert publish["jobs"]["tests"]["uses"] == "./.github/workflows/test.yaml"
+    assert publish["jobs"]["tests"]["with"] == {"full": True}
     assert set(publish["jobs"]["publish"]["needs"]) == {"tests", "build"}
-
-
-def test_one_ci_job_has_both_helm_versions_and_refuses_helm_skips():
-    # D3: tests comparing with Helm 3 and Helm 4 used to skip in every CI job.
-    workflow, _ = _workflow("test.yaml")
-    job = workflow["jobs"]["both-helm-versions"]
-    commands = "\n".join(step.get("run", "") for step in job["steps"])
-    assert "HELM3_BIN=" in commands and "HELM4_BIN=" in commands
-    assert "sha256sum --check" in commands
-    assert "python -m pytest -rs" in commands and "cd tui" in commands
-    assert "grep -i helm" in commands and "exit 1" in commands

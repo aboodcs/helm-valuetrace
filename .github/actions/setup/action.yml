@@ -1,0 +1,35 @@
+name: Set up Python and Helm
+description: One Python, and both Helm 3 and Helm 4, each checked against its checksum.
+inputs:
+  python:
+    description: Python version
+    required: true
+  helm:
+    description: The Helm that is on PATH, 3 or 4. Tests that compare both find them anyway.
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+      with:
+        python-version: ${{ inputs.python }}
+        cache: pip
+        cache-dependency-path: pyproject.toml
+    - name: Install checksum-verified Helm 3 and Helm 4
+      shell: bash
+      env:
+        MAJOR: ${{ inputs.helm }}
+      run: |
+        for version in v3.21.4 v4.3.0; do
+          folder="$RUNNER_TEMP/helm-${version:1:1}"
+          archive="helm-${version}-linux-amd64.tar.gz"
+          mkdir -p "$folder"
+          cd "$folder"
+          curl --fail --silent --show-error --location --retry 3 --remote-name-all \
+            "https://get.helm.sh/$archive" "https://get.helm.sh/$archive.sha256sum"
+          sha256sum --check "$archive.sha256sum"
+          tar -xzf "$archive" linux-amd64/helm
+          echo "HELM${version:1:1}_BIN=$folder/linux-amd64/helm" >> "$GITHUB_ENV"
+        done
+        echo "HELM_BIN=$RUNNER_TEMP/helm-$MAJOR/linux-amd64/helm" >> "$GITHUB_ENV"
+        echo "$RUNNER_TEMP/helm-$MAJOR/linux-amd64" >> "$GITHUB_PATH"

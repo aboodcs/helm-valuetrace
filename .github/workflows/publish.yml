@@ -10,10 +10,12 @@ permissions:
   contents: read
 
 jobs:
-  # The whole CI workflow (both suites on every Python and Helm, both Helm versions in one
-  # job, the plugin install from GitHub) must pass before anything is published.
+  # The whole CI workflow, with every supported Python and both Helm versions, must pass
+  # before anything is published.
   tests:
     uses: ./.github/workflows/test.yaml
+    with:
+      full: true
 
   build:
     runs-on: ubuntu-latest
