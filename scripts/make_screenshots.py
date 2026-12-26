@@ -2,7 +2,8 @@
 
 Each picture is what a real (pseudo) terminal showed: the program runs, keys are typed,
 and the resulting screen is written as SVG. Nothing is edited by hand. The title bar of
-each picture names the versions that made it.
+each picture names the versions that made it. ``app.svg`` plays several screens one after
+the other; without animation it shows the one in STILL.
 
     python scripts/make_screenshots.py [NAME ...]
 
@@ -27,10 +28,9 @@ import time
 from pathlib import Path
 
 import pyte
-from demo_repo import build as build_demo_repo
+from valuetrace_tui.core import demo
 
 ROOT = Path(__file__).resolve().parents[1]
-DEMO = ROOT / "tui" / "src" / "valuetrace_tui" / "demo" / "shop"
 IMAGES = ROOT / "docs" / "images"
 
 # The 16 terminal colours; everything else follows the programs.
@@ -44,20 +44,16 @@ COLORS = {
 BACKGROUND, FOREGROUND, FAINT = "#16191f", "#d6d9e0", "#858b98"
 CELL_W, CELL_H, FONT = 8.4, 17, 14  # pixels per character cell, font size
 
-TUI = "valuetrace-tui"
-APP = [TUI, ".", "-f", "prod.yaml", "--analyze", "--no-session"]
 DOWN = "\x1b[B"
 
-# name: (command, keys typed one after the other, columns, rows, folder: demo, empty, or
-# history: the demo with commits, see demo_repo.py)
-SHOTS: dict[str, tuple[list[str], list[str], int, int, str]] = {
-    "cli-trace": (["helm-valuetrace", ".", "-f", "prod.yaml"], [], 92, 20, "demo"),
+# name: (command, keys typed one after the other, columns, rows, run in the demo's folder)
+SHOTS: dict[str, tuple[list[str], list[str], int, int, bool]] = {
     "cli-explain": (
         ["helm-valuetrace", ".", "-f", "prod.yaml", "--explain", "image.tag"],
         [],
         92,
         18,
-        "demo",
+        True,
     ),
     "cli-diff": (
         ["helm-valuetrace", "diff", "--before-chart", ".", "--after-chart", ".", "--after-values"]
@@ -65,16 +61,26 @@ SHOTS: dict[str, tuple[list[str], list[str], int, int, str]] = {
         [],
         124,
         16,
-        "demo",
+        True,
     ),
-    "report": ([TUI, ".", "-f", "prod.yaml", "--report", "--no-session"], [], 112, 26, "demo"),
-    "usage": ([TUI, ".", "-f", "prod.yaml", "--usage", "--no-session"], [], 132, 22, "demo"),
-    "tui-values": (APP, ["x", DOWN * 4], 100, 24, "demo"),
-    "tui-unused": (APP, ["x", "2"], 100, 24, "demo"),
-    "tui-problems": (APP, ["x", "3", DOWN], 100, 24, "demo"),
-    "tui-history": (APP, ["5", DOWN], 100, 24, "history"),
-    "tui-picker": ([TUI, "--no-session"], [], 100, 24, "empty"),
+    "report": (["vt", "demo", "--report"], [], 112, 26, False),
+    "usage": (["vt", "demo", "--usage"], [], 132, 22, False),
+    "tui-values": (["vt", "demo"], ["x", DOWN * 4], 100, 24, False),
+    "tui-history": (["vt", "demo"], ["5", DOWN * 2], 100, 24, False),
+    "tui-picker": (["valuetrace-tui", "--no-session"], [], 100, 24, False),
 }
+
+# The screens of app.svg: (keys typed since `vt demo`, caption, seconds). A first key closes
+# the introduction.
+SCENES = [
+    ([], "$ vt demo", 4.0),
+    (["5"], "5 \u2192 every commit that changed a value", 2.6),
+    (["5", DOWN * 2], "It was Omar. He deleted a line, and the default took over.", 5.0),
+    (["x", "3", DOWN * 2], "3 \u2192 mistakes that Helm accepts without a word", 4.4),
+    (["x", "2", DOWN * 2], "2 \u2192 values that change nothing", 4.0),
+    (["x", DOWN * 4], "1 \u2192 every value, and the line that set it", 4.4),
+]
+STILL = 2
 
 
 class Screen(pyte.Screen):
@@ -113,7 +119,7 @@ def run(command: list[str], keys: list[str], columns: int, rows: int, folder: Pa
                     except OSError:
                         return
 
-        pump(8.0 if keys or "--analyze" in command or "--usage" in command else 4.0)
+        pump(8.0 if keys or "demo" in command else 4.0)
         for key in keys:
             os.write(fd, key.encode())
             pump(1.0)
@@ -139,45 +145,16 @@ def versions() -> str:
     return f"real output of {program}, Helm {helm.partition('+')[0]}"
 
 
-def to_svg(screen: Screen, title: str, note: str) -> str:
-    """One <text> per run of equal style; textLength keeps every column in place."""
-    last = max((y for y in range(screen.lines) if screen.display[y].strip()), default=0)
-    top, pad = 44, 12
-    width = int(screen.columns * CELL_W + 2 * pad)
-    height = top + (last + 1) * CELL_H + pad
-    out = [
-        f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" '
-        f'viewBox="0 0 {width} {height}" role="img" aria-label="{html.escape(title)}">',
-        f"<title>{html.escape(title)}</title>",
-        f'<rect width="100%" height="100%" rx="8" fill="{BACKGROUND}"/>',
-        '<rect width="100%" height="36" rx="8" fill="#20242c"/>',
-        f'<text x="{pad}" y="16" font-family="sans-serif" font-size="12" fill="#c9ced8">'
-        f"{html.escape(title)}</text>",
-        f'<text x="{pad}" y="30" font-family="sans-serif" font-size="10" fill="#858b98">'
-        f"{html.escape(note)}</text>",
-        f'<g font-family="DejaVu Sans Mono,Menlo,Consolas,monospace" font-size="{FONT}" >',
-    ]
-    for y in range(last + 1):
+def cells(screen: Screen, top: int, pad: int) -> list[str]:
+    """One <text> per word of equal style; textLength keeps every column in place."""
+    out = []
+    for y in range(screen.lines):
         row = [screen.buffer[y][x] for x in range(screen.columns)]
         x = 0
         while x < screen.columns:
-            c = row[x]
-            front, back = color(c.fg, FOREGROUND), color(c.bg, BACKGROUND)
-            if c.strikethrough and c.fg == "default":
-                front = FAINT
-            if c.reverse:
-                front, back = back, front
-            style = (front, back, c.bold)
+            front, back, bold = style = look(row[x])
             end = x + 1
-            while end < screen.columns:
-                d = row[end]
-                f2, b2 = color(d.fg, FOREGROUND), color(d.bg, BACKGROUND)
-                if d.strikethrough and d.fg == "default":
-                    f2 = FAINT
-                if d.reverse:
-                    f2, b2 = b2, f2
-                if (f2, b2, d.bold) != style:
-                    break
+            while end < screen.columns and look(row[end]) == style:
                 end += 1
             text = "".join(cell.data for cell in row[x:end])
             left, base = pad + x * CELL_W, top + y * CELL_H
@@ -186,7 +163,7 @@ def to_svg(screen: Screen, title: str, note: str) -> str:
                     f'<rect x="{left:.1f}" y="{base - 2}" width="{(end - x) * CELL_W:.1f}" '
                     f'height="{CELL_H}" fill="{back}"/>'
                 )
-            weight = ' font-weight="bold"' if c.bold else ""
+            weight = ' font-weight="bold"' if bold else ""
             # Spaces are never written: each word sits at its own column.
             for word in re.finditer(r"\S+", text):
                 at = left + word.start() * CELL_W
@@ -196,27 +173,99 @@ def to_svg(screen: Screen, title: str, note: str) -> str:
                     f'lengthAdjust="spacingAndGlyphs">{html.escape(word.group())}</text>'
                 )
             x = end
-    out.append("</g></svg>")
+    return out
+
+
+def look(cell) -> tuple[str, str, bool]:
+    front, back = color(cell.fg, FOREGROUND), color(cell.bg, BACKGROUND)
+    if cell.strikethrough and cell.fg == "default":
+        front = FAINT
+    return (back, front, cell.bold) if cell.reverse else (front, back, cell.bold)
+
+
+def frame(width: int, height: int, bar: int, title: str) -> list[str]:
+    return [
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" '
+        f'viewBox="0 0 {width} {height}" role="img" aria-label="{html.escape(title)}">',
+        f"<title>{html.escape(title)}</title>",
+        f'<rect width="100%" height="100%" rx="8" fill="{BACKGROUND}"/>',
+        f'<rect width="100%" height="{bar}" rx="8" fill="#20242c"/>',
+    ]
+
+
+MONO = f'<g font-family="DejaVu Sans Mono,Menlo,Consolas,monospace" font-size="{FONT}">'
+
+
+def to_svg(screen: Screen, title: str, note: str) -> str:
+    last = max((y for y in range(screen.lines) if screen.display[y].strip()), default=0)
+    top, pad = 44, 12
+    width, height = int(screen.columns * CELL_W + 2 * pad), top + (last + 1) * CELL_H + pad
+    out = [
+        *frame(width, height, 36, title),
+        f'<text x="{pad}" y="16" font-family="sans-serif" font-size="12" fill="#c9ced8">'
+        f"{html.escape(title)}</text>",
+        f'<text x="{pad}" y="30" font-family="sans-serif" font-size="10" fill="#858b98">'
+        f"{html.escape(note)}</text>",
+        MONO,
+        *cells(screen, top, pad),
+        "</g></svg>",
+    ]
+    return "\n".join(out) + "\n"
+
+
+def tour(folder: Path) -> str:
+    """The scenes one after the other, as one animated picture."""
+    columns, rows, top, pad = 100, 22, 60, 12
+    width, height = int(columns * CELL_W + 2 * pad), top + rows * CELL_H + pad
+    total = sum(seconds for _, _, seconds in SCENES)
+    rules, groups, start = [], [], 0.0
+    for number, (keys, caption, seconds) in enumerate(SCENES):
+        a, b = 100 * start / total, 100 * (start + seconds) / total
+        start += seconds
+        before = f"0%,{a - 0.01:.2f}%{{opacity:0}}" if number else ""
+        after = f"{b + 0.01:.2f}%,100%{{opacity:0}}" if b < 99.9 else ""
+        rules.append(
+            f"@keyframes k{number}{{{before}{a:.2f}%,{b:.2f}%{{opacity:1}}{after}}}"
+            f".s{number}{{animation:k{number} {total:g}s linear infinite}}"
+        )
+        screen = run(["vt", "demo"], keys, columns, rows, folder)
+        groups += [
+            f'<g class="s s{number}">',
+            f'<text x="{pad + 4}" y="29" font-family="-apple-system,BlinkMacSystemFont,'
+            "'Segoe UI','Noto Sans',Helvetica,Arial,sans-serif\" font-size=\"17\" "
+            f'font-weight="600" fill="#ffffff">{html.escape(caption)}</text>',
+            *cells(screen, top, pad),
+            "</g>",
+        ]
+    style = (
+        f"<style>.s{{opacity:0}}.s{STILL}{{opacity:1}}{''.join(rules)}"
+        "@media (prefers-reduced-motion:reduce){.s{animation:none}}</style>"
+    )
+    title = "The terminal app on the built-in demo: history, problems, unused values, sources"
+    out = [*frame(width, height, 44, title), style, MONO, *groups, "</g></svg>"]
     return "\n".join(out) + "\n"
 
 
 def main() -> int:
     import sys
 
-    names = sys.argv[1:] or list(SHOTS)
+    names = sys.argv[1:] or [*SHOTS, "app"]
     IMAGES.mkdir(parents=True, exist_ok=True)
     note = versions()
     for name in names:
-        command, keys, columns, rows, where = SHOTS[name]
-        with tempfile.TemporaryDirectory() as empty:
-            folder = DEMO if where == "demo" else Path(empty) / "my-project"
-            if where == "history":
-                folder = build_demo_repo(Path(empty) / "shop")
-            folder.mkdir(exist_ok=True)
-            screen = run(command, keys, columns, rows, folder)
         target = IMAGES / f"{name}.svg"
-        target.write_text(to_svg(screen, "$ " + " ".join(command), note), encoding="utf-8")
-        print(f"wrote {target.relative_to(ROOT)}")
+        with tempfile.TemporaryDirectory() as empty:
+            folder = Path(empty) / "my-project"
+            folder.mkdir()
+            if name == "app":
+                picture = tour(folder)
+            else:
+                command, keys, columns, rows, in_demo = SHOTS[name]
+                where = demo.build(Path(empty) / "shop") if in_demo else folder
+                screen = run(command, keys, columns, rows, where)
+                picture = to_svg(screen, "$ " + " ".join(command), note)
+        target.write_text(picture, encoding="utf-8")
+        print(f"wrote {target.relative_to(ROOT)} ({len(picture) // 1024} KB)")
     return 0
 
 

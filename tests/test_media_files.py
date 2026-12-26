@@ -1,30 +1,69 @@
-"""The narrated tours are attached to a release, not kept in the repository (N8)."""
+"""The pictures: none is a video, none is left over, and what they say is true."""
 
 from __future__ import annotations
 
+import html
 import re
+import subprocess
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[1]
+IMAGES = ROOT / "docs" / "images"
+DOCUMENTS = [ROOT / "README.md", *(ROOT / "docs").rglob("*.md")]
 
 
-def test_no_video_is_kept_in_the_repository():
-    assert [p.name for p in (ROOT / "docs").rglob("*.mp4")] == []
-    assert {p.name for p in (ROOT / "docs" / "media").glob("*.gif")} >= {
-        "demo.gif",
-        "history.gif",
-        "tui-preview.gif",
-    }
+def words(name: str) -> str:
+    """The text that a picture shows."""
+    svg = (IMAGES / name).read_text(encoding="utf-8")
+    body = re.sub(r"<(style|title|desc)[ >].*?</\1>", "", svg, flags=re.S)
+    return html.unescape(re.sub(r"</?tspan[^>]*>", "", body))
 
 
-def test_the_tour_script_writes_to_an_ignored_folder():
-    script = (ROOT / "scripts" / "make_tours.py").read_text()
-    assert 'TOURS_OUT = ROOT / "build" / "tours"' in script
-    assert re.search(r"encode\(film, TOURS_OUT / ", script)
-    assert "build/" in (ROOT / ".gitignore").read_text().split()
+def test_every_picture_is_used_and_none_is_a_video():
+    kept = {p.relative_to(ROOT / "docs").as_posix() for p in (ROOT / "docs").rglob("*.*")}
+    pictures = {p for p in kept if not p.endswith(".md")}
+    text = "".join(p.read_text(encoding="utf-8") for p in DOCUMENTS)
+    assert {p for p in pictures if Path(p).name not in text} == set()
+    assert {Path(p).suffix for p in pictures} == {".svg"}
 
 
-def test_the_readme_links_to_the_tours_of_a_release():
-    links = re.findall(r"https://[^)\s]+\.mp4", (ROOT / "README.md").read_text())
-    assert len(links) == 2
-    assert all("/releases/download/v" in link for link in links)
+@pytest.mark.parametrize("path", sorted(IMAGES.glob("*.svg")), ids=lambda p: p.name)
+def test_a_picture_is_safe_and_complete_without_animation(path):
+    svg = path.read_text(encoding="utf-8")
+    assert "<script" not in svg and not re.search(r'(?:href|src)="(?!#)', svg)
+    if "@keyframes" in svg:
+        assert "prefers-reduced-motion:reduce" in svg
+
+
+def test_the_first_picture_shows_what_git_and_vt_really_print(tmp_path):
+    pytest.importorskip("valuetrace_tui", reason="the terminal app is not installed")
+    from valuetrace_tui.core import demo
+
+    shop = demo.build(tmp_path / "shop")
+    shown = words("hero.svg")
+    commands = re.findall(r">\$ ([^<]+)<", shown)
+    assert [c.split()[0] for c in commands] == ["git", "vt"]
+    for command in commands:
+        done = subprocess.run(
+            command.split(), cwd=shop, capture_output=True, text=True, check=True, timeout=60
+        )
+        first = "bd8fa459" if command.startswith("git") else "2026-12-01"
+        line = next(x for x in done.stdout.splitlines() if x.startswith(first))
+        assert f">{line}<" in shown
+
+
+def test_the_steps_are_in_the_order_of_the_engine():
+    steps = re.findall(r">(values\.yaml|-f files|--set[a-z-]*)<", words("precedence.svg"))
+    order = "`-f` files from left to right, `--set-json`,\n`--set`, `--set-string`, `--set-file`"
+    assert order in (ROOT / "docs/engine-cli.md").read_text()
+    assert steps == [
+        "values.yaml",
+        "-f files",
+        "--set-json",
+        "--set",
+        "--set-string",
+        "--set-file",
+        "--set-literal",
+    ]

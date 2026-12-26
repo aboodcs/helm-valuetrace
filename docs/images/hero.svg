@@ -1,74 +1,65 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 640" role="img" aria-labelledby="t d">
-<title id="t">Helm shows the final value. ValueTrace shows who set it.</title>
-<desc id="d">Lines of values.yaml and prod.yaml are traced to three answers: image.tag is 1.26, set by prod.yaml line 4; country is false, because YAML reads NO as false; imaage.pullPolicy changes nothing, because it is a typo of image.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 770" role="img" aria-labelledby="t d">
+<title id="t">git blame says it was Lina. It was Omar.</title>
+<desc id="d">A chart of replicaCount over six commits. Production runs 5 replicas. Lina raises the default in values.yaml from 1 to 2, and production does not change. Then Omar deletes replicaCount: 5 from prod.yaml, and production drops to the default, 2. Below: git blame names Lina, vt history names Omar.</desc>
 <style>
-.s{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans",Helvetica,Arial,sans-serif}
+text{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans",Helvetica,Arial,sans-serif}
 .m{font-family:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,"DejaVu Sans Mono",monospace;white-space:pre}
-.p{fill:none;stroke-width:3.5;stroke-linecap:round;stroke-dasharray:26 400;stroke-dashoffset:26;animation:run 3.6s cubic-bezier(.5,0,.3,1) infinite}
-.p2{animation-delay:.35s}.p3{animation-delay:.7s}
-@keyframes run{0%{stroke-dashoffset:26}55%,100%{stroke-dashoffset:-400}}
-@media (prefers-reduced-motion:reduce){.p{animation:none}}
+.d{fill:#8390B2}.w{fill:#F2F5FF}.c{fill:#5BD1E0}.r{fill:#FF7B86}.g{fill:#8FE388}.a{fill:#FFC66D}
+.b{font-weight:700}.e{text-anchor:middle}
+/* Without animation (reduced motion, a viewer that has none) the finished picture is shown. */
+.curtain{transform:translateX(1200px);animation:sweep 12s ease-in-out infinite}
+.two{animation:two 12s ease-out infinite}
+@keyframes sweep{0%{transform:translateX(222px)}11%,25%{transform:translateX(566px)}38%,100%{transform:translateX(1200px)}}
+@keyframes two{0%,40%{opacity:0;transform:translateY(14px)}44%,100%{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.curtain,.two{animation:none}}
 </style>
-<rect width="1280" height="640" rx="20" fill="#0B1020"/>
-<text class="s" x="56" y="82" font-size="44" font-weight="600" fill="#8390B2">Helm shows you the final value.</text>
-<text class="s" x="56" y="138" font-size="44" font-weight="700" fill="#F2F5FF">ValueTrace shows you who set it.</text>
-<rect x="56" y="176" width="410" height="139" rx="12" fill="#121A30" stroke="#26324F"/>
-<text class="m" x="76" y="205" font-size="16" font-weight="600" fill="#F2F5FF">values.yaml</text>
-<text class="s" x="446" y="205" font-size="15" text-anchor="end" fill="#8390B2">chart defaults</text>
-<text class="m" x="90" y="243" font-size="17" text-anchor="end" fill="#8390B2">3</text>
-<text class="m" x="110" y="243" font-size="17" fill="#A9B4D0">image:</text>
-<text class="m" x="90" y="270" font-size="17" text-anchor="end" fill="#8390B2">4</text>
-<text class="m" x="130.4" y="270" font-size="17" fill="#A9B4D0">repository: nginx</text>
-<text class="m" x="90" y="297" font-size="17" text-anchor="end" fill="#8390B2">5</text>
-<text class="m" x="130.4" y="297" font-size="17" fill="#8390B2" text-decoration="line-through">tag: "1.25"</text>
-<rect x="56" y="330" width="410" height="274" rx="12" fill="#121A30" stroke="#26324F"/>
-<text class="m" x="76" y="359" font-size="16" font-weight="600" fill="#F2F5FF">prod.yaml</text>
-<text class="s" x="446" y="359" font-size="15" text-anchor="end" fill="#8390B2">-f prod.yaml</text>
-<text class="m" x="90" y="397" font-size="17" text-anchor="end" fill="#8390B2">2</text>
-<text class="m" x="110" y="397" font-size="17" fill="#A9B4D0">replicaCount: 5</text>
-<text class="m" x="90" y="424" font-size="17" text-anchor="end" fill="#8390B2">3</text>
-<text class="m" x="110" y="424" font-size="17" fill="#A9B4D0">image:</text>
-<rect x="57" y="431" width="408" height="27" fill="#3DDC97" opacity=".13"/>
-<text class="m" x="90" y="451" font-size="17" text-anchor="end" fill="#8390B2">4</text>
-<text class="m" x="130.4" y="451" font-size="17" fill="#3DDC97">tag: "1.26"</text>
-<text class="m" x="90" y="478" font-size="17" text-anchor="end" fill="#8390B2">5</text>
-<text class="m" x="110" y="478" font-size="17" fill="#A9B4D0">ingress:</text>
-<text class="m" x="90" y="505" font-size="17" text-anchor="end" fill="#8390B2">6</text>
-<text class="m" x="130.4" y="505" font-size="17" fill="#A9B4D0">enabled: true</text>
-<rect x="57" y="512" width="408" height="27" fill="#FFBE5C" opacity=".13"/>
-<text class="m" x="90" y="532" font-size="17" text-anchor="end" fill="#8390B2">7</text>
-<text class="m" x="110" y="532" font-size="17" fill="#FFBE5C">country: NO</text>
-<text class="m" x="90" y="559" font-size="17" text-anchor="end" fill="#8390B2">8</text>
-<text class="m" x="110" y="559" font-size="17" fill="#A9B4D0">imaage:</text>
-<rect x="57" y="566" width="408" height="27" fill="#FF7B7B" opacity=".13"/>
-<text class="m" x="90" y="586" font-size="17" text-anchor="end" fill="#8390B2">9</text>
-<text class="m" x="130.4" y="586" font-size="17" fill="#FF7B7B">pullPolicy: Always</text>
-<path d="M466 291C600 291 620 220 760 220" fill="none" stroke="#8390B2" stroke-width="2" stroke-dasharray="3 7" stroke-linecap="round" opacity=".7"/>
-<path d="M466 445C600 445 620 254 760 254" fill="none" stroke="#3DDC97" stroke-width="2" opacity=".45"/>
-<path class="p p1" d="M466 445C600 445 620 254 760 254" stroke="#3DDC97"/>
-<circle cx="466" cy="445" r="5" fill="#3DDC97"/><circle cx="760" cy="254" r="5" fill="#3DDC97"/>
-<path d="M466 526C600 526 620 393 760 393" fill="none" stroke="#FFBE5C" stroke-width="2" opacity=".45"/>
-<path class="p p2" d="M466 526C600 526 620 393 760 393" stroke="#FFBE5C"/>
-<circle cx="466" cy="526" r="5" fill="#FFBE5C"/><circle cx="760" cy="393" r="5" fill="#FFBE5C"/>
-<path d="M466 580C600 580 620 543 760 543" fill="none" stroke="#FF7B7B" stroke-width="2" opacity=".45"/>
-<path class="p p3" d="M466 580C600 580 620 543 760 543" stroke="#FF7B7B"/>
-<circle cx="466" cy="580" r="5" fill="#FF7B7B"/><circle cx="760" cy="543" r="5" fill="#FF7B7B"/>
-<rect x="760" y="176" width="464" height="134" rx="12" fill="#121A30" stroke="#26324F"/>
-<text class="m" x="786" y="208" font-size="16" fill="#A9B4D0">image.tag</text>
-<text class="m" x="786" y="244" font-size="30" font-weight="700" fill="#3DDC97">1.26</text>
-<text class="s" x="786" y="271" font-size="17" font-weight="600" fill="#F2F5FF">Set by prod.yaml, line 4</text>
-<text class="s" x="786" y="294" font-size="16" fill="#A9B4D0">It replaced 1.25 from values.yaml, line 5</text>
-<rect x="760" y="326" width="464" height="134" rx="12" fill="#121A30" stroke="#26324F"/>
-<text class="m" x="786" y="358" font-size="16" fill="#A9B4D0">country</text>
-<text class="m" x="786" y="394" font-size="30" font-weight="700" fill="#FFBE5C">false</text>
-<text class="s" x="786" y="421" font-size="17" font-weight="600" fill="#F2F5FF">YAML reads NO as false</text>
-<text class="s" x="786" y="444" font-size="16" fill="#A9B4D0">For the text, write country: "NO"</text>
-<rect x="760" y="476" width="464" height="134" rx="12" fill="#121A30" stroke="#26324F"/>
-<text class="m" x="786" y="508" font-size="16" fill="#A9B4D0">imaage.pullPolicy</text>
-<text class="m" x="786" y="544" font-size="30" font-weight="700" fill="#FF7B7B">changes nothing</text>
-<text class="s" x="786" y="571" font-size="17" font-weight="600" fill="#F2F5FF">Unknown key in prod.yaml, line 9</text>
-<text class="s" x="786" y="594" font-size="16" fill="#A9B4D0">Did you mean image?</text>
-<circle cx="760" cy="254" r="5" fill="#3DDC97"/>
-<circle cx="760" cy="393" r="5" fill="#FFBE5C"/>
-<circle cx="760" cy="543" r="5" fill="#FF7B7B"/>
+<rect width="1280" height="770" rx="20" fill="#0B1020"/>
+<text x="64" y="82" font-size="34" class="d">Production dropped from 5 replicas to 2.</text>
+<text x="64" y="146" font-size="54" class="w b">git blame says Lina. It was Omar.</text>
+
+<g fill="none" stroke-linecap="round" stroke-linejoin="round">
+<path d="M190 452V500M380 452V500M570 412V500M760 412V500M950 412V500M1140 412V500" stroke="#18213B" stroke-width="2"/>
+<path d="M190 440H380V396H752" stroke="#8390B2" stroke-width="3" stroke-dasharray="2 10"/>
+<path d="M190 246H760" stroke="#5BD1E0" stroke-width="6"/>
+<path d="M760 246V396" stroke="#FFC66D" stroke-width="6"/>
+<path d="M760 396H1216" stroke="#5BD1E0" stroke-width="6"/>
+<path d="M190 512H1216" stroke="#26324F" stroke-width="3"/>
+</g>
+<text x="190" y="222" font-size="21" class="c">replicas in production</text>
+<text x="128" y="264" font-size="52" class="c b e">5</text>
+<text x="190" y="474" font-size="19" class="d">default in values.yaml</text>
+<text x="396" y="312" font-size="23" class="w">Lina raises the default to 2.</text>
+<text x="396" y="342" font-size="21" class="d">Production does not notice.</text>
+<text x="780" y="290" font-size="23" class="w">Omar deletes <tspan class="m a">replicaCount: 5</tspan></text>
+<text x="780" y="320" font-size="21" class="d">from prod.yaml. The default takes over.</text>
+<text x="1196" y="380" font-size="52" class="a b e">2</text>
+<g fill="#0B1020" stroke="#8390B2" stroke-width="4">
+<circle cx="190" cy="512" r="9"/><circle cx="380" cy="512" r="9"/><circle cx="570" cy="512" r="9"/><circle cx="950" cy="512" r="9"/><circle cx="1140" cy="512" r="9"/>
+</g>
+<circle cx="760" cy="512" r="12" fill="#FFC66D"/>
+<g class="e" font-size="21">
+<text x="190" y="552" class="d">Sara</text><text x="380" y="552" class="w">Lina</text><text x="570" y="552" class="d">Sara</text><text x="760" y="552" class="a b">Omar</text><text x="950" y="552" class="d">Lina</text><text x="1140" y="552" class="d">Sara</text>
+</g>
+<g class="d e" font-size="17">
+<text x="190" y="576">Nov 2</text><text x="380" y="576">Nov 9</text><text x="570" y="576">Nov 18</text><text x="760" y="576">Dec 1</text><text x="950" y="576">Dec 8</text><text x="1140" y="576">Dec 10</text>
+</g>
+<g class="curtain">
+<rect x="172" y="186" width="1200" height="404" fill="#0B1020"/>
+<rect x="170" y="200" width="3" height="384" fill="#5BD1E0" opacity=".55"/>
+</g>
+
+<g>
+<rect x="64" y="612" width="566" height="122" rx="12" fill="#121A30" stroke="#FF7B86" stroke-opacity=".6" stroke-width="2"/>
+<text x="88" y="648" font-size="18" class="m w">$ git blame --date=short -L2,2 values.yaml</text>
+<text x="88" y="677" font-size="18" class="m d">bd8fa459 (<tspan class="w b">Lina</tspan> 2026-11-09 2) replicaCount: 2</text>
+<path d="M90 700l12 12M102 700l-12 12" stroke="#FF7B86" stroke-width="3.5" stroke-linecap="round"/>
+<text x="114" y="713" font-size="19" class="r">She wrote the line that is left.</text>
+</g>
+<g class="two">
+<rect x="650" y="612" width="566" height="122" rx="12" fill="#121A30" stroke="#8FE388" stroke-opacity=".7" stroke-width="2"/>
+<text x="674" y="648" font-size="18" class="m w">$ vt history replicaCount -f prod.yaml</text>
+<text x="674" y="677" font-size="18" class="m d">2026-12-01  7922b31  <tspan class="a b">Omar</tspan>  Clean up prod values</text>
+<path d="M675 706l5 6 10-13" fill="none" stroke="#8FE388" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="700" y="713" font-size="19" class="g">He changed what production gets.</text>
+</g>
 </svg>

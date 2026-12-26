@@ -1,9 +1,8 @@
-# A typical production override file, with two classic mistakes in it.
-replicaCount: 5
+# Production
 image:
-  tag: "1.26"
+  tag: "1.27"
 ingress:
   enabled: true
-country: NO             # YAML reads this as false (Norway needs quotes)
-imaage:                 # typo of "image": Helm accepts it silently
+country: NO
+imaage:
   pullPolicy: Always

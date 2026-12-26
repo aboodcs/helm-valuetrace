@@ -1,7 +1,7 @@
 name: valuetrace
 version: 0.3.0
-usage: Trace, validate, and compare Helm values; `helm valuetrace tui` opens the terminal app
-description: Shows where final Helm values came from and detects configuration drift.
+usage: helm valuetrace CHART -f FILE; `helm valuetrace history KEY CHART -f FILE`; `helm valuetrace tui` opens the terminal app
+description: Find the file, the line and the Git commit behind every Helm value. Unused values, typos and YAML traps too. Read-only.
 ignoreFlags: false
 platformCommand:
   - command: ${HELM_PLUGIN_DIR}/bin/valuetrace

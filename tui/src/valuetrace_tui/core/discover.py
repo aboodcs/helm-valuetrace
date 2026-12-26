@@ -38,12 +38,6 @@ def has_chart(folder: Path) -> bool:
         return False
 
 
-def demo_chart() -> Path | None:
-    """The small chart shipped inside the package (None if it was stripped out)."""
-    path = Path(__file__).resolve().parent.parent / "demo" / "shop"
-    return path if has_chart(path) else None
-
-
 def discover_charts(
     roots: list[Path], max_depth: int = 4, limit: int = 60, seconds: float = 2.5
 ) -> list[Path]:

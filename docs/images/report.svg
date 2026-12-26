@@ -1,10 +1,10 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="964" height="447" viewBox="0 0 964 447" role="img" aria-label="$ valuetrace-tui . -f prod.yaml --report --no-session">
-<title>$ valuetrace-tui . -f prod.yaml --report --no-session</title>
+<svg xmlns="http://www.w3.org/2000/svg" width="964" height="447" viewBox="0 0 964 447" role="img" aria-label="$ vt demo --report">
+<title>$ vt demo --report</title>
 <rect width="100%" height="100%" rx="8" fill="#16191f"/>
 <rect width="100%" height="36" rx="8" fill="#20242c"/>
-<text x="12" y="16" font-family="sans-serif" font-size="12" fill="#c9ced8">$ valuetrace-tui . -f prod.yaml --report --no-session</text>
+<text x="12" y="16" font-family="sans-serif" font-size="12" fill="#c9ced8">$ vt demo --report</text>
 <text x="12" y="30" font-family="sans-serif" font-size="10" fill="#858b98">real output of Helm ValueTrace 0.3.0, Helm v4.3.0</text>
-<g font-family="DejaVu Sans Mono,Menlo,Consolas,monospace" font-size="14" >
+<g font-family="DejaVu Sans Mono,Menlo,Consolas,monospace" font-size="14">
 <text x="12.0" y="55" fill="#d6d9e0" textLength="50.4" lengthAdjust="spacingAndGlyphs">Chart:</text>
 <text x="70.8" y="55" fill="#d6d9e0" textLength="33.6" lengthAdjust="spacingAndGlyphs">shop</text>
 <text x="112.8" y="55" fill="#d6d9e0" textLength="42.0" lengthAdjust="spacingAndGlyphs">1.0.0</text>
@@ -28,7 +28,7 @@
 <text x="12.0" y="123" fill="#d6d9e0" textLength="8.4" lengthAdjust="spacingAndGlyphs">!</text>
 <text x="28.8" y="123" fill="#d6d9e0" textLength="58.8" lengthAdjust="spacingAndGlyphs">country</text>
 <text x="188.4" y="123" fill="#d6d9e0" textLength="42.0" lengthAdjust="spacingAndGlyphs">false</text>
-<text x="356.4" y="123" fill="#d6d9e0" textLength="92.4" lengthAdjust="spacingAndGlyphs">prod.yaml:7</text>
+<text x="356.4" y="123" fill="#d6d9e0" textLength="92.4" lengthAdjust="spacingAndGlyphs">prod.yaml:6</text>
 <text x="633.6" y="123" fill="#d6d9e0" textLength="58.8" lengthAdjust="spacingAndGlyphs">changed</text>
 <text x="28.8" y="140" fill="#d6d9e0" textLength="142.8" lengthAdjust="spacingAndGlyphs">database.password</text>
 <text x="188.4" y="140" fill="#d6d9e0" textLength="84.0" lengthAdjust="spacingAndGlyphs">&lt;redacted&gt;</text>
@@ -39,7 +39,7 @@
 <text x="12.0" y="157" fill="#d6d9e0" textLength="8.4" lengthAdjust="spacingAndGlyphs">!</text>
 <text x="28.8" y="157" fill="#d6d9e0" textLength="142.8" lengthAdjust="spacingAndGlyphs">imaage.pullPolicy</text>
 <text x="188.4" y="157" fill="#d6d9e0" textLength="67.2" lengthAdjust="spacingAndGlyphs">&quot;Always&quot;</text>
-<text x="356.4" y="157" fill="#d6d9e0" textLength="92.4" lengthAdjust="spacingAndGlyphs">prod.yaml:9</text>
+<text x="356.4" y="157" fill="#d6d9e0" textLength="92.4" lengthAdjust="spacingAndGlyphs">prod.yaml:8</text>
 <text x="633.6" y="157" fill="#d6d9e0" textLength="42.0" lengthAdjust="spacingAndGlyphs">added</text>
 <text x="28.8" y="174" fill="#d6d9e0" textLength="134.4" lengthAdjust="spacingAndGlyphs">image.repository</text>
 <text x="188.4" y="174" fill="#d6d9e0" textLength="58.8" lengthAdjust="spacingAndGlyphs">&quot;nginx&quot;</text>
@@ -48,12 +48,12 @@
 <text x="482.4" y="174" fill="#d6d9e0" textLength="126.0" lengthAdjust="spacingAndGlyphs">(values.yaml):4</text>
 <text x="633.6" y="174" fill="#d6d9e0" textLength="58.8" lengthAdjust="spacingAndGlyphs">default</text>
 <text x="28.8" y="191" fill="#d6d9e0" textLength="75.6" lengthAdjust="spacingAndGlyphs">image.tag</text>
-<text x="188.4" y="191" fill="#d6d9e0" textLength="50.4" lengthAdjust="spacingAndGlyphs">&quot;1.26&quot;</text>
-<text x="356.4" y="191" fill="#d6d9e0" textLength="92.4" lengthAdjust="spacingAndGlyphs">prod.yaml:4</text>
+<text x="188.4" y="191" fill="#d6d9e0" textLength="50.4" lengthAdjust="spacingAndGlyphs">&quot;1.27&quot;</text>
+<text x="356.4" y="191" fill="#d6d9e0" textLength="92.4" lengthAdjust="spacingAndGlyphs">prod.yaml:3</text>
 <text x="633.6" y="191" fill="#d6d9e0" textLength="58.8" lengthAdjust="spacingAndGlyphs">changed</text>
 <text x="28.8" y="208" fill="#d6d9e0" textLength="126.0" lengthAdjust="spacingAndGlyphs">ingress.enabled</text>
 <text x="188.4" y="208" fill="#d6d9e0" textLength="33.6" lengthAdjust="spacingAndGlyphs">true</text>
-<text x="356.4" y="208" fill="#d6d9e0" textLength="92.4" lengthAdjust="spacingAndGlyphs">prod.yaml:6</text>
+<text x="356.4" y="208" fill="#d6d9e0" textLength="92.4" lengthAdjust="spacingAndGlyphs">prod.yaml:5</text>
 <text x="633.6" y="208" fill="#d6d9e0" textLength="58.8" lengthAdjust="spacingAndGlyphs">changed</text>
 <text x="28.8" y="225" fill="#d6d9e0" textLength="100.8" lengthAdjust="spacingAndGlyphs">ingress.host</text>
 <text x="188.4" y="225" fill="#d6d9e0" textLength="151.2" lengthAdjust="spacingAndGlyphs">&quot;shop.example.com&quot;</text>
@@ -68,9 +68,11 @@
 <text x="482.4" y="242" fill="#d6d9e0" textLength="134.4" lengthAdjust="spacingAndGlyphs">(values.yaml):14</text>
 <text x="633.6" y="242" fill="#d6d9e0" textLength="58.8" lengthAdjust="spacingAndGlyphs">default</text>
 <text x="28.8" y="259" fill="#d6d9e0" textLength="100.8" lengthAdjust="spacingAndGlyphs">replicaCount</text>
-<text x="188.4" y="259" fill="#d6d9e0" textLength="8.4" lengthAdjust="spacingAndGlyphs">5</text>
-<text x="356.4" y="259" fill="#d6d9e0" textLength="92.4" lengthAdjust="spacingAndGlyphs">prod.yaml:2</text>
-<text x="633.6" y="259" fill="#d6d9e0" textLength="58.8" lengthAdjust="spacingAndGlyphs">changed</text>
+<text x="188.4" y="259" fill="#d6d9e0" textLength="8.4" lengthAdjust="spacingAndGlyphs">2</text>
+<text x="356.4" y="259" fill="#d6d9e0" textLength="42.0" lengthAdjust="spacingAndGlyphs">chart</text>
+<text x="406.8" y="259" fill="#d6d9e0" textLength="67.2" lengthAdjust="spacingAndGlyphs">defaults</text>
+<text x="482.4" y="259" fill="#d6d9e0" textLength="126.0" lengthAdjust="spacingAndGlyphs">(values.yaml):2</text>
+<text x="633.6" y="259" fill="#d6d9e0" textLength="58.8" lengthAdjust="spacingAndGlyphs">default</text>
 <text x="28.8" y="276" fill="#d6d9e0" textLength="100.8" lengthAdjust="spacingAndGlyphs">service.port</text>
 <text x="188.4" y="276" fill="#d6d9e0" textLength="16.8" lengthAdjust="spacingAndGlyphs">80</text>
 <text x="356.4" y="276" fill="#d6d9e0" textLength="42.0" lengthAdjust="spacingAndGlyphs">chart</text>
@@ -95,7 +97,7 @@
 <text x="415.2" y="344" fill="#d6d9e0" textLength="58.8" lengthAdjust="spacingAndGlyphs">becomes</text>
 <text x="482.4" y="344" fill="#d6d9e0" textLength="58.8" lengthAdjust="spacingAndGlyphs">boolean</text>
 <text x="549.6" y="344" fill="#d6d9e0" textLength="16.8" lengthAdjust="spacingAndGlyphs">at</text>
-<text x="574.8" y="344" fill="#d6d9e0" textLength="100.8" lengthAdjust="spacingAndGlyphs">prod.yaml:7.</text>
+<text x="574.8" y="344" fill="#d6d9e0" textLength="100.8" lengthAdjust="spacingAndGlyphs">prod.yaml:6.</text>
 <text x="28.8" y="361" fill="#d6d9e0" textLength="75.6" lengthAdjust="spacingAndGlyphs">[warning]</text>
 <text x="112.8" y="361" fill="#d6d9e0" textLength="58.8" lengthAdjust="spacingAndGlyphs">Unknown</text>
 <text x="180.0" y="361" fill="#d6d9e0" textLength="33.6" lengthAdjust="spacingAndGlyphs">key:</text>

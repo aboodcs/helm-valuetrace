@@ -1,13 +1,13 @@
 [project]
 name = "helm-valuetrace"
 version = "0.3.0"
-description = "Trace, validate, and compare values used by Helm charts"
+description = "Find the file, the line and the Git commit behind every Helm value"
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
 authors = [{ name = "Abdulrehman Abulaban" }]
 requires-python = ">=3.10"
-keywords = ["helm", "kubernetes", "devops", "values", "provenance"]
+keywords = ["helm", "kubernetes", "devops", "values", "provenance", "git-blame", "debugging", "tui"]
 classifiers = [
     "Development Status :: 4 - Beta",
     "Environment :: Console",

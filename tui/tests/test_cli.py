@@ -263,7 +263,7 @@ def test_report_reads_a_chart_archive(tmp_path, capsys):
     assert cli.main([str(archive), "-f", str(tmp_path / "shop/prod.yaml"), "--report"]) == 0
     out = capsys.readouterr().out
     assert out.startswith("Chart: shop 1.0.0")
-    assert "prod.yaml:4" in out
+    assert "prod.yaml:3" in out
 
 
 def test_archive_stays_unpacked_while_the_app_runs(tmp_path, monkeypatch):

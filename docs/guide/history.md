@@ -6,6 +6,7 @@ says 2. You want the commit that caused it.
 ## Example
 
 ```bash
+vt demo history replicaCount                     # the built-in demo, as below
 vt history replicaCount -f prod.yaml             # one value of the chart you are in
 vt history image ./chart -f prod.yaml            # a whole section of another chart
 vt history -f prod.yaml                          # every value
@@ -15,15 +16,15 @@ vt history replicaCount -f prod.yaml -o json     # for a script
 ```text
 History of replicaCount in shop with prod.yaml
 
-2026-11-02  0687cbe  Sara  Add the shop chart
+2026-11-02  9bef39b  Sara  Add the shop chart
     5  (first version, prod.yaml:2)
 
-2026-12-01  a7b5366  Omar  Clean up prod values
+2026-12-01  7922b31  Omar  Clean up prod values
     5 -> 2
         prod.yaml no longer sets it, so the chart's default is used (values.yaml:2)
 
 Now: 2  (values.yaml:2)
-2 commits changed it, of 5 that touch these files.
+2 commits changed it, of 6 that touch these files.
 ```
 
 Give the `-f` files you deploy with, in the same order. `helm-valuetrace history` and

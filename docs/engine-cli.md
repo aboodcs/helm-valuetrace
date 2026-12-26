@@ -1,7 +1,7 @@
 # The command line
 
 Everything `helm-valuetrace` does. The everyday commands are in the
-[README](../README.md#quick-start), and every option of every command is in
+[README](../README.md#on-your-own-chart), and every option of every command is in
 [FEATURES.md](FEATURES.md).
 
 | Command | What it answers |
@@ -16,23 +16,10 @@ that is itself called `diff` or `history` needs a path: `./diff`.
 
 ## Which value wins
 
-ValueTrace uses Helm's value precedence order (lowest to highest):
+![Seven steps from lowest to highest; the highest step that sets a value wins](images/precedence.svg)
 
-```text
-Chart defaults (values.yaml)
-      ↓
--f values files (left to right)
-      ↓
---set-json
-      ↓
---set
-      ↓
---set-string
-      ↓
---set-file
-      ↓
---set-literal
-```
+From lowest to highest: the chart's `values.yaml`, the `-f` files from left to right, `--set-json`,
+`--set`, `--set-string`, `--set-file`, `--set-literal`.
 
 The user's files and options are merged first; the chart's defaults then fill what is missing.
 

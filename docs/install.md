@@ -12,7 +12,7 @@ called `valuetrace-tui`). Pick one line:
 pip install helm-valuetrace
 pipx install helm-valuetrace                      # in its own environment
 uv tool install helm-valuetrace                   # the same with uv
-uvx --from helm-valuetrace vt                     # try the app without installing it
+uvx --from helm-valuetrace vt demo                # try it on an example, without installing it
 ```
 
 Check it, and update it later:
@@ -98,7 +98,7 @@ echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zshrc && source ~/.zshrc
 vt --check
 ```
 
-Still not found? Versions before 0.3.0rc7 do not have it, so update:
+Still not found? An old version does not have it, so update:
 
 ```bash
 pip install --upgrade helm-valuetrace

@@ -4,7 +4,7 @@
 <rect width="100%" height="36" rx="8" fill="#20242c"/>
 <text x="12" y="16" font-family="sans-serif" font-size="12" fill="#c9ced8">$ valuetrace-tui --no-session</text>
 <text x="12" y="30" font-family="sans-serif" font-size="10" fill="#858b98">real output of Helm ValueTrace 0.3.0, Helm v4.3.0</text>
-<g font-family="DejaVu Sans Mono,Menlo,Consolas,monospace" font-size="14" >
+<g font-family="DejaVu Sans Mono,Menlo,Consolas,monospace" font-size="14">
 <text x="20.4" y="55" fill="#d6d9e0" font-weight="bold" textLength="84.0" lengthAdjust="spacingAndGlyphs">ValueTrace</text>
 <text x="121.2" y="55" fill="#d6d9e0" font-weight="bold" textLength="8.4" lengthAdjust="spacingAndGlyphs">-</text>
 <text x="146.4" y="55" fill="#d6d9e0" font-weight="bold" textLength="33.6" lengthAdjust="spacingAndGlyphs">step</text>
@@ -36,14 +36,14 @@
 <text x="507.6" y="89" fill="#56b6c2" textLength="344.4" lengthAdjust="spacingAndGlyphs">────────────────────────────────────────╮</text>
 <text x="12.0" y="106" fill="#56b6c2" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
 <rect x="28.8" y="93" width="226.8" height="17" fill="#005f5f"/>
-<text x="28.8" y="106" fill="#dadada" font-weight="bold" textLength="226.8" lengthAdjust="spacingAndGlyphs">/tmp/tmpfhece5r7/my-project</text>
+<text x="28.8" y="106" fill="#dadada" font-weight="bold" textLength="226.8" lengthAdjust="spacingAndGlyphs">/tmp/tmpgrtimz_1/my-project</text>
 <rect x="255.6" y="93" width="8.4" height="17" fill="#d6d9e0"/>
 <text x="843.6" y="106" fill="#56b6c2" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
 <text x="12.0" y="123" fill="#56b6c2" textLength="840.0" lengthAdjust="spacingAndGlyphs">╰──────────────────────────────────────────────────────────────────────────────────────────────────╯</text>
 <text x="20.4" y="140" fill="#e5c07b" textLength="16.8" lengthAdjust="spacingAndGlyphs">No</text>
 <text x="45.6" y="140" fill="#e5c07b" textLength="84.0" lengthAdjust="spacingAndGlyphs">Chart.yaml</text>
 <text x="138.0" y="140" fill="#e5c07b" textLength="16.8" lengthAdjust="spacingAndGlyphs">in</text>
-<text x="163.2" y="140" fill="#e5c07b" textLength="235.2" lengthAdjust="spacingAndGlyphs">/tmp/tmpfhece5r7/my-project:</text>
+<text x="163.2" y="140" fill="#e5c07b" textLength="235.2" lengthAdjust="spacingAndGlyphs">/tmp/tmpgrtimz_1/my-project:</text>
 <text x="406.8" y="140" fill="#e5c07b" textLength="25.2" lengthAdjust="spacingAndGlyphs">not</text>
 <text x="440.4" y="140" fill="#e5c07b" textLength="8.4" lengthAdjust="spacingAndGlyphs">a</text>
 <text x="457.2" y="140" fill="#e5c07b" textLength="33.6" lengthAdjust="spacingAndGlyphs">Helm</text>
@@ -59,11 +59,10 @@
 <text x="28.8" y="174" fill="#ffffff" font-weight="bold" textLength="25.2" lengthAdjust="spacingAndGlyphs">Try</text>
 <text x="62.4" y="174" fill="#ffffff" font-weight="bold" textLength="25.2" lengthAdjust="spacingAndGlyphs">the</text>
 <text x="96.0" y="174" fill="#ffffff" font-weight="bold" textLength="67.2" lengthAdjust="spacingAndGlyphs">built-in</text>
-<text x="171.6" y="174" fill="#ffffff" font-weight="bold" textLength="33.6" lengthAdjust="spacingAndGlyphs">demo</text>
-<text x="213.6" y="174" fill="#ffffff" font-weight="bold" textLength="42.0" lengthAdjust="spacingAndGlyphs">chart</text>
-<text x="264.0" y="174" fill="#ffffff" font-weight="bold" textLength="42.0" lengthAdjust="spacingAndGlyphs">(safe</text>
-<text x="314.4" y="174" fill="#ffffff" font-weight="bold" textLength="16.8" lengthAdjust="spacingAndGlyphs">to</text>
-<text x="339.6" y="174" fill="#ffffff" font-weight="bold" textLength="67.2" lengthAdjust="spacingAndGlyphs">explore)</text>
+<text x="171.6" y="174" fill="#ffffff" font-weight="bold" textLength="42.0" lengthAdjust="spacingAndGlyphs">demo:</text>
+<text x="222.0" y="174" fill="#ffffff" font-weight="bold" textLength="25.2" lengthAdjust="spacingAndGlyphs">who</text>
+<text x="255.6" y="174" fill="#ffffff" font-weight="bold" textLength="42.0" lengthAdjust="spacingAndGlyphs">broke</text>
+<text x="306.0" y="174" fill="#ffffff" font-weight="bold" textLength="92.4" lengthAdjust="spacingAndGlyphs">production?</text>
 <text x="843.6" y="174" fill="#56b6c2" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
 <text x="12.0" y="191" fill="#56b6c2" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
 <text x="28.8" y="191" fill="#858b98" textLength="16.8" lengthAdjust="spacingAndGlyphs">No</text>

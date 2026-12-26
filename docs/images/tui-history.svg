@@ -1,18 +1,18 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="864" height="464" viewBox="0 0 864 464" role="img" aria-label="$ valuetrace-tui . -f prod.yaml --analyze --no-session">
-<title>$ valuetrace-tui . -f prod.yaml --analyze --no-session</title>
+<svg xmlns="http://www.w3.org/2000/svg" width="864" height="464" viewBox="0 0 864 464" role="img" aria-label="$ vt demo">
+<title>$ vt demo</title>
 <rect width="100%" height="100%" rx="8" fill="#16191f"/>
 <rect width="100%" height="36" rx="8" fill="#20242c"/>
-<text x="12" y="16" font-family="sans-serif" font-size="12" fill="#c9ced8">$ valuetrace-tui . -f prod.yaml --analyze --no-session</text>
+<text x="12" y="16" font-family="sans-serif" font-size="12" fill="#c9ced8">$ vt demo</text>
 <text x="12" y="30" font-family="sans-serif" font-size="10" fill="#858b98">real output of Helm ValueTrace 0.3.0, Helm v4.3.0</text>
-<g font-family="DejaVu Sans Mono,Menlo,Consolas,monospace" font-size="14" >
+<g font-family="DejaVu Sans Mono,Menlo,Consolas,monospace" font-size="14">
 <text x="20.4" y="55" fill="#d6d9e0" font-weight="bold" textLength="33.6" lengthAdjust="spacingAndGlyphs">shop</text>
 <text x="62.4" y="55" fill="#d6d9e0" font-weight="bold" textLength="42.0" lengthAdjust="spacingAndGlyphs">1.0.0</text>
 <text x="129.6" y="55" fill="#d6d9e0" textLength="8.4" lengthAdjust="spacingAndGlyphs">2</text>
 <text x="146.4" y="55" fill="#d6d9e0" textLength="58.8" lengthAdjust="spacingAndGlyphs">sources</text>
-<text x="230.4" y="55" fill="#98c379" textLength="16.8" lengthAdjust="spacingAndGlyphs">no</text>
-<text x="255.6" y="55" fill="#98c379" textLength="67.2" lengthAdjust="spacingAndGlyphs">problems</text>
-<text x="348.0" y="55" fill="#858b98" textLength="33.6" lengthAdjust="spacingAndGlyphs">Helm</text>
-<text x="390.0" y="55" fill="#858b98" textLength="50.4" lengthAdjust="spacingAndGlyphs">v4.3.0</text>
+<text x="230.4" y="55" fill="#e5c07b" textLength="8.4" lengthAdjust="spacingAndGlyphs">3</text>
+<text x="247.2" y="55" fill="#e5c07b" textLength="67.2" lengthAdjust="spacingAndGlyphs">warnings</text>
+<text x="339.6" y="55" fill="#858b98" textLength="33.6" lengthAdjust="spacingAndGlyphs">Helm</text>
+<text x="381.6" y="55" fill="#858b98" textLength="50.4" lengthAdjust="spacingAndGlyphs">v4.3.0</text>
 <text x="28.8" y="72" fill="#d6d9e0" textLength="8.4" lengthAdjust="spacingAndGlyphs">1</text>
 <text x="45.6" y="72" fill="#d6d9e0" textLength="50.4" lengthAdjust="spacingAndGlyphs">Values</text>
 <text x="121.2" y="72" fill="#d6d9e0" textLength="8.4" lengthAdjust="spacingAndGlyphs">2</text>
@@ -28,7 +28,7 @@
 <text x="541.2" y="72" fill="#d6d9e0" textLength="33.6" lengthAdjust="spacingAndGlyphs">Help</text>
 <text x="12.0" y="89" fill="#56b6c2" textLength="16.8" lengthAdjust="spacingAndGlyphs">╭─</text>
 <text x="37.2" y="89" fill="#d6d9e0" textLength="58.8" lengthAdjust="spacingAndGlyphs">History</text>
-<text x="104.4" y="89" fill="#d6d9e0" textLength="8.4" lengthAdjust="spacingAndGlyphs">4</text>
+<text x="104.4" y="89" fill="#d6d9e0" textLength="8.4" lengthAdjust="spacingAndGlyphs">5</text>
 <text x="121.2" y="89" fill="#56b6c2" textLength="394.8" lengthAdjust="spacingAndGlyphs">──────────────────────────────────────────────╮</text>
 <text x="516.0" y="89" fill="#5c6370" textLength="16.8" lengthAdjust="spacingAndGlyphs">╭─</text>
 <text x="541.2" y="89" fill="#d6d9e0" textLength="58.8" lengthAdjust="spacingAndGlyphs">Details</text>
@@ -45,48 +45,48 @@
 <text x="650.4" y="106" fill="#d6d9e0" font-weight="bold" textLength="50.4" lengthAdjust="spacingAndGlyphs">values</text>
 <text x="843.6" y="106" fill="#5c6370" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
 <text x="12.0" y="123" fill="#56b6c2" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
-<text x="28.8" y="123" fill="#858b98" textLength="84.0" lengthAdjust="spacingAndGlyphs">2026-12-08</text>
-<text x="129.6" y="123" fill="#d6d9e0" textLength="33.6" lengthAdjust="spacingAndGlyphs">Lina</text>
-<text x="196.8" y="123" fill="#d6d9e0" textLength="75.6" lengthAdjust="spacingAndGlyphs">image.tag</text>
-<text x="289.2" y="123" fill="#d6d9e0" textLength="50.4" lengthAdjust="spacingAndGlyphs">&quot;1.26&quot;</text>
-<text x="348.0" y="123" fill="#d6d9e0" textLength="16.8" lengthAdjust="spacingAndGlyphs">-&gt;</text>
-<text x="373.2" y="123" fill="#d6d9e0" textLength="50.4" lengthAdjust="spacingAndGlyphs">&quot;1.27&quot;</text>
+<text x="28.8" y="123" fill="#858b98" textLength="84.0" lengthAdjust="spacingAndGlyphs">2026-12-10</text>
+<text x="129.6" y="123" fill="#d6d9e0" textLength="33.6" lengthAdjust="spacingAndGlyphs">Sara</text>
+<text x="196.8" y="123" fill="#d6d9e0" textLength="58.8" lengthAdjust="spacingAndGlyphs">country</text>
+<text x="264.0" y="123" fill="#d6d9e0" textLength="25.2" lengthAdjust="spacingAndGlyphs">and</text>
+<text x="297.6" y="123" fill="#d6d9e0" textLength="8.4" lengthAdjust="spacingAndGlyphs">1</text>
+<text x="314.4" y="123" fill="#d6d9e0" textLength="33.6" lengthAdjust="spacingAndGlyphs">more</text>
 <text x="507.6" y="123" fill="#56b6c2" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
 <text x="516.0" y="123" fill="#5c6370" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
-<text x="532.8" y="123" fill="#858b98" textLength="58.8" lengthAdjust="spacingAndGlyphs">a7b5366</text>
+<text x="532.8" y="123" fill="#858b98" textLength="58.8" lengthAdjust="spacingAndGlyphs">7922b31</text>
 <text x="608.4" y="123" fill="#858b98" textLength="33.6" lengthAdjust="spacingAndGlyphs">Omar</text>
 <text x="658.8" y="123" fill="#858b98" textLength="84.0" lengthAdjust="spacingAndGlyphs">2026-12-01</text>
 <text x="751.2" y="123" fill="#858b98" textLength="42.0" lengthAdjust="spacingAndGlyphs">16:47</text>
 <text x="843.6" y="123" fill="#5c6370" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
 <text x="12.0" y="140" fill="#56b6c2" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
-<rect x="28.8" y="127" width="470.4" height="17" fill="#56b6c2"/>
-<text x="28.8" y="140" fill="#16191f" font-weight="bold" textLength="84.0" lengthAdjust="spacingAndGlyphs">2026-12-01</text>
-<text x="129.6" y="140" fill="#16191f" font-weight="bold" textLength="33.6" lengthAdjust="spacingAndGlyphs">Omar</text>
-<text x="196.8" y="140" fill="#16191f" font-weight="bold" textLength="100.8" lengthAdjust="spacingAndGlyphs">replicaCount</text>
-<text x="314.4" y="140" fill="#16191f" font-weight="bold" textLength="8.4" lengthAdjust="spacingAndGlyphs">5</text>
-<text x="331.2" y="140" fill="#16191f" font-weight="bold" textLength="16.8" lengthAdjust="spacingAndGlyphs">-&gt;</text>
-<text x="356.4" y="140" fill="#16191f" font-weight="bold" textLength="8.4" lengthAdjust="spacingAndGlyphs">2</text>
+<text x="28.8" y="140" fill="#858b98" textLength="84.0" lengthAdjust="spacingAndGlyphs">2026-12-08</text>
+<text x="129.6" y="140" fill="#d6d9e0" textLength="33.6" lengthAdjust="spacingAndGlyphs">Lina</text>
+<text x="196.8" y="140" fill="#d6d9e0" textLength="75.6" lengthAdjust="spacingAndGlyphs">image.tag</text>
+<text x="289.2" y="140" fill="#d6d9e0" textLength="50.4" lengthAdjust="spacingAndGlyphs">&quot;1.26&quot;</text>
+<text x="348.0" y="140" fill="#d6d9e0" textLength="16.8" lengthAdjust="spacingAndGlyphs">-&gt;</text>
+<text x="373.2" y="140" fill="#d6d9e0" textLength="50.4" lengthAdjust="spacingAndGlyphs">&quot;1.27&quot;</text>
 <text x="507.6" y="140" fill="#56b6c2" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
 <text x="516.0" y="140" fill="#5c6370" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
 <text x="843.6" y="140" fill="#5c6370" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
 <text x="12.0" y="157" fill="#56b6c2" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
-<text x="28.8" y="157" fill="#858b98" textLength="84.0" lengthAdjust="spacingAndGlyphs">2026-11-18</text>
-<text x="129.6" y="157" fill="#d6d9e0" textLength="33.6" lengthAdjust="spacingAndGlyphs">Sara</text>
-<text x="196.8" y="157" fill="#d6d9e0" textLength="75.6" lengthAdjust="spacingAndGlyphs">image.tag</text>
-<text x="289.2" y="157" fill="#d6d9e0" textLength="50.4" lengthAdjust="spacingAndGlyphs">&quot;1.25&quot;</text>
-<text x="348.0" y="157" fill="#d6d9e0" textLength="16.8" lengthAdjust="spacingAndGlyphs">-&gt;</text>
-<text x="373.2" y="157" fill="#d6d9e0" textLength="50.4" lengthAdjust="spacingAndGlyphs">&quot;1.26&quot;</text>
+<rect x="28.8" y="144" width="470.4" height="17" fill="#56b6c2"/>
+<text x="28.8" y="157" fill="#16191f" font-weight="bold" textLength="84.0" lengthAdjust="spacingAndGlyphs">2026-12-01</text>
+<text x="129.6" y="157" fill="#16191f" font-weight="bold" textLength="33.6" lengthAdjust="spacingAndGlyphs">Omar</text>
+<text x="196.8" y="157" fill="#16191f" font-weight="bold" textLength="100.8" lengthAdjust="spacingAndGlyphs">replicaCount</text>
+<text x="314.4" y="157" fill="#16191f" font-weight="bold" textLength="8.4" lengthAdjust="spacingAndGlyphs">5</text>
+<text x="331.2" y="157" fill="#16191f" font-weight="bold" textLength="16.8" lengthAdjust="spacingAndGlyphs">-&gt;</text>
+<text x="356.4" y="157" fill="#16191f" font-weight="bold" textLength="8.4" lengthAdjust="spacingAndGlyphs">2</text>
 <text x="507.6" y="157" fill="#56b6c2" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
 <text x="516.0" y="157" fill="#5c6370" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
 <text x="532.8" y="157" fill="#d6d9e0" font-weight="bold" textLength="100.8" lengthAdjust="spacingAndGlyphs">replicaCount</text>
 <text x="843.6" y="157" fill="#5c6370" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
 <text x="12.0" y="174" fill="#56b6c2" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
-<text x="28.8" y="174" fill="#858b98" textLength="84.0" lengthAdjust="spacingAndGlyphs">2026-11-02</text>
+<text x="28.8" y="174" fill="#858b98" textLength="84.0" lengthAdjust="spacingAndGlyphs">2026-11-18</text>
 <text x="129.6" y="174" fill="#d6d9e0" textLength="33.6" lengthAdjust="spacingAndGlyphs">Sara</text>
-<text x="196.8" y="174" fill="#858b98" textLength="42.0" lengthAdjust="spacingAndGlyphs">first</text>
-<text x="247.2" y="174" fill="#858b98" textLength="67.2" lengthAdjust="spacingAndGlyphs">version,</text>
-<text x="322.8" y="174" fill="#858b98" textLength="8.4" lengthAdjust="spacingAndGlyphs">7</text>
-<text x="339.6" y="174" fill="#858b98" textLength="50.4" lengthAdjust="spacingAndGlyphs">values</text>
+<text x="196.8" y="174" fill="#d6d9e0" textLength="75.6" lengthAdjust="spacingAndGlyphs">image.tag</text>
+<text x="289.2" y="174" fill="#d6d9e0" textLength="50.4" lengthAdjust="spacingAndGlyphs">&quot;1.25&quot;</text>
+<text x="348.0" y="174" fill="#d6d9e0" textLength="16.8" lengthAdjust="spacingAndGlyphs">-&gt;</text>
+<text x="373.2" y="174" fill="#d6d9e0" textLength="50.4" lengthAdjust="spacingAndGlyphs">&quot;1.26&quot;</text>
 <text x="507.6" y="174" fill="#56b6c2" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
 <text x="516.0" y="174" fill="#5c6370" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
 <text x="532.8" y="174" fill="#858b98" font-weight="bold" textLength="50.4" lengthAdjust="spacingAndGlyphs">Before</text>
@@ -94,6 +94,12 @@
 <text x="625.2" y="174" fill="#858b98" font-weight="bold" textLength="92.4" lengthAdjust="spacingAndGlyphs">prod.yaml:2</text>
 <text x="843.6" y="174" fill="#5c6370" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
 <text x="12.0" y="191" fill="#56b6c2" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
+<text x="28.8" y="191" fill="#858b98" textLength="84.0" lengthAdjust="spacingAndGlyphs">2026-11-02</text>
+<text x="129.6" y="191" fill="#d6d9e0" textLength="33.6" lengthAdjust="spacingAndGlyphs">Sara</text>
+<text x="196.8" y="191" fill="#858b98" textLength="42.0" lengthAdjust="spacingAndGlyphs">first</text>
+<text x="247.2" y="191" fill="#858b98" textLength="67.2" lengthAdjust="spacingAndGlyphs">version,</text>
+<text x="322.8" y="191" fill="#858b98" textLength="8.4" lengthAdjust="spacingAndGlyphs">9</text>
+<text x="339.6" y="191" fill="#858b98" textLength="50.4" lengthAdjust="spacingAndGlyphs">values</text>
 <text x="507.6" y="191" fill="#56b6c2" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
 <text x="516.0" y="191" fill="#5c6370" textLength="8.4" lengthAdjust="spacingAndGlyphs">│</text>
 <text x="532.8" y="191" fill="#858b98" font-weight="bold" textLength="42.0" lengthAdjust="spacingAndGlyphs">After</text>

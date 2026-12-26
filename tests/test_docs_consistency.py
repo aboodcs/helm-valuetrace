@@ -155,6 +155,8 @@ def documented_commands():
             engine = ENGINE_START.search(line)
             if tui and (not engine or tui.start() <= engine.start() or " tui" in tui.group(0)):
                 words, program, sub = line[tui.end() :].split(), "tui", ""
+                if words[:1] == ["demo"]:  # the rest is an ordinary vt command
+                    words = words[1:]
                 if words[:1] == ["history"]:  # vt history is the engine's command
                     program, sub = "engine", "history"
             elif engine:

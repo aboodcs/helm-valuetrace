@@ -12,7 +12,7 @@ helm-valuetrace diff --before-chart . --after-chart . --after-values prod.yaml -
 helm-valuetrace diff --before-chart . --after-chart . --after-values prod.yaml --fail-on-changes
 ```
 
-![diff: image.tag changed, from values.yaml:5 to prod.yaml:4](../images/cli-diff.svg)
+![diff: image.tag changed, from values.yaml:5 to prod.yaml:3](../images/cli-diff.svg)
 
 Each changed key takes two lines: `+` added, `-` removed or `~` changed, with the value, and
 then the file and line it came from on each side. `--verbose` prints the full record (every

@@ -11,6 +11,7 @@ from textual.binding import Binding
 from textual.screen import Screen
 from textual.widgets import ContentSwitcher, Static
 
+from ..core import demo
 from ..core.analysis import Analysis
 from ..core.bundle import Bundle
 from ..core.config import RedactionPolicy
@@ -79,9 +80,18 @@ class MainScreen(Screen[None]):
         self._show("values")
         self._start_usage()
         session = getattr(self.app, "session", None)
-        if session is not None and session.enabled and not session.tour_seen:
+        if demo.is_demo(self.bundle.analysis.chart.path):
+            self.call_after_refresh(self._open_the_case)
+        elif session is not None and session.enabled and not session.tour_seen:
             session.mark_tour_seen()
             self.call_after_refresh(lambda: self.app.push_screen(TourScreen()))
+
+    def _open_the_case(self) -> None:
+        def closed(key: str | None) -> None:
+            if key == "5":
+                self.action_goto("history")
+
+        self.app.push_screen(TourScreen("the case", demo.CASE), closed)
 
     def on_unmount(self) -> None:
         from ..core.background import stop_all

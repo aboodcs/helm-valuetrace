@@ -6,11 +6,16 @@ the commits that changed it, the unused values and the problems, each one key aw
 ## Example
 
 ```bash
-valuetrace-tui                                   # pick a chart, or the built-in demo
-valuetrace-tui CHART -f values.yaml -f values-prod.yaml
+vt demo                                          # the built-in demo: who broke production?
+vt                                               # pick a chart near you
+vt CHART -f values.yaml -f values-prod.yaml      # your chart and files
+valuetrace-tui CHART -f values.yaml              # the same program under its long name
 helm valuetrace tui CHART -f values.yaml         # the same, from the Helm plugin
-vt CHART -f values.yaml                          # the same, shorter
 ```
+
+`vt demo` makes a small chart with six Git commits in a temporary folder and deletes it at the end.
+Any other command works on it too: `vt demo --report`, `vt demo history image.tag`. (A chart folder of
+yours that is called `demo` or `history` needs a path: `vt ./demo`.)
 
 Without a chart it starts with a list of charts near you and the built-in demo:
 
