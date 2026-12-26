@@ -1,4 +1,4 @@
-"""The pictures: none is a video, none is left over, and what they say is true."""
+"""The pictures: none is left over, none that others show is missing, what they say is true."""
 
 from __future__ import annotations
 
@@ -12,6 +12,9 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 IMAGES = ROOT / "docs" / "images"
 DOCUMENTS = [ROOT / "README.md", *(ROOT / "docs").rglob("*.md")]
+# The article on dev.to loads these two from the main branch:
+# https://dev.to/aboodcs/helm-tells-you-the-final-value-it-never-tells-you-who-set-it-3ehl
+SHOWN_ELSEWHERE = {"media/demo.gif", "media/tui-preview.gif"}
 
 
 def words(name: str) -> str:
@@ -21,12 +24,11 @@ def words(name: str) -> str:
     return html.unescape(re.sub(r"</?tspan[^>]*>", "", body))
 
 
-def test_every_picture_is_used_and_none_is_a_video():
+def test_every_picture_is_used_and_none_is_missing_elsewhere():
     kept = {p.relative_to(ROOT / "docs").as_posix() for p in (ROOT / "docs").rglob("*.*")}
     pictures = {p for p in kept if not p.endswith(".md")}
     text = "".join(p.read_text(encoding="utf-8") for p in DOCUMENTS)
-    assert {p for p in pictures if Path(p).name not in text} == set()
-    assert {Path(p).suffix for p in pictures} == {".svg"}
+    assert {p for p in pictures if Path(p).name not in text} == SHOWN_ELSEWHERE
 
 
 @pytest.mark.parametrize("path", sorted(IMAGES.glob("*.svg")), ids=lambda p: p.name)
